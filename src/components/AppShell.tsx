@@ -267,7 +267,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main content */}
-      <main className="min-w-0 w-full max-w-full flex-1 h-dvh overflow-y-auto overflow-x-hidden bg-[#070B14] px-3.5 pb-24 pt-16 sm:px-6 md:px-8 md:py-7">
+      <main className="min-w-0 w-full max-w-full flex-1 h-dvh overflow-y-auto overflow-x-hidden bg-[#070B14] px-3.5 pb-24 pt-16 sm:px-6 md:px-8 md:py-7 max-md:no-scrollbar">
         <div className="mx-auto w-full max-w-6xl min-w-0">{children}</div>
       </main>
 
