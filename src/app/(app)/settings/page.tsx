@@ -134,38 +134,38 @@ export default function SettingsPage() {
 
       <div className="space-y-2">
         {semesters.map((s) => (
-          <Card key={s.id} className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              {s.is_current && <Star size={15} className="text-amber-500 fill-amber-500" />}
-              <div>
-                <p className="text-sm font-semibold text-slate-900">
+          <Card key={s.id} className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              {s.is_current && <Star size={15} className="text-amber-400 fill-amber-400 shrink-0" />}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-100 truncate">
                   {s.label || `${s.academic_year} · Semester ${s.semester_number}`}
                 </p>
-                <p className="text-xs text-slate-400 font-mono tabular-nums">
+                <p className="text-xs text-slate-400 font-mono tabular-nums truncate">
                   {s.start_date ?? "TBD"} — {s.end_date ?? "TBD"}
                 </p>
               </div>
-              {s.is_current && <Badge color="indigo">Active</Badge>}
+              {s.is_current && <Badge color="blue">Active</Badge>}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-end gap-2 border-t border-slate-800/80 pt-2 sm:border-0 sm:pt-0 shrink-0">
               <button
                 onClick={() => {
                   setCurrentSemesterId(s.id);
                 }}
-                className="text-xs font-semibold text-blue-600 hover:underline transition cursor-pointer px-2 py-1"
+                className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition cursor-pointer px-2 py-1"
               >
                 Set Active
               </button>
               <button
                 onClick={() => openEdit(s)}
-                className="p-1 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                className="p-1 text-slate-400 hover:text-slate-200 transition cursor-pointer"
                 title="Edit Semester"
               >
                 <Pencil size={15} />
               </button>
               <button
                 onClick={() => remove(s.id)}
-                className="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
                 title="Delete Semester"
               >
                 <Trash2 size={15} />

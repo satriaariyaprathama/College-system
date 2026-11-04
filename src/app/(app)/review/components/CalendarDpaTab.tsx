@@ -110,30 +110,30 @@ function AcademicCalendar({
   const todayKey = formatLocalDateKey(new Date());
 
   return (
-    <Card className="!p-4">
+    <Card className="!p-4 min-w-0 max-w-full overflow-hidden">
       <div className="mb-4 flex items-center justify-between">
         <button
           onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}
-          className="rounded-lg p-1.5 hover:bg-zinc-100"
+          className="rounded-lg p-1.5 hover:bg-slate-800 text-slate-300 transition cursor-pointer"
           aria-label="Previous month"
         >
           <ChevronLeft size={17} />
         </button>
 
-        <p className="text-sm font-semibold text-zinc-900">
+        <p className="text-sm font-semibold text-slate-100">
           {formatMonthLabel(month)}
         </p>
 
         <button
           onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}
-          className="rounded-lg p-1.5 hover:bg-zinc-100"
+          className="rounded-lg p-1.5 hover:bg-slate-800 text-slate-300 transition cursor-pointer"
           aria-label="Next month"
         >
           <ChevronRight size={17} />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-zinc-400">
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-slate-400">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <div key={day} className="py-1">
             {day}
@@ -155,28 +155,28 @@ function AcademicCalendar({
               key={day}
               className={`flex min-h-10 flex-col items-center justify-center rounded-lg border text-xs ${
                 isToday
-                  ? "border-indigo-300 bg-indigo-50"
-                  : "border-zinc-100 bg-white"
+                  ? "border-blue-500/40 bg-blue-950/40 text-blue-300"
+                  : "border-slate-800 bg-[#0B1120] text-slate-300"
               }`}
             >
               <span
                 className={`font-medium ${
-                  isToday ? "text-indigo-700" : "text-zinc-700"
+                  isToday ? "text-blue-300 font-bold" : "text-slate-300"
                 }`}
               >
                 {day}
               </span>
 
               {event && (
-                <span className="mt-1 h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                <span className="mt-1 h-1.5 w-1.5 rounded-full bg-blue-400" />
               )}
             </div>
           );
         })}
       </div>
 
-      <div className="mt-3 flex items-center gap-2 text-[11px] text-zinc-400">
-        <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+      <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-400">
+        <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
         Academic milestone
       </div>
     </Card>
@@ -431,27 +431,27 @@ export default function CalendarDpaTab() {
     <div className="space-y-8">
       {/* SECTION 1: 3x DPA Guidance Tracker */}
       <section className="space-y-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <CalendarCheck2 className="text-indigo-600" size={20} />
-              <h2 className="text-base font-bold text-zinc-900">
+              <CalendarCheck2 className="text-blue-400 shrink-0" size={18} />
+              <h2 className="text-sm sm:text-base font-bold text-slate-100">
                 Academic Advisor (DPA) Guidance Milestones
               </h2>
             </div>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="text-xs text-slate-400 mt-0.5">
               Standard academic advisory protocol: 3 mandatory consultations per semester
               (KRS Consultation, Midterm Progress Review, and Post-Final Exam Evaluation).
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-zinc-700">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-semibold text-slate-300">
               Progress: {completedDpaCount} of 3 Completed
             </span>
-            <div className="h-2 w-24 overflow-hidden rounded-full bg-zinc-100 border border-zinc-200">
+            <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
               <div
                 className={`h-full transition-all ${
-                  completedDpaCount === 3 ? "bg-emerald-500" : "bg-indigo-600"
+                  completedDpaCount === 3 ? "bg-emerald-500" : "bg-blue-600"
                 }`}
                 style={{
                   width: `${Math.round((completedDpaCount / 3) * 100)}%`,
@@ -470,36 +470,36 @@ export default function CalendarDpaTab() {
             return (
               <Card
                 key={num}
-                className={`flex flex-col justify-between transition border-2 ${
+                className={`flex flex-col justify-between transition min-w-0 max-w-full overflow-hidden border ${
                   isDone
-                    ? "border-emerald-200 bg-emerald-50/20"
-                    : "border-zinc-200 hover:border-zinc-300"
+                    ? "border-emerald-500/30 bg-emerald-950/20"
+                    : "border-slate-800 hover:border-slate-700"
                 }`}
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-bold text-zinc-800">
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-bold text-slate-200 shrink-0">
                       Advisory Meeting #{num}
                     </span>
                     <button
                       onClick={() => toggleDpaComplete(num)}
-                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold transition ${
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold transition shrink-0 whitespace-nowrap cursor-pointer ${
                         isDone
-                          ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                          : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                          ? "bg-emerald-950/70 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-900/60"
+                          : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                       }`}
                     >
-                      <CheckCircle2 size={13} />
+                      <CheckCircle2 size={13} className="shrink-0" />
                       {isDone ? "Completed" : "Mark as Completed"}
                     </button>
                   </div>
 
-                  <h3 className="mt-2 text-sm font-semibold text-zinc-900 leading-snug">
+                  <h3 className="mt-2 text-sm font-semibold text-slate-100 leading-snug break-words">
                     {topic}
                   </h3>
 
-                  <div className="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
-                    <CalendarIcon size={13} className="text-zinc-400" />
+                  <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-400">
+                    <CalendarIcon size={13} className="text-slate-400 shrink-0" />
                     <span>
                       {dpa?.guidance_date
                         ? new Date(
@@ -514,21 +514,21 @@ export default function CalendarDpaTab() {
                   </div>
 
                   {dpa?.notes && (
-                    <div className="mt-2.5 rounded-md bg-zinc-50 p-2 border border-zinc-100 text-xs text-zinc-600">
-                      <span className="font-semibold text-zinc-700 block mb-0.5">
+                    <div className="mt-2.5 rounded-md bg-slate-900/80 p-2 border border-slate-800 text-xs text-slate-300">
+                      <span className="font-semibold text-blue-400 block mb-0.5 text-[11px]">
                         Advisor Notes:
                       </span>
-                      <p className="line-clamp-3">{dpa.notes}</p>
+                      <p className="line-clamp-3 whitespace-pre-wrap">{dpa.notes}</p>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-4 pt-2 border-t border-zinc-100 flex justify-end">
+                <div className="mt-4 pt-2 border-t border-slate-800/80 flex justify-end">
                   <button
                     onClick={() => openEditDpa(num)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:underline cursor-pointer"
                   >
-                    <Pencil size={12} /> Edit Details & Notes
+                    <Pencil size={12} className="shrink-0" /> Edit Details & Notes
                   </button>
                 </div>
               </Card>
@@ -539,20 +539,20 @@ export default function CalendarDpaTab() {
 
       {/* SECTION 2: Academic Timeline & Events */}
       <section className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <CalendarIcon className="text-indigo-600" size={20} />
-              <h2 className="text-base font-bold text-zinc-900">
+              <CalendarIcon className="text-blue-400 shrink-0" size={18} />
+              <h2 className="text-sm sm:text-base font-bold text-slate-100">
                 Academic Calendar & Semester Milestones
               </h2>
             </div>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="text-xs text-slate-400 mt-0.5">
               Schedule of Midterm, Final Exams, KRS registration, tuition payment, and official university holidays.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <Select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
@@ -565,8 +565,8 @@ export default function CalendarDpaTab() {
               ))}
             </Select>
 
-            <Button onClick={openCreateEvent} className="!text-xs !py-1.5">
-              <Plus size={14} /> New Milestone
+            <Button onClick={openCreateEvent} className="!text-xs !py-1.5 shrink-0 whitespace-nowrap">
+              <Plus size={14} className="shrink-0" /> New Milestone
             </Button>
           </div>
         </div>

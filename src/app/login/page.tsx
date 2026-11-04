@@ -6,48 +6,11 @@ import { createClient } from "@/lib/supabase/client";
 
 function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 512 512"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-label="Kuliah Hub Logo"
-    >
-      <defs>
-        <linearGradient id="loginBgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0F172A" />
-          <stop offset="100%" stopColor="#070B14" />
-        </linearGradient>
-        <linearGradient id="loginBorderGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#1E293B" stopOpacity="0.2" />
-        </linearGradient>
-        <linearGradient id="loginWingGrad" x1="256" y1="180" x2="256" y2="345" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#60A5FA" />
-          <stop offset="100%" stopColor="#2563EB" />
-        </linearGradient>
-        <linearGradient id="loginBaseGrad" x1="256" y1="308" x2="256" y2="424" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2563EB" />
-          <stop offset="100%" stopColor="#1E3A8A" />
-        </linearGradient>
-        <linearGradient id="loginGemGrad" x1="256" y1="56" x2="256" y2="172" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#6EE7B7" />
-          <stop offset="100%" stopColor="#10B981" />
-        </linearGradient>
-        <radialGradient id="loginTopGlow" cx="256" cy="120" r="180" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#070B14" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      <rect width="512" height="512" rx="116" fill="url(#loginBgGrad)" />
-      <circle cx="256" cy="120" r="180" fill="url(#loginTopGlow)" />
-      <rect x="14" y="14" width="484" height="484" rx="104" fill="none" stroke="url(#loginBorderGrad)" strokeWidth="6" />
-      <path d="M148 392 L256 310 L364 392 L328 424 L256 368 L184 424 Z" fill="url(#loginBaseGrad)" />
-      <path d="M98 308 L256 184 L414 308 L368 346 L256 258 L144 346 Z" fill="url(#loginWingGrad)" />
-      <path d="M256 54 L281 95 L322 114 L281 133 L256 174 L231 133 L190 114 L231 95 Z" fill="url(#loginGemGrad)" />
-      <circle cx="256" cy="114" r="10" fill="#ECFDF5" />
-    </svg>
+    <img
+      src="/icon.svg?v=2"
+      alt="Kuliah Hub"
+      className={`${className} shrink-0 rounded-lg shadow-xs object-contain`}
+    />
   );
 }
 

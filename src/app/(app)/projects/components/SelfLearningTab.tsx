@@ -159,44 +159,44 @@ export default function SelfLearningTab() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((item) => (
-            <Card key={item.id} className="flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-semibold text-zinc-900">{item.skill_topic}</p>
+            <Card key={item.id} className="min-w-0 max-w-full overflow-hidden flex flex-col justify-between">
+              <div className="min-w-0">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <p className="text-sm font-semibold text-slate-100 truncate flex-1">{item.skill_topic}</p>
                   <Badge color={STATUSES.find((s) => s.id === item.status)?.color}>{item.status}</Badge>
                 </div>
 
-                {item.goal && <p className="mt-1 text-xs text-zinc-600 line-clamp-2">{item.goal}</p>}
-                {item.reason && <p className="mt-1 text-xs italic text-zinc-400">Why: {item.reason}</p>}
+                {item.goal && <p className="mt-1 text-xs text-slate-300 line-clamp-2">{item.goal}</p>}
+                {item.reason && <p className="mt-1 text-xs italic text-slate-400">Why: {item.reason}</p>}
 
                 {/* Progress bar */}
                 <div className="mt-3">
-                  <div className="mb-1 flex justify-between text-[11px] text-zinc-500">
+                  <div className="mb-1 flex justify-between text-[11px] text-slate-400">
                     <span>Progress</span>
-                    <span className="font-semibold text-zinc-700">{item.progress}%</span>
+                    <span className="font-semibold text-slate-200">{item.progress}%</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-                    <div className="h-full bg-indigo-600 transition-all" style={{ width: `${item.progress}%` }} />
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div className="h-full bg-blue-600 transition-all" style={{ width: `${item.progress}%` }} />
                   </div>
                 </div>
 
-                <div className="mt-3 space-y-1 text-[11px] text-zinc-400">
+                <div className="mt-3 space-y-1 text-[11px] text-slate-400">
                   {item.resources && <p className="truncate">Resources: {item.resources}</p>}
-                  <p>Started: {fmtLearningDate(item.start_date)} • Target: {fmtLearningDate(item.target_date)}</p>
+                  <p className="truncate">Started: {fmtLearningDate(item.start_date)} • Target: {fmtLearningDate(item.target_date)}</p>
                 </div>
               </div>
 
-              <div className="mt-3 flex justify-end gap-1 border-t border-zinc-100 pt-2">
+              <div className="mt-3 flex justify-end gap-1 border-t border-slate-800/80 pt-2">
                 <button
                   onClick={() => openEdit(item)}
-                  className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                  className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
                   title="Edit"
                 >
                   <Pencil size={14} />
                 </button>
                 <button
                   onClick={() => remove(item.id)}
-                  className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                  className="rounded p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
                   title="Delete"
                 >
                   <Trash2 size={14} />

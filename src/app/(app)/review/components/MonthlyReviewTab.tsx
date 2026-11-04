@@ -270,9 +270,9 @@ export default function MonthlyReviewTab() {
   return (
     <div className="space-y-6">
       {/* 1. Horizontal Header: Select Month + Action Buttons */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-zinc-200 pb-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-slate-800/80 pb-4">
         <div className="w-full sm:w-auto">
-          <label className="mb-1 block text-xs font-semibold text-zinc-700">
+          <label className="mb-1 block text-xs font-semibold text-slate-300">
             Select Review Month
           </label>
 
@@ -285,7 +285,7 @@ export default function MonthlyReviewTab() {
                   `${selectedYear}-${String(month).padStart(2, "0")}-01`
                 );
               }}
-              className="w-full sm:w-auto rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
+              className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
             >
               {monthOptions.map((month) => (
                 <option key={month.value} value={month.value}>
@@ -302,7 +302,7 @@ export default function MonthlyReviewTab() {
                   `${year}-${String(selectedMonth).padStart(2, "0")}-01`
                 );
               }}
-              className="w-full sm:w-auto rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
+              className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
             >
               {yearOptions.map((year) => (
                 <option key={year} value={year}>
@@ -317,43 +317,43 @@ export default function MonthlyReviewTab() {
           <Button
             variant="secondary"
             onClick={openPlanModal}
-            className="!text-xs !py-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50 w-full sm:w-auto"
+            className="!text-xs !py-1.5 w-full sm:w-auto shrink-0 whitespace-nowrap"
           >
-            <Target size={14} className="text-indigo-600" /> Set Monthly Plan
+            <Target size={14} className="text-blue-400 shrink-0" /> Set Monthly Plan
           </Button>
 
           <Button
             onClick={openReviewModal}
-            className="!text-xs !py-1.5 w-full sm:w-auto"
+            className="!text-xs !py-1.5 w-full sm:w-auto shrink-0 whitespace-nowrap"
           >
-            <ClipboardList size={14} /> Log Monthly Review
+            <ClipboardList size={14} className="shrink-0" /> Log Monthly Review
           </Button>
         </div>
       </div>
 
-      <div className="text-xs text-zinc-500 font-medium">
-        Monthly Period: <span className="text-zinc-800 font-semibold">{currentMonthLabel}</span>
+      <div className="text-xs text-slate-400 font-medium">
+        Monthly Period: <span className="text-slate-200 font-semibold">{currentMonthLabel}</span>
       </div>
 
       {/* 2. DUAL-PANEL LAYOUT (Side-by-side: Monthly Plan Left vs Monthly Review Right) */}
       {loading ? (
-        <p className="text-sm text-zinc-400 py-6">Loading monthly data...</p>
+        <p className="text-sm text-slate-400 py-6">Loading monthly data...</p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           {/* ======================================================== */}
           {/* LEFT PANEL: 🎯 Monthly Plan (Target Formulation)        */}
           {/* ======================================================== */}
-          <Card className="!p-5 h-full flex flex-col border-slate-200/90 bg-white shadow-xs">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3 mb-3.5">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
+          <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-950/70 border border-blue-500/30 text-blue-400 shrink-0">
                   <Target size={16} />
                 </span>
-                <div>
-                  <h3 className="text-sm font-bold text-zinc-900 leading-tight">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-slate-100 leading-tight truncate">
                     Monthly Plan (Strategic Objectives)
                   </h3>
-                  <span className="text-[10px] text-zinc-400 block mt-0.5">
+                  <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
                     Formulated at the start of the month
                   </span>
                 </div>
@@ -362,23 +362,23 @@ export default function MonthlyReviewTab() {
               {hasPlan && (
                 <button
                   onClick={openPlanModal}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 transition"
+                  className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-blue-400 hover:bg-blue-950/50 border border-blue-500/30 transition cursor-pointer"
                   title="Edit Plan"
                 >
-                  <Pencil size={12} /> Edit Plan
+                  <Pencil size={12} className="shrink-0" /> Edit Plan
                 </button>
               )}
             </div>
 
-            <div className="flex-1 flex flex-col justify-between">
+            <div className="flex-1 flex flex-col justify-between min-w-0">
               {!hasPlan ? (
                 /* Compact Adaptive Empty State */
-                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center min-h-[240px]">
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
-                    <Target size={15} className="text-indigo-600" />
+                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-6 text-center min-h-[240px]">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200">
+                    <Target size={15} className="text-blue-400" />
                     <span>No strategic objectives set for {currentMonthLabel}</span>
                   </div>
-                  <p className="text-[11px] text-zinc-500 max-w-xs mx-auto mt-1 mb-3">
+                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto mt-1 mb-3">
                     Define your primary focus, coursework milestones, and project deliverables for the upcoming month.
                   </p>
                   <div>
@@ -393,15 +393,15 @@ export default function MonthlyReviewTab() {
                 </div>
               ) : (
                 /* Content-Driven Plan Display (Only Render Non-Empty Sections) */
-                <div className="space-y-3 text-xs">
+                <div className="space-y-3 text-xs min-w-0">
                   {/* 1. Core Focus */}
                   {hasFocus && (
-                    <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-indigo-900 font-bold text-xs">
-                        <Compass size={14} className="text-indigo-600 shrink-0" />
+                    <div className="rounded-xl border border-blue-900/60 bg-blue-950/30 p-3.5 space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-blue-300 font-bold text-xs">
+                        <Compass size={14} className="text-blue-400 shrink-0" />
                         <span>Primary Monthly Focus</span>
                       </div>
-                      <p className="text-zinc-900 font-bold text-sm leading-snug">
+                      <p className="text-slate-100 font-bold text-sm leading-snug break-words">
                         {selectedPlan?.focus}
                       </p>
                     </div>
@@ -409,12 +409,12 @@ export default function MonthlyReviewTab() {
 
                   {/* 2. Academic Goals */}
                   {hasAcademicGoals && (
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-zinc-800 font-bold text-xs">
-                        <BookOpen size={14} className="text-zinc-600 shrink-0" />
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-slate-200 font-bold text-xs">
+                        <BookOpen size={14} className="text-slate-400 shrink-0" />
                         <span>Academic & Coursework Goals</span>
                       </div>
-                      <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                      <p className="text-slate-300 whitespace-pre-wrap leading-relaxed break-words">
                         {selectedPlan?.academic_goals}
                       </p>
                     </div>
@@ -422,12 +422,12 @@ export default function MonthlyReviewTab() {
 
                   {/* 3. Project Goals */}
                   {hasProjectGoals && (
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-zinc-800 font-bold text-xs">
-                        <Rocket size={14} className="text-zinc-600 shrink-0" />
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-slate-200 font-bold text-xs">
+                        <Rocket size={14} className="text-amber-400 shrink-0" />
                         <span>Projects & Skill Milestones</span>
                       </div>
-                      <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                      <p className="text-slate-300 whitespace-pre-wrap leading-relaxed break-words">
                         {selectedPlan?.project_goals}
                       </p>
                     </div>
@@ -435,11 +435,11 @@ export default function MonthlyReviewTab() {
 
                   {/* 4. Priorities */}
                   {hasPriorities && (
-                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1">
-                      <span className="font-semibold text-zinc-700 block">
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1 min-w-0">
+                      <span className="font-semibold text-slate-300 block">
                         Strategic Priorities & Notes:
                       </span>
-                      <p className="text-zinc-600 whitespace-pre-wrap">
+                      <p className="text-slate-400 whitespace-pre-wrap break-words">
                         {selectedPlan?.priorities}
                       </p>
                     </div>
@@ -452,17 +452,17 @@ export default function MonthlyReviewTab() {
           {/* ======================================================== */}
           {/* RIGHT PANEL: 📋 Monthly Review (Retrospective)           */}
           {/* ======================================================== */}
-          <Card className="!p-5 h-full flex flex-col border-slate-200/90 bg-white shadow-xs">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3 mb-3.5">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+          <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-950/70 border border-emerald-500/30 text-emerald-400 shrink-0">
                   <ClipboardList size={16} />
                 </span>
-                <div>
-                  <h3 className="text-sm font-bold text-zinc-900 leading-tight">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-bold text-slate-100 leading-tight truncate">
                     Monthly Review (End-of-Month Retrospective)
                   </h3>
-                  <span className="text-[10px] text-zinc-400 block mt-0.5">
+                  <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
                     Evaluated at month end
                   </span>
                 </div>
@@ -471,23 +471,23 @@ export default function MonthlyReviewTab() {
               {hasReview && (
                 <button
                   onClick={openReviewModal}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 transition"
+                  className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-emerald-400 hover:bg-emerald-950/50 border border-emerald-500/30 transition cursor-pointer"
                   title="Edit Review"
                 >
-                  <Pencil size={12} /> Edit Review
+                  <Pencil size={12} className="shrink-0" /> Edit Review
                 </button>
               )}
             </div>
 
-            <div className="flex-1 flex flex-col justify-between">
+            <div className="flex-1 flex flex-col justify-between min-w-0">
               {!hasReview ? (
                 /* Compact Adaptive Empty State */
-                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center min-h-[240px]">
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
-                    <ClipboardList size={15} className="text-emerald-600" />
+                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-6 text-center min-h-[240px]">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200">
+                    <ClipboardList size={15} className="text-emerald-400" />
                     <span>No review logged for {currentMonthLabel} yet</span>
                   </div>
-                  <p className="text-[11px] text-zinc-500 max-w-xs mx-auto mt-1 mb-3">
+                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto mt-1 mb-3">
                     Compare realized achievements against targeted objectives on the left for strategic reflection.
                   </p>
                   <div>
@@ -498,26 +498,26 @@ export default function MonthlyReviewTab() {
                 </div>
               ) : (
                 /* Content-Driven Review Display (Only Render Non-Empty Sections) */
-                <div className="space-y-3 text-xs">
+                <div className="space-y-3 text-xs min-w-0">
                   {/* 1. Academic Accomplishments */}
                   {hasAcademicDone && (
-                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/30 p-3.5 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-emerald-900 font-bold text-xs">
-                        <BookOpen size={14} className="text-emerald-600 shrink-0" />
+                    <div className="rounded-xl border border-emerald-900/60 bg-emerald-950/30 p-3.5 space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-emerald-300 font-bold text-xs">
+                        <BookOpen size={14} className="text-emerald-400 shrink-0" />
                         <span>Academic Accomplishments & Self-Study</span>
                       </div>
                       {selectedReview?.academic_done && (
-                        <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                        <p className="text-slate-200 whitespace-pre-wrap leading-relaxed break-words">
                           {selectedReview.academic_done}
                         </p>
                       )}
                       {selectedReview?.learning_summary && (
-                        <p className="text-[11px] text-zinc-600 pt-1 border-t border-emerald-100">
+                        <p className="text-[11px] text-slate-400 pt-1 border-t border-emerald-900/60 break-words">
                           Skill: {selectedReview.learning_summary}
                         </p>
                       )}
                       {selectedReview?.project_progress && (
-                        <p className="text-[11px] text-zinc-600 pt-1 border-t border-emerald-100">
+                        <p className="text-[11px] text-slate-400 pt-1 border-t border-emerald-900/60 break-words">
                           Project: {selectedReview.project_progress}
                         </p>
                       )}
@@ -526,23 +526,23 @@ export default function MonthlyReviewTab() {
 
                   {/* 2. Roadblocks & Improvements */}
                   {hasProblems && (
-                    <div className="rounded-xl border border-amber-100 bg-amber-50/30 p-3.5 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
-                        <AlertTriangle size={14} className="text-amber-600 shrink-0" />
+                    <div className="rounded-xl border border-amber-900/60 bg-amber-950/30 p-3.5 space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-amber-300 font-bold text-xs">
+                        <AlertTriangle size={14} className="text-amber-400 shrink-0" />
                         <span>Obstacles & Improvement Actions</span>
                       </div>
                       {selectedReview?.problems && (
-                        <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                        <p className="text-slate-200 whitespace-pre-wrap leading-relaxed break-words">
                           {selectedReview.problems}
                         </p>
                       )}
                       {selectedReview?.improvements && (
-                        <p className="text-[11px] text-zinc-600 pt-1 border-t border-amber-100">
+                        <p className="text-[11px] text-slate-400 pt-1 border-t border-amber-900/60 break-words">
                           Solution: {selectedReview.improvements}
                         </p>
                       )}
                       {selectedReview?.academic_unclear && (
-                        <p className="text-[11px] text-amber-700 pt-1 border-t border-amber-100">
+                        <p className="text-[11px] text-amber-300 pt-1 border-t border-amber-900/60 break-words">
                           Unresolved topics: {selectedReview.academic_unclear}
                         </p>
                       )}
@@ -551,12 +551,12 @@ export default function MonthlyReviewTab() {
 
                   {/* 3. Next Month Focus */}
                   {hasNextFocus && (
-                    <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-indigo-900 font-bold text-xs">
-                        <Target size={14} className="text-indigo-600 shrink-0" />
+                    <div className="rounded-xl border border-blue-900/60 bg-blue-950/30 p-3.5 space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-blue-300 font-bold text-xs">
+                        <Target size={14} className="text-blue-400 shrink-0" />
                         <span>Next Month Commitment & Focus</span>
                       </div>
-                      <p className="text-zinc-800 font-medium whitespace-pre-wrap leading-relaxed">
+                      <p className="text-slate-200 font-medium whitespace-pre-wrap leading-relaxed break-words">
                         {selectedReview?.next_focus}
                       </p>
                     </div>

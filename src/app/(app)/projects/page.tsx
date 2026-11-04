@@ -317,7 +317,7 @@ function ProjectsContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-4">
         <div>
           <PageHeader
             title="Projects, Skills & Portfolio"
@@ -332,40 +332,43 @@ function ProjectsContent() {
         )}
       </div>
 
-      {/* Tab Switcher with responsive horizontal scrolling */}
-      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
+      {/* Tab Switcher: 3 Full Columns on Mobile, Flex on Desktop */}
+      <div className="grid grid-cols-3 sm:flex sm:w-fit rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
         <button
           onClick={() => setActiveTab("projects")}
-          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
             activeTab === "projects"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+              ? "bg-blue-600 text-white font-semibold shadow-xs"
+              : "text-slate-400 hover:text-slate-100"
           }`}
         >
-          <FolderKanban size={15} />
-          All Projects
+          <FolderKanban size={14} className="shrink-0" />
+          <span className="sm:hidden">Projects</span>
+          <span className="hidden sm:inline">All Projects</span>
         </button>
         <button
           onClick={() => setActiveTab("learning")}
-          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
             activeTab === "learning"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+              ? "bg-blue-600 text-white font-semibold shadow-xs"
+              : "text-slate-400 hover:text-slate-100"
           }`}
         >
-          <GraduationCap size={15} />
-          Self-Learning & Skills
+          <GraduationCap size={14} className="shrink-0" />
+          <span className="sm:hidden">Skills</span>
+          <span className="hidden sm:inline">Self-Learning & Skills</span>
         </button>
         <button
           onClick={() => setActiveTab("portfolio")}
-          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
             activeTab === "portfolio"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+              ? "bg-blue-600 text-white font-semibold shadow-xs"
+              : "text-slate-400 hover:text-slate-100"
           }`}
         >
-          <Star size={15} className="text-amber-500" />
-          Portfolio Showcase
+          <Star size={14} className={activeTab === "portfolio" ? "text-amber-300 shrink-0" : "text-amber-400 shrink-0"} />
+          <span className="sm:hidden">Portfolio</span>
+          <span className="hidden sm:inline">Portfolio Showcase</span>
         </button>
       </div>
 
@@ -402,17 +405,17 @@ function ProjectsContent() {
                 const progress = getProgress(project.id);
 
                 return (
-                  <Card key={project.id}>
-                    <div className="flex items-start justify-between gap-2">
+                  <Card key={project.id} className="min-w-0 max-w-full overflow-hidden">
+                    <div className="flex items-start justify-between gap-2 min-w-0">
                       <div className="min-w-0 flex-1">
                         <button
                           onClick={() => openDetail(project)}
-                          className="truncate text-left text-sm font-medium text-zinc-900 hover:text-indigo-600"
+                          className="truncate block w-full text-left text-sm font-semibold text-slate-100 hover:text-blue-400 transition cursor-pointer"
                         >
                           {project.name}
                         </button>
 
-                        <p className="text-xs text-zinc-500">
+                        <p className="text-xs text-slate-400 truncate">
                           {project.category || "-"}
                         </p>
                       </div>
@@ -420,7 +423,7 @@ function ProjectsContent() {
                       <div className="flex shrink-0 gap-2">
                         <button
                           onClick={() => openEdit(project)}
-                          className="text-zinc-400 hover:text-zinc-700"
+                          className="text-slate-400 hover:text-slate-200 transition cursor-pointer"
                           title="Edit"
                         >
                           <Pencil size={15} />
@@ -428,7 +431,7 @@ function ProjectsContent() {
 
                         <button
                           onClick={() => remove(project.id)}
-                          className="text-zinc-400 hover:text-red-600"
+                          className="text-slate-400 hover:text-rose-400 transition cursor-pointer"
                           title="Delete"
                         >
                           <Trash2 size={15} />
@@ -437,12 +440,12 @@ function ProjectsContent() {
                     </div>
 
                     {project.description && (
-                      <p className="mt-1.5 line-clamp-2 text-xs text-zinc-600">
+                      <p className="mt-1.5 line-clamp-2 text-xs text-slate-300 break-words">
                         {project.description}
                       </p>
                     )}
 
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 min-w-0">
                       <Badge color={status.color}>{status.label}</Badge>
 
                       {project.portfolio_status !== "no" && (
@@ -462,23 +465,23 @@ function ProjectsContent() {
                           href={sanitizeUrl(project.link)!}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline"
+                          className="inline-flex items-center gap-1 text-xs text-blue-400 hover:underline truncate"
                         >
-                          <LinkIcon size={11} /> link
+                          <LinkIcon size={11} className="shrink-0" /> <span className="truncate">link</span>
                         </a>
                       )}
                     </div>
 
                     <button
                       onClick={() => openDetail(project)}
-                      className="mt-3 w-full rounded-lg bg-zinc-50 px-3 py-2 text-left hover:bg-zinc-100"
+                      className="mt-3 w-full rounded-lg bg-slate-900/80 border border-slate-800 px-3 py-2 text-left hover:bg-slate-800/80 transition cursor-pointer"
                     >
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-zinc-600">
+                        <span className="font-medium text-slate-300">
                           Task Progress
                         </span>
 
-                        <span className="text-zinc-500">
+                        <span className="text-slate-400 font-mono tabular-nums">
                           {progress.total === 0
                             ? "No tasks"
                             : `${progress.done} / ${progress.total} done — ${progress.percent}%`}
@@ -486,9 +489,9 @@ function ProjectsContent() {
                       </div>
 
                       {progress.total > 0 && (
-                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-200">
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
                           <div
-                            className="h-full rounded-full bg-indigo-500"
+                            className="h-full rounded-full bg-blue-500"
                             style={{ width: progress.percent + "%" }}
                           />
                         </div>

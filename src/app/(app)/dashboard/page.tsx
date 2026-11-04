@@ -368,29 +368,34 @@ export default function DashboardPage() {
             <div className="lg:col-span-8 flex flex-col">
               <Card className="!p-5 h-full flex flex-col justify-between bg-gradient-to-br from-[#0F172A] via-[#0F172A] to-[#131C31] border-slate-800 shadow-xs">
                 <div>
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-slate-800/80 pb-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded bg-blue-600 text-white text-[10px] font-bold">
-                          <Sparkles size={11} />
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3.5 border-b border-slate-800/80 pb-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
+                          <Sparkles size={13} />
                         </span>
-                        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-                          Academic Health Telemetry (Heuristic Engine)
-                        </h2>
+                        <div className="min-w-0">
+                          <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-100 leading-snug">
+                            Academic Health Telemetry (Heuristic Engine)
+                          </h2>
+                          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                            Real-time analysis of 75% attendance threshold, deadline precision, and academic pacing.
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-xs text-slate-400 mt-1">
-                        Real-time analysis of 75% attendance threshold, deadline precision, and academic pacing.
-                      </p>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="text-right">
-                        <div className="text-3xl font-black tracking-tight text-slate-100 leading-none font-mono tabular-nums">
+                    {/* Responsive Score Display: Full-width structured bar on Mobile, Right-aligned KPI on Desktop */}
+                    <div className="flex items-center justify-between sm:flex-col sm:items-end sm:justify-start rounded-xl sm:rounded-none bg-slate-900/90 sm:bg-transparent border border-slate-800 sm:border-0 px-3.5 py-2.5 sm:p-0 shrink-0">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:hidden">
+                        Health Score
+                      </span>
+                      <div className="flex items-center sm:flex-col sm:items-end gap-2.5 sm:gap-1">
+                        <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums tracking-tight text-slate-100 leading-none">
                           {heuristic.score}
-                          <span className="text-xs font-normal text-slate-400 ml-0.5 font-sans">/100</span>
+                          <span className="text-xs font-normal text-slate-400 ml-0.5">/100</span>
                         </div>
                         <Badge
-                          className="mt-1"
                           color={
                             heuristic.status === "optimal"
                               ? "emerald"

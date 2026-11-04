@@ -51,53 +51,53 @@ function ReviewContent() {
         description="Strategic goal planning, periodic retrospectives (weekly, monthly, semester), academic advisor (DPA) guidance, and academic calendar timeline."
       />
 
-      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
+      <div className="grid grid-cols-2 sm:flex sm:w-fit gap-1.5 rounded-xl bg-slate-900/90 border border-slate-800 p-1.5 text-xs sm:text-sm font-medium">
         <button
           onClick={() => setTab("weekly")}
-          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
+          className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 transition ${
             tab === "weekly"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+              ? "bg-blue-600 text-white font-semibold shadow-xs"
+              : "bg-slate-950/40 sm:bg-transparent text-slate-400 hover:text-slate-100"
           }`}
         >
-          <Clock size={15} />
-          Weekly Plan & Review
+          <Clock size={14} className="shrink-0" />
+          <span className="truncate">Weekly Plan</span>
         </button>
 
         <button
           onClick={() => setTab("monthly")}
-          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
+          className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 transition ${
             tab === "monthly"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+              ? "bg-blue-600 text-white font-semibold shadow-xs"
+              : "bg-slate-950/40 sm:bg-transparent text-slate-400 hover:text-slate-100"
           }`}
         >
-          <CalendarDays size={15} />
-          Monthly Plan & Review
+          <CalendarDays size={14} className="shrink-0" />
+          <span className="truncate">Monthly Plan</span>
         </button>
 
         <button
           onClick={() => setTab("semester")}
-          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
+          className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 transition ${
             tab === "semester"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+              ? "bg-blue-600 text-white font-semibold shadow-xs"
+              : "bg-slate-950/40 sm:bg-transparent text-slate-400 hover:text-slate-100"
           }`}
         >
-          <Award size={15} />
-          Semester & Compass
+          <Award size={14} className="shrink-0" />
+          <span className="truncate">Semester & Compass</span>
         </button>
 
         <button
           onClick={() => setTab("timeline")}
-          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
+          className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 transition ${
             tab === "timeline"
-              ? "bg-slate-800 text-blue-400 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+              ? "bg-blue-600 text-white font-semibold shadow-xs"
+              : "bg-slate-950/40 sm:bg-transparent text-slate-400 hover:text-slate-100"
           }`}
         >
-          <CalendarCheck2 size={15} className="text-blue-400" />
-          Academic Calendar & DPA
+          <CalendarCheck2 size={14} className="shrink-0" />
+          <span className="truncate">Calendar & DPA</span>
         </button>
       </div>
 

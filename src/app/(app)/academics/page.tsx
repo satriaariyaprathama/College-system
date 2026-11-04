@@ -35,12 +35,12 @@ const DAYS: { id: number; label: string }[] = [
 ];
 
 const COLORS = [
-  { id: "indigo", label: "Indigo", bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  { id: "emerald", label: "Emerald", bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
-  { id: "amber", label: "Amber", bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  { id: "rose", label: "Rose", bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200" },
-  { id: "sky", label: "Sky", bg: "bg-sky-50", text: "text-sky-700", border: "border-sky-200" },
-  { id: "purple", label: "Purple", bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
+  { id: "indigo", label: "Indigo", bg: "bg-blue-950/70", text: "text-blue-300", border: "border-blue-500/30" },
+  { id: "emerald", label: "Emerald", bg: "bg-emerald-950/70", text: "text-emerald-300", border: "border-emerald-500/30" },
+  { id: "amber", label: "Amber", bg: "bg-amber-950/70", text: "text-amber-300", border: "border-amber-500/30" },
+  { id: "rose", label: "Rose", bg: "bg-rose-950/70", text: "text-rose-300", border: "border-rose-500/30" },
+  { id: "sky", label: "Sky", bg: "bg-sky-950/70", text: "text-sky-300", border: "border-sky-500/30" },
+  { id: "purple", label: "Purple", bg: "bg-purple-950/70", text: "text-purple-300", border: "border-purple-500/30" },
 ];
 
 const emptyCourseForm = {
@@ -223,7 +223,7 @@ function AcademicsContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-4">
         <div>
           <PageHeader
             title="Academic Catalog & Schedule"
@@ -231,8 +231,8 @@ function AcademicsContent() {
           />
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 border border-blue-200 flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto">
+          <div className="rounded-lg bg-blue-950/70 px-3 py-1.5 text-xs font-semibold text-blue-300 border border-blue-500/30 flex items-center gap-1.5 shrink-0">
             <GraduationCap size={15} />
             <span className="font-mono tabular-nums">{totalSks}</span>
             <span>Total Active SKS</span>
@@ -246,38 +246,35 @@ function AcademicsContent() {
       </div>
 
       {/* Tab Switcher */}
-      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
+      <div className="grid grid-cols-3 sm:flex sm:w-fit rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
         <button
           onClick={() => setTab("courses")}
-          className={`rounded-lg px-3.5 py-1.5 transition whitespace-nowrap shrink-0 flex-1 sm:flex-initial justify-center ${
-            tab === "courses"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
+            tab === "courses" ? "bg-blue-600 text-white font-semibold shadow-xs" : "text-slate-400 hover:text-slate-100"
           }`}
         >
-          Enrolled Courses
+          <span className="sm:hidden">Courses</span>
+          <span className="hidden sm:inline">Enrolled Courses</span>
         </button>
         <button
           onClick={() => setTab("attendance")}
-          className={`rounded-lg px-3.5 py-1.5 transition flex items-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-initial justify-center ${
-            tab === "attendance"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
+            tab === "attendance" ? "bg-blue-600 text-white font-semibold shadow-xs" : "text-slate-400 hover:text-slate-100"
           }`}
         >
-          <ShieldAlert size={14} className="text-amber-500" />
-          75% Attendance Radar
+          <ShieldAlert size={13} className={tab === "attendance" ? "text-amber-300 shrink-0" : "text-amber-400 shrink-0"} />
+          <span className="sm:hidden">Attendance</span>
+          <span className="hidden sm:inline">75% Attendance Radar</span>
         </button>
         <button
           onClick={() => setTab("notes")}
-          className={`rounded-lg px-3.5 py-1.5 transition flex items-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-initial justify-center ${
-            tab === "notes"
-              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-              : "text-slate-400 hover:text-slate-200"
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
+            tab === "notes" ? "bg-blue-600 text-white font-semibold shadow-xs" : "text-slate-400 hover:text-slate-100"
           }`}
         >
-          <BookOpen size={14} />
-          Lecture Notes
+          <BookOpen size={13} className="shrink-0" />
+          <span className="sm:hidden">Notes</span>
+          <span className="hidden sm:inline">Lecture Notes</span>
         </button>
       </div>
 
@@ -289,7 +286,7 @@ function AcademicsContent() {
           ) : courses.length === 0 ? (
             <EmptyState text="No courses enrolled yet. Register your semester courses matching your KRS / SIMERU schedule." />
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {courses.map((course) => {
                 const dayObj = DAYS.find((d) => d.id === course.day_of_week);
                 const colorObj = COLORS.find((c) => c.id === course.color) || COLORS[0];
@@ -299,31 +296,31 @@ function AcademicsContent() {
                 const remaining = maxAbsent - (course.absent_count || 0);
 
                 return (
-                  <Card key={course.id} className="flex flex-col justify-between border-t-4 hover:shadow-md transition">
-                    <div>
+                  <Card key={course.id} className="min-w-0 max-w-full overflow-hidden flex flex-col justify-between border-t-4 hover:shadow-md transition">
+                    <div className="min-w-0">
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={`rounded px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums ${colorObj.bg} ${colorObj.text}`}>
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <span className={`rounded px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums shrink-0 ${colorObj.bg} ${colorObj.text}`}>
                             {course.credits} SKS
                           </span>
                           {course.code && (
-                            <span className="text-[11px] font-mono tabular-nums text-slate-500 uppercase tracking-wide">
+                            <span className="text-[11px] font-mono tabular-nums text-slate-400 uppercase tracking-wide truncate">
                               {course.code}
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             onClick={() => openEditCourse(course)}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+                            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
                             title="Edit Course"
                           >
                             <Pencil size={14} />
                           </button>
                           <button
                             onClick={() => removeCourse(course.id)}
-                            className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                            className="rounded p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
                             title="Delete Course"
                           >
                             <Trash2 size={14} />
@@ -331,68 +328,68 @@ function AcademicsContent() {
                         </div>
                       </div>
 
-                      <h3 className="text-sm font-bold text-slate-900 leading-snug mb-1">
+                      <h3 className="text-sm font-bold text-slate-100 leading-snug mb-1 min-w-0 break-words">
                         {course.name}
                       </h3>
 
-                      <div className="space-y-1 text-xs text-slate-500 mb-3">
-                        <div className="flex items-center gap-1.5">
+                      <div className="space-y-1 text-xs text-slate-400 mb-3 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <User size={13} className="text-slate-400 shrink-0" />
-                          <span className="truncate">{course.lecturer || "Lecturer not specified"}</span>
+                          <span className="truncate block min-w-0">{course.lecturer || "Lecturer not specified"}</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                           <Calendar size={13} className="text-slate-400 shrink-0" />
-                          <span>{dayObj ? dayObj.label : "Schedule not set"}</span>
+                          <span className="shrink-0">{dayObj ? dayObj.label : "Schedule not set"}</span>
                           {course.start_time && (
-                            <span className="flex items-center gap-1 text-slate-700 font-medium font-mono tabular-nums">
+                            <span className="flex items-center gap-1 text-slate-300 font-medium font-mono tabular-nums shrink-0">
                               <Clock size={11} className="ml-1 text-slate-400" />
                               {course.start_time.slice(0, 5)} - {course.end_time ? course.end_time.slice(0, 5) : "?"}
                             </span>
                           )}
                         </div>
                         {course.room && (
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <MapPin size={13} className="text-slate-400 shrink-0" />
-                            <span className="truncate">{course.room}</span>
+                            <span className="truncate block min-w-0">{course.room}</span>
                           </div>
                         )}
                       </div>
                     </div>
 
-                    <div className="border-t border-slate-100 pt-3 mt-1 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-500 text-[11px]">Attendance (Max {maxAbsent}x):</span>
+                    <div className="border-t border-slate-800/80 pt-3 mt-1 space-y-2 min-w-0">
+                      <div className="flex items-center justify-between text-xs min-w-0">
+                        <span className="text-slate-400 text-[11px] truncate">Attendance (Max {maxAbsent}x):</span>
                         <span
-                          className={`font-semibold text-[11px] font-mono tabular-nums ${
+                          className={`font-semibold text-[11px] font-mono tabular-nums shrink-0 ${
                             remaining < 0
-                              ? "text-rose-600 font-bold"
+                              ? "text-rose-400 font-bold"
                               : remaining === 0
-                              ? "text-amber-600"
-                              : "text-emerald-600"
+                              ? "text-amber-400"
+                              : "text-emerald-400"
                           }`}
                         >
-                          {course.absent_count}x Absences ({remaining <= 0 ? "Critical" : `${remaining}x left`})
+                          {course.absent_count}x ({remaining <= 0 ? "Critical" : `${remaining}x left`})
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-1">
+                      <div className="flex items-center gap-2 pt-1 min-w-0">
                         <a
                           href={safeElearning}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex-1 rounded-md bg-blue-50 px-2.5 py-1.5 text-center text-xs font-semibold text-blue-700 hover:bg-blue-100 transition inline-flex items-center justify-center gap-1"
+                          className="flex-1 rounded-md bg-blue-950/60 border border-blue-500/30 px-2.5 py-1.5 text-center text-xs font-semibold text-blue-300 hover:bg-blue-900/60 transition inline-flex items-center justify-center gap-1 min-w-0 truncate"
                         >
-                          <ExternalLink size={12} /> E-Learning
+                          <ExternalLink size={12} className="shrink-0" /> <span className="truncate">E-Learning</span>
                         </a>
                         {safeWa && (
                           <a
                             href={safeWa}
                             target="_blank"
                             rel="noreferrer"
-                            className="rounded-md bg-emerald-50 px-2.5 py-1.5 text-center text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition inline-flex items-center justify-center gap-1"
+                            className="rounded-md bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-1.5 text-center text-xs font-semibold text-emerald-300 hover:bg-emerald-900/60 transition inline-flex items-center justify-center gap-1 shrink-0"
                             title="Class WhatsApp Group"
                           >
-                            <MessageCircle size={13} /> WA Group
+                            <MessageCircle size={13} /> <span className="hidden sm:inline">WA Group</span>
                           </a>
                         )}
                       </div>
@@ -408,14 +405,14 @@ function AcademicsContent() {
       {/* TAB 2: ATTENDANCE 75% RADAR */}
       {tab === "attendance" && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4">
             <div className="flex items-start gap-3">
-              <ShieldAlert className="text-amber-600 shrink-0 mt-0.5" size={20} />
+              <ShieldAlert className="text-amber-400 shrink-0 mt-0.5" size={20} />
               <div>
-                <h3 className="text-sm font-bold text-amber-900">
+                <h3 className="text-sm font-bold text-amber-300">
                   75% Attendance Safety Threshold (UAD Regulation)
                 </h3>
-                <p className="mt-0.5 text-xs text-amber-800 leading-relaxed">
+                <p className="mt-0.5 text-xs text-amber-200/80 leading-relaxed">
                   Under university academic policy, students must maintain at least 75% class attendance to qualify for Final Semester Examinations (UAS). For standard 14-session courses, the maximum permitted absence allowance is <strong>3 sessions</strong>.
                 </p>
               </div>
@@ -430,11 +427,11 @@ function AcademicsContent() {
               const isWarning = remaining === 0 || remaining === 1;
 
               return (
-                <Card key={c.id} className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">{c.name}</p>
-                      <p className="text-[11px] text-slate-400 font-mono tabular-nums">
+                <Card key={c.id} className="min-w-0 max-w-full overflow-hidden space-y-3">
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-slate-100 truncate">{c.name}</p>
+                      <p className="text-[11px] text-slate-400 font-mono tabular-nums truncate">
                         {c.credits} SKS • {c.lecturer || "Lecturer"}
                       </p>
                     </div>
@@ -447,14 +444,14 @@ function AcademicsContent() {
                   {/* Progress bar */}
                   <div>
                     <div className="flex justify-between text-[11px] mb-1 font-medium font-mono tabular-nums">
-                      <span className="text-slate-500">
+                      <span className="text-slate-400">
                         Absences: {c.absent_count} / {maxAbsent} sessions
                       </span>
-                      <span className={isDanger ? "text-rose-600 font-bold" : "text-slate-600"}>
+                      <span className={isDanger ? "text-rose-400 font-bold" : "text-slate-300"}>
                         {Math.max(0, Math.round(((c.total_meetings - c.absent_count) / c.total_meetings) * 100))}% Attendance
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
                       <div
                         className={`h-full transition-all ${
                           isDanger ? "bg-rose-500" : isWarning ? "bg-amber-500" : "bg-emerald-500"
@@ -466,22 +463,22 @@ function AcademicsContent() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-xs">
-                    <span className="text-slate-500 text-[11px]">Log Absence / Excuse:</span>
+                  <div className="flex items-center justify-between border-t border-slate-800/80 pt-2 text-xs">
+                    <span className="text-slate-400 text-[11px]">Log Absence / Excuse:</span>
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => changeAbsent(c.id, c.absent_count, -1)}
                         disabled={c.absent_count <= 0}
-                        className="rounded bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-40 transition cursor-pointer"
+                        className="rounded bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-300 hover:bg-slate-700 disabled:opacity-40 transition cursor-pointer"
                       >
                         -1
                       </button>
-                      <span className="w-5 text-center font-bold text-slate-800 text-xs font-mono tabular-nums">
+                      <span className="w-5 text-center font-bold text-slate-200 text-xs font-mono tabular-nums">
                         {c.absent_count}
                       </span>
                       <button
                         onClick={() => changeAbsent(c.id, c.absent_count, 1)}
-                        className="rounded bg-slate-900 px-2 py-0.5 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer"
+                        className="rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white hover:bg-blue-500 transition cursor-pointer"
                       >
                         +1
                       </button>

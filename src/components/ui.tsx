@@ -11,7 +11,7 @@ export function Button({
   variant?: "primary" | "secondary" | "ghost" | "danger";
 }) {
   const base =
-    "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
+    "inline-flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
   const variants: Record<string, string> = {
     primary:
       "bg-blue-600 text-white hover:bg-blue-500 border border-blue-500/40 shadow-xs",
@@ -92,7 +92,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+      className={`inline-flex items-center shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
         colors[color] ?? colors.zinc
       } ${className}`}
     >
@@ -104,7 +104,7 @@ export function Badge({
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`rounded-xl border border-slate-800/90 bg-[#0F172A] p-4 text-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.04)] ${className}`}
+      className={`min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#0F172A] p-4 text-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.04)] ${className}`}
     >
       {children}
     </div>

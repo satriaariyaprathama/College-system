@@ -45,48 +45,11 @@ const PORTAL_LINKS = [
 
 function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 512 512"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-label="Kuliah Hub Logo"
-    >
-      <defs>
-        <linearGradient id="shellBgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0F172A" />
-          <stop offset="100%" stopColor="#070B14" />
-        </linearGradient>
-        <linearGradient id="shellBorderGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#1E293B" stopOpacity="0.2" />
-        </linearGradient>
-        <linearGradient id="shellWingGrad" x1="256" y1="180" x2="256" y2="345" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#60A5FA" />
-          <stop offset="100%" stopColor="#2563EB" />
-        </linearGradient>
-        <linearGradient id="shellBaseGrad" x1="256" y1="308" x2="256" y2="424" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2563EB" />
-          <stop offset="100%" stopColor="#1E3A8A" />
-        </linearGradient>
-        <linearGradient id="shellGemGrad" x1="256" y1="56" x2="256" y2="172" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#6EE7B7" />
-          <stop offset="100%" stopColor="#10B981" />
-        </linearGradient>
-        <radialGradient id="shellTopGlow" cx="256" cy="120" r="180" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#070B14" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      <rect width="512" height="512" rx="116" fill="url(#shellBgGrad)" />
-      <circle cx="256" cy="120" r="180" fill="url(#shellTopGlow)" />
-      <rect x="14" y="14" width="484" height="484" rx="104" fill="none" stroke="url(#shellBorderGrad)" strokeWidth="6" />
-      <path d="M148 392 L256 310 L364 392 L328 424 L256 368 L184 424 Z" fill="url(#shellBaseGrad)" />
-      <path d="M98 308 L256 184 L414 308 L368 346 L256 258 L144 346 Z" fill="url(#shellWingGrad)" />
-      <path d="M256 54 L281 95 L322 114 L281 133 L256 174 L231 133 L190 114 L231 95 Z" fill="url(#shellGemGrad)" />
-      <circle cx="256" cy="114" r="10" fill="#ECFDF5" />
-    </svg>
+    <img
+      src="/icon.svg?v=2"
+      alt="Kuliah Hub"
+      className={`${className} shrink-0 rounded-lg shadow-xs object-contain`}
+    />
   );
 }
 
@@ -304,8 +267,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main content */}
-      <main className="min-w-0 flex-1 h-dvh overflow-y-auto bg-[#070B14] px-3.5 pb-24 pt-16 sm:px-6 md:px-8 md:py-7">
-        <div className="mx-auto max-w-6xl">{children}</div>
+      <main className="min-w-0 w-full max-w-full flex-1 h-dvh overflow-y-auto overflow-x-hidden bg-[#070B14] px-3.5 pb-24 pt-16 sm:px-6 md:px-8 md:py-7">
+        <div className="mx-auto w-full max-w-6xl min-w-0">{children}</div>
       </main>
 
       {/* Mobile bottom nav: 5 main pillars direct dock */}

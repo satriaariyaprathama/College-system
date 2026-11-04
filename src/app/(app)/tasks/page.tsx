@@ -629,23 +629,23 @@ function ListView({
         return (
           <Card
             key={t.id}
-            className={`flex flex-wrap items-center justify-between gap-3 border-l-4 ${
+            className={`flex flex-wrap items-center justify-between gap-3 border-l-4 min-w-0 max-w-full overflow-hidden ${
               t.status === "done"
-                ? "border-l-slate-300 opacity-75"
+                ? "border-l-slate-700 opacity-60"
                 : isOverdue(t)
-                ? "border-l-rose-500 bg-rose-50/10"
+                ? "border-l-rose-500 bg-rose-950/20"
                 : t.priority === "high"
                 ? "border-l-amber-500"
                 : "border-l-blue-600"
             }`}
           >
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <p
                   className={`truncate text-sm font-semibold ${
                     t.status === "done"
                       ? "text-slate-400 line-through"
-                      : "text-slate-900"
+                      : "text-slate-100"
                   }`}
                 >
                   {t.title}
@@ -655,12 +655,12 @@ function ListView({
                 <Badge color={subConfig.color}>{subConfig.label}</Badge>
               </div>
 
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span className="font-medium text-slate-700">
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400 min-w-0">
+                <span className="font-medium text-slate-300">
                   {SOURCE_LABEL[t.source]}
                 </span>
                 {courseName && (
-                  <span className="font-medium text-slate-800">
+                  <span className="font-medium text-slate-200 truncate">
                     • {courseObj?.code ? `[${courseObj.code}] ` : ""}{courseName}
                   </span>
                 )}
@@ -771,103 +771,115 @@ function KanbanView({
   onSubmission: (id: string, s: SubmissionState) => void;
 }) {
   return (
-    <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-3 -mx-3.5 px-3.5 no-scrollbar sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-5">
-      {STATUSES.map((col) => {
-        const items = tasks.filter((t) => t.status === col.id);
-        return (
-          <div key={col.id} className="min-w-[80vw] sm:min-w-0 shrink-0 snap-center">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              {col.label}{" "}
-              <span className="text-slate-400 font-mono tabular-nums">({items.length})</span>
-            </p>
-            <div className="space-y-2">
-              {items.map((t) => {
-                const courseObj = resolveTaskCourse(t, courses);
-                const courseName = courseObj?.name ?? t.course;
-                const subConfig =
-                  SUBMISSION_CONFIG[t.submission_state ?? "not_started"];
+    <div className="space-y-2.5">
+      {/* Mobile Swipe Guide Banner */}
+      <div className="flex sm:hidden items-center justify-between px-3 py-1.5 rounded-lg bg-blue-950/50 border border-blue-500/20 text-[11px] text-blue-300">
+        <span className="flex items-center gap-1.5 font-medium">
+          Swipe left/right to navigate status columns →
+        </span>
+        <span className="font-mono text-[10px] text-blue-400 font-bold shrink-0">
+          5 Columns
+        </span>
+      </div>
 
-                return (
-                  <Card key={t.id} className="cursor-pointer !p-3">
-                    <div onClick={() => onEdit(t)}>
-                      <div className="flex items-start justify-between gap-1">
-                        <p className="text-sm font-semibold text-slate-900 leading-snug">
-                          {t.title}
+      <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-3 -mx-3.5 px-3.5 no-scrollbar sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-5">
+        {STATUSES.map((col) => {
+          const items = tasks.filter((t) => t.status === col.id);
+          return (
+            <div key={col.id} className="min-w-[82vw] sm:min-w-0 shrink-0 snap-center">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                {col.label}{" "}
+                <span className="text-slate-500 font-mono tabular-nums">({items.length})</span>
+              </p>
+              <div className="space-y-2">
+                {items.map((t) => {
+                  const courseObj = resolveTaskCourse(t, courses);
+                  const courseName = courseObj?.name ?? t.course;
+                  const subConfig =
+                    SUBMISSION_CONFIG[t.submission_state ?? "not_started"];
+
+                  return (
+                    <Card key={t.id} className="cursor-pointer !p-3 hover:border-slate-700 transition">
+                      <div onClick={() => onEdit(t)}>
+                        <div className="flex items-start justify-between gap-1">
+                          <p className="text-sm font-semibold text-slate-100 leading-snug break-words">
+                            {t.title}
+                          </p>
+                          <Badge color={PRIORITY_COLOR[t.priority]}>
+                            {t.priority}
+                          </Badge>
+                        </div>
+
+                        <p className="mt-1 text-xs text-slate-400 font-medium truncate">
+                          {courseObj?.code ? `[${courseObj.code}] ` : ""}{courseName || SOURCE_LABEL[t.source]}
                         </p>
-                        <Badge color={PRIORITY_COLOR[t.priority]}>
-                          {t.priority}
-                        </Badge>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-1">
+                          <Badge color={subConfig.color}>
+                            {subConfig.label}
+                          </Badge>
+                          {isOverdue(t) && <Badge color="red">Overdue</Badge>}
+                        </div>
+
+                        <p className="mt-1.5 text-[11px] text-slate-400 font-mono tabular-nums">
+                          {fmtDate(t.due_date)}
+                        </p>
+
+                        {t.description && (
+                          <p className="mt-1 text-xs text-slate-400 line-clamp-2">
+                            {t.description}
+                          </p>
+                        )}
                       </div>
 
-                      <p className="mt-1 text-xs text-slate-600 font-medium">
-                        {courseObj?.code ? `[${courseObj.code}] ` : ""}{courseName || SOURCE_LABEL[t.source]}
-                      </p>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-1">
-                        <Badge color={subConfig.color}>
-                          {subConfig.label}
-                        </Badge>
-                        {isOverdue(t) && <Badge color="red">Overdue</Badge>}
-                      </div>
-
-                      <p className="mt-1.5 text-[11px] text-slate-400 font-mono tabular-nums">
-                        {fmtDate(t.due_date)}
-                      </p>
-
-                      {t.description && (
-                        <p className="mt-1 text-xs text-slate-500 line-clamp-2">
-                          {t.description}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                      <button
-                        className="text-[11px] font-medium text-blue-600 hover:underline"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const nextSub: SubmissionState =
-                            t.submission_state === "submitted"
-                              ? "not_started"
-                              : t.submission_state === "ready_to_upload"
-                              ? "submitted"
-                              : t.submission_state === "drafting"
-                              ? "ready_to_upload"
-                              : "drafting";
-                          onSubmission(t.id, nextSub);
-                        }}
-                      >
-                        Cycle Submission
-                      </button>
-
-                      {col.id !== "done" && (
+                      <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
                         <button
-                          className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:underline"
+                          className="text-[11px] font-medium text-blue-400 hover:underline cursor-pointer"
                           onClick={(e) => {
                             e.stopPropagation();
-                            const next =
-                              STATUSES[
-                                STATUSES.findIndex((s) => s.id === col.id) + 1
-                              ];
-                            if (next) onStatus(t.id, next.id);
+                            const nextSub: SubmissionState =
+                              t.submission_state === "submitted"
+                                ? "not_started"
+                                : t.submission_state === "ready_to_upload"
+                                ? "submitted"
+                                : t.submission_state === "drafting"
+                                ? "ready_to_upload"
+                                : "drafting";
+                            onSubmission(t.id, nextSub);
                           }}
                         >
-                          Advance →
+                          Cycle Submission
                         </button>
-                      )}
-                    </div>
-                  </Card>
-                );
-              })}
-              {items.length === 0 && (
-                <p className="rounded-lg border border-dashed border-slate-200 py-4 text-center text-xs text-slate-300">
-                  Empty
-                </p>
-              )}
+
+                        {col.id !== "done" && (
+                          <button
+                            className="text-[11px] font-semibold text-slate-300 hover:text-white hover:underline cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const next =
+                                STATUSES[
+                                  STATUSES.findIndex((s) => s.id === col.id) + 1
+                                ];
+                              if (next) onStatus(t.id, next.id);
+                            }}
+                          >
+                            Advance →
+                          </button>
+                        )}
+                      </div>
+                    </Card>
+                  );
+                })}
+                {items.length === 0 && (
+                  <p className="rounded-lg border border-dashed border-slate-800 py-4 text-center text-xs text-slate-500">
+                    Empty
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

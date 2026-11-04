@@ -175,16 +175,16 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 max-w-sm">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+        <div className="flex flex-col sm:flex-row flex-1 items-stretch sm:items-center gap-2">
+          <div className="relative min-w-0 flex-1">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="Search concepts, topics, lecture content..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-hidden"
+              className="w-full rounded-lg border border-slate-700/90 bg-[#0B1120] pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
             />
           </div>
 
@@ -192,7 +192,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
             <select
               value={selectedCourseFilter}
               onChange={(e) => setSelectedCourseFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+              className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-blue-500 cursor-pointer"
             >
               <option value="">All Courses</option>
               {courses.map((c) => (
@@ -204,8 +204,8 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
           )}
         </div>
 
-        <Button onClick={openCreate} className="shrink-0">
-          <Plus size={15} /> Create Lecture Note
+        <Button onClick={openCreate} className="w-full sm:w-auto shrink-0 whitespace-nowrap">
+          <Plus size={15} /> New Lecture Note
         </Button>
       </div>
 
@@ -214,37 +214,37 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
       ) : filtered.length === 0 ? (
         <EmptyState text="No lecture notes recorded yet. Summarize key concepts per session to solidify knowledge retention." />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {filtered.map((n) => {
             const courseObj = resolveNoteCourse(n, courses);
             const safeLink = sanitizeUrl(n.link);
 
             return (
-              <Card key={n.id} className="flex flex-col justify-between">
-                <div>
-                  <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5 mb-2.5">
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                        <BookOpen size={12} />
-                        {courseObj?.name ?? n.course}
+              <Card key={n.id} className="min-w-0 max-w-full overflow-hidden flex flex-col justify-between">
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-2.5 mb-2.5">
+                    <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 rounded bg-blue-950/70 border border-blue-500/30 px-2 py-0.5 text-[11px] font-semibold text-blue-300 truncate max-w-full">
+                        <BookOpen size={12} className="shrink-0" />
+                        <span className="truncate">{courseObj?.name ?? n.course}</span>
                       </span>
                       {n.meeting_number && (
-                        <span className="ml-2 text-xs font-medium text-slate-500 font-mono tabular-nums">
+                        <span className="text-xs font-medium text-slate-400 font-mono tabular-nums shrink-0">
                           Session {n.meeting_number}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={() => openEdit(n)}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
                         title="Edit Note"
                       >
                         <Pencil size={14} />
                       </button>
                       <button
                         onClick={() => remove(n.id)}
-                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                        className="rounded p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
                         title="Delete Note"
                       >
                         <Trash2 size={14} />
@@ -253,40 +253,40 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                   </div>
 
                   {n.topic && (
-                    <h4 className="text-sm font-semibold text-slate-900 mb-1.5">
+                    <h4 className="text-sm font-semibold text-slate-100 mb-1.5 break-words">
                       {n.topic}
                     </h4>
                   )}
 
                   {n.key_concepts && (
-                    <div className="mb-2 rounded-md bg-slate-50 p-2 text-xs text-slate-700 border border-slate-200/70">
-                      <p className="font-semibold text-slate-800 text-[11px] mb-0.5">Key Concepts:</p>
+                    <div className="mb-2 rounded-md bg-slate-900/80 p-2 text-xs text-slate-300 border border-slate-800">
+                      <p className="font-semibold text-blue-400 text-[11px] mb-0.5">Key Concepts:</p>
                       <p className="line-clamp-3 whitespace-pre-wrap">{n.key_concepts}</p>
                     </div>
                   )}
 
                   {n.notes && (
-                    <p className="text-xs text-slate-600 line-clamp-4 whitespace-pre-wrap mb-2">
+                    <p className="text-xs text-slate-400 line-clamp-4 whitespace-pre-wrap mb-2">
                       {n.notes}
                     </p>
                   )}
 
                   {n.unclear_points && (
-                    <div className="mt-2 rounded-md bg-amber-50/70 p-2 text-xs text-amber-900 border border-amber-200/50">
+                    <div className="mt-2 rounded-md bg-amber-950/30 p-2 text-xs text-amber-300 border border-amber-500/30">
                       <span className="font-semibold text-[11px]">Actionable Doubts: </span>
                       <span className="line-clamp-2">{n.unclear_points}</span>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-400">
+                <div className="mt-3 flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
                   <span className="font-mono tabular-nums">{n.note_date ?? "No date"}</span>
                   {safeLink && (
                     <a
                       href={safeLink}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
+                      className="inline-flex items-center gap-1 font-medium text-blue-400 hover:underline"
                     >
                       <ExternalLink size={12} /> Materials / Link
                     </a>

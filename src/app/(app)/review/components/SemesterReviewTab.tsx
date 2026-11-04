@@ -389,15 +389,15 @@ export default function SemesterReviewTab() {
       {/* 1. VISUAL MIND MAP: SEMESTER COMPASS (SEMESTER PLAN)     */}
       {/* ======================================================== */}
       <section className="space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <Compass className="text-indigo-600" size={20} />
-              <h2 className="text-base font-bold text-zinc-900">
+              <Compass className="text-blue-400 shrink-0" size={18} />
+              <h2 className="text-sm sm:text-base font-bold text-slate-100">
                 Semester Compass Mind Map
               </h2>
             </div>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="text-xs text-slate-400 mt-0.5">
               Strategic compass architecture: primary focus, academic targets, skill acquisition,
               and tangible portfolio milestones.
             </p>
@@ -406,9 +406,9 @@ export default function SemesterReviewTab() {
           <Button
             onClick={openCompassModal}
             disabled={!currentSemesterId}
-            className="shrink-0 !text-xs !py-1.5"
+            className="w-full sm:w-auto justify-center shrink-0 whitespace-nowrap !text-xs !py-1.5"
           >
-            <Pencil size={13} /> Configure Semester Compass
+            <Pencil size={13} className="shrink-0" /> Configure Semester Compass
           </Button>
         </div>
 
@@ -697,34 +697,35 @@ export default function SemesterReviewTab() {
       {/* 2. GRADUATION ROADMAP: 8-SEMESTER ROADMAP (INTERACTIVE)  */}
       {/* ======================================================== */}
       <section className="space-y-3">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <GraduationCap className="text-indigo-600" size={20} />
-              <h2 className="text-base font-bold text-zinc-900">
+              <GraduationCap className="text-blue-400 shrink-0" size={18} />
+              <h2 className="text-sm sm:text-base font-bold text-slate-100">
                 Academic Graduation Roadmap (8-Semester Bachelor Plan)
               </h2>
             </div>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Click any semester card to configure targeted SKS credit load and projected GPA.
+            <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+              <Settings2 size={12} className="text-blue-400 shrink-0" />
+              <span>Tap any semester card to simulate SKS & GPA targets.</span>
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-zinc-700 bg-zinc-100 px-2.5 py-1 rounded-md">
-              Projected Cumulative GPA:{" "}
-              <span className="font-mono tabular-nums font-bold text-indigo-700">
+            <span className="text-xs font-semibold text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-md">
+              Projected GPA:{" "}
+              <span className="font-mono tabular-nums font-bold text-blue-400">
                 {projectedGpa.formatted}
               </span>
             </span>
-            <span className="text-xs font-semibold text-zinc-700 bg-zinc-100 px-2.5 py-1 rounded-md">
-              Target Graduation: {grandTotalSks}/144 SKS
+            <span className="text-xs font-semibold text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-md">
+              Target: {grandTotalSks}/144 SKS
             </span>
           </div>
         </div>
 
         {/* Responsive 8-Card Interactive Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((num) => {
             const isActive = num === activeSmtNumber;
             const isPast = num < activeSmtNumber;
@@ -740,44 +741,44 @@ export default function SemesterReviewTab() {
               <div
                 key={num}
                 onClick={() => openSimulator(num)}
-                className={`relative flex flex-col justify-between rounded-xl border p-3 cursor-pointer transition transform hover:-translate-y-0.5 select-none ${
+                className={`relative flex flex-col justify-between rounded-xl border p-2.5 sm:p-3 cursor-pointer transition transform hover:-translate-y-0.5 select-none min-w-0 ${
                   isActive
-                    ? "border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-500/20 shadow-xs"
+                    ? "border-blue-500 bg-blue-950/40 ring-1 ring-blue-500/30 shadow-xs text-slate-100"
                     : isPast
-                    ? "border-emerald-200 bg-emerald-50/20 text-zinc-700 hover:border-emerald-300"
-                    : "border-zinc-200 bg-white text-zinc-500 hover:border-indigo-300"
+                    ? "border-emerald-500/30 bg-emerald-950/20 text-slate-200 hover:border-emerald-500/50"
+                    : "border-slate-800 bg-[#0F172A] text-slate-400 hover:border-slate-700"
                 }`}
-                title="Click to adjust targeted SKS and GPA for this semester"
+                title="Tap to adjust targeted SKS and GPA for this semester"
               >
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-1.5">
-                    <span className="text-[11px] font-black uppercase text-zinc-800">
+                    <span className="text-[11px] font-black uppercase text-slate-200">
                       Semester {num}
                     </span>
                     {isActive ? (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
                         Active
                       </span>
                     ) : isPast ? (
-                      <span className="inline-flex items-center rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-semibold text-emerald-800">
-                        Completed
+                      <span className="inline-flex items-center rounded bg-emerald-950/70 border border-emerald-500/30 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
+                        Done
                       </span>
                     ) : (
-                      <span className="inline-flex items-center rounded bg-zinc-100 px-1 py-0.5 text-[9px] font-medium text-zinc-500">
-                        Planned
+                      <span className="inline-flex items-center rounded bg-slate-800 px-1 py-0.5 text-[9px] font-medium text-slate-400">
+                        Plan
                       </span>
                     )}
                   </div>
 
                   <div className="mt-2">
-                    <p className="text-lg font-black tracking-tight text-zinc-900 leading-none">
+                    <p className="text-lg font-black tracking-tight text-slate-100 leading-none">
                       {smtSks}{" "}
-                      <span className="text-[10px] font-normal text-zinc-500">
+                      <span className="text-[10px] font-normal text-slate-400">
                         SKS
                       </span>
                     </p>
-                    <p className="mt-1 text-[10px] text-zinc-400">
-                      Cumulative: {cumulative}/144
+                    <p className="mt-1 text-[10px] text-slate-400 truncate">
+                      Cumul: {cumulative}/144
                     </p>
                   </div>
 
@@ -786,14 +787,14 @@ export default function SemesterReviewTab() {
                       <span
                         className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-semibold ${
                           workload.badgeColor === "emerald"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-emerald-950/70 text-emerald-300 border border-emerald-500/30"
                             : workload.badgeColor === "indigo"
-                            ? "bg-indigo-100 text-indigo-800"
+                            ? "bg-blue-950/70 text-blue-300 border border-blue-500/30"
                             : workload.badgeColor === "amber"
-                            ? "bg-amber-100 text-amber-800"
+                            ? "bg-amber-950/70 text-amber-300 border border-amber-500/30"
                             : workload.badgeColor === "red"
-                            ? "bg-red-100 text-red-800"
-                            : "bg-zinc-100 text-zinc-700"
+                            ? "bg-rose-950/70 text-rose-300 border border-rose-500/30"
+                            : "bg-slate-800 text-slate-300"
                         }`}
                       >
                         {workload.label}
@@ -802,9 +803,9 @@ export default function SemesterReviewTab() {
                   )}
                 </div>
 
-                <div className="mt-3 pt-1.5 border-t border-zinc-100 flex items-center justify-between text-[9px] text-zinc-400">
-                  <span className="font-mono tabular-nums">Target GPA: {targetIpk}</span>
-                  <Settings2 size={10} className="text-zinc-400" />
+                <div className="mt-3 pt-1.5 border-t border-slate-800 flex items-center justify-between text-[9px] text-slate-400">
+                  <span className="font-mono tabular-nums truncate">Target: {targetIpk}</span>
+                  <Settings2 size={10} className="text-slate-400 shrink-0" />
                 </div>
               </div>
             );
@@ -816,15 +817,15 @@ export default function SemesterReviewTab() {
       {/* 3. SEMESTER RETROSPECTIVE (SEMESTER REVIEW)              */}
       {/* ======================================================== */}
       <section className="space-y-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <Award className="text-indigo-600" size={20} />
-              <h2 className="text-base font-bold text-zinc-900">
+              <Award className="text-blue-400 shrink-0" size={18} />
+              <h2 className="text-sm sm:text-base font-bold text-slate-100">
                 Semester Retrospective & Outcomes
               </h2>
             </div>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="text-xs text-slate-400 mt-0.5">
               Comprehensive evaluation of academic performance, skill growth, portfolio deliverables,
               and strategic improvement commitments.
             </p>
@@ -833,9 +834,9 @@ export default function SemesterReviewTab() {
           <Button
             onClick={openReviewModal}
             disabled={!currentSemesterId}
-            className="shrink-0"
+            className="w-full sm:w-auto justify-center shrink-0 whitespace-nowrap !text-xs !py-1.5"
           >
-            <Pencil size={14} />{" "}
+            <Pencil size={13} className="shrink-0" />{" "}
             {currentReview ? "Edit Semester Review" : "Review This Semester"}
           </Button>
         </div>

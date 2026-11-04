@@ -50,8 +50,8 @@ export default function PortfolioShowcaseTab() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <Star className="text-amber-500" size={17} />
-          <p className="text-xs font-semibold text-zinc-700">
+          <Star className="text-amber-400 shrink-0" size={17} />
+          <p className="text-xs font-semibold text-slate-300">
             Curated collection of flagship projects spotlighted for internship applications and professional career showcases.
           </p>
         </div>
@@ -68,7 +68,7 @@ export default function PortfolioShowcaseTab() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-zinc-400 py-8 text-center">Loading portfolio showcase...</p>
+        <p className="text-sm text-slate-400 py-8 text-center">Loading portfolio showcase...</p>
       ) : filtered.length === 0 ? (
         <EmptyState text="No portfolio showcase items yet. Mark project portfolio status as 'Yes' or 'Maybe' on the All Projects tab." />
       ) : (
@@ -76,34 +76,34 @@ export default function PortfolioShowcaseTab() {
           {filtered.map((p) => {
             const safeLink = sanitizeUrl(p.link);
             return (
-              <Card key={p.id} className="flex flex-col justify-between border-t-2 border-indigo-500">
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <p className="text-sm font-bold text-zinc-900">{p.name}</p>
+              <Card key={p.id} className="min-w-0 max-w-full overflow-hidden flex flex-col justify-between border-t-2 border-blue-500">
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-2 mb-1.5 min-w-0">
+                    <p className="text-sm font-bold text-slate-100 truncate flex-1">{p.name}</p>
                     <Badge color={p.portfolio_status === "yes" ? "emerald" : "amber"}>
                       {p.portfolio_status === "yes" ? "Showcase Ready" : "Draft Portfolio"}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-zinc-400 font-medium">{semesterLabel(p.semester_id)}</p>
+                  <p className="text-[11px] text-slate-400 font-medium truncate">{semesterLabel(p.semester_id)}</p>
                   {p.description && (
-                    <p className="mt-2 text-xs text-zinc-600 line-clamp-3 leading-relaxed">
+                    <p className="mt-2 text-xs text-slate-300 line-clamp-3 leading-relaxed break-words">
                       {p.description}
                     </p>
                   )}
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5 min-w-0">
                     {p.related_skill && <Badge>{p.related_skill}</Badge>}
                     {p.category && <Badge color="zinc">{p.category}</Badge>}
                   </div>
                 </div>
 
-                <div className="mt-4 border-t border-zinc-100 pt-2.5 flex items-center justify-between text-xs">
-                  <span className="text-[11px] text-zinc-400">Status: {p.status}</span>
+                <div className="mt-4 border-t border-slate-800/80 pt-2.5 flex items-center justify-between text-xs">
+                  <span className="text-[11px] text-slate-400">Status: {p.status}</span>
                   {safeLink && (
                     <a
                       href={safeLink}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline text-xs"
+                      className="inline-flex items-center gap-1 font-semibold text-blue-400 hover:underline text-xs"
                     >
                       <LinkIcon size={12} /> Open Link
                     </a>
