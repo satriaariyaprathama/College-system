@@ -236,7 +236,7 @@ export default function SelfLearningTab() {
               placeholder="e.g. Required for high-impact internship"
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Status">
               <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as LearningStatus })}>
                 {STATUSES.map((s) => (
@@ -263,7 +263,7 @@ export default function SelfLearningTab() {
               placeholder="e.g. Official Docs, Course, Technical Book"
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Start Date">
               <Input
                 type="date"

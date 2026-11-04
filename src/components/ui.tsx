@@ -121,12 +121,12 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight text-slate-100">{title}</h1>
-        {description && <p className="mt-0.5 text-sm text-slate-400">{description}</p>}
+    <div className="mb-4 sm:mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-100 leading-snug">{title}</h1>
+        {description && <p className="mt-0.5 text-xs sm:text-sm text-slate-400 leading-relaxed">{description}</p>}
       </div>
-      {action}
+      {action && <div className="shrink-0 flex items-center">{action}</div>}
     </div>
   );
 }
@@ -145,24 +145,26 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/70 backdrop-blur-xs p-4 pt-10 sm:pt-16"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-xl border border-slate-800 bg-[#0F172A] p-5 text-slate-100 shadow-2xl"
+        className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border-t sm:border border-slate-800 bg-[#0F172A] p-4 sm:p-5 pb-6 sm:pb-5 text-slate-100 shadow-2xl max-h-[90dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-100">{title}</h2>
+        {/* Mobile Drag Handle Indicator */}
+        <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-700 sm:hidden" />
+        <div className="mb-3.5 flex shrink-0 items-center justify-between border-b border-slate-800/80 pb-3">
+          <h2 className="text-sm sm:text-base font-bold text-slate-100">{title}</h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-200 transition cursor-pointer"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
             aria-label="Close"
           >
             ✕
           </button>
         </div>
-        {children}
+        <div className="overflow-y-auto pr-0.5">{children}</div>
       </div>
     </div>
   );

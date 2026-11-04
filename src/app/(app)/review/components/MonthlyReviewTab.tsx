@@ -270,13 +270,13 @@ export default function MonthlyReviewTab() {
   return (
     <div className="space-y-6">
       {/* 1. Horizontal Header: Select Month + Action Buttons */}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 pb-4">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-zinc-200 pb-4">
+        <div className="w-full sm:w-auto">
           <label className="mb-1 block text-xs font-semibold text-zinc-700">
             Select Review Month
           </label>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
             <select
               value={selectedMonth}
               onChange={(e) => {
@@ -285,7 +285,7 @@ export default function MonthlyReviewTab() {
                   `${selectedYear}-${String(month).padStart(2, "0")}-01`
                 );
               }}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
+              className="w-full sm:w-auto rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
             >
               {monthOptions.map((month) => (
                 <option key={month.value} value={month.value}>
@@ -302,7 +302,7 @@ export default function MonthlyReviewTab() {
                   `${year}-${String(selectedMonth).padStart(2, "0")}-01`
                 );
               }}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
+              className="w-full sm:w-auto rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
             >
               {yearOptions.map((year) => (
                 <option key={year} value={year}>
@@ -313,18 +313,18 @@ export default function MonthlyReviewTab() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex">
           <Button
             variant="secondary"
             onClick={openPlanModal}
-            className="!text-xs !py-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+            className="!text-xs !py-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50 w-full sm:w-auto"
           >
             <Target size={14} className="text-indigo-600" /> Set Monthly Plan
           </Button>
 
           <Button
             onClick={openReviewModal}
-            className="!text-xs !py-1.5"
+            className="!text-xs !py-1.5 w-full sm:w-auto"
           >
             <ClipboardList size={14} /> Log Monthly Review
           </Button>

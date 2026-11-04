@@ -246,23 +246,23 @@ function AcademicsContent() {
       </div>
 
       {/* Tab Switcher */}
-      <div className="flex w-fit max-w-full overflow-x-auto no-scrollbar rounded-lg bg-slate-100 p-1 text-xs sm:text-sm font-medium">
+      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
         <button
           onClick={() => setTab("courses")}
-          className={`rounded-md px-3.5 py-1.5 transition whitespace-nowrap ${
+          className={`rounded-lg px-3.5 py-1.5 transition whitespace-nowrap shrink-0 flex-1 sm:flex-initial justify-center ${
             tab === "courses"
-              ? "bg-white text-slate-900 shadow-xs font-semibold"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           Enrolled Courses
         </button>
         <button
           onClick={() => setTab("attendance")}
-          className={`rounded-md px-3.5 py-1.5 transition flex items-center gap-1.5 whitespace-nowrap ${
+          className={`rounded-lg px-3.5 py-1.5 transition flex items-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-initial justify-center ${
             tab === "attendance"
-              ? "bg-white text-slate-900 shadow-xs font-semibold"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           <ShieldAlert size={14} className="text-amber-500" />
@@ -270,10 +270,10 @@ function AcademicsContent() {
         </button>
         <button
           onClick={() => setTab("notes")}
-          className={`rounded-md px-3.5 py-1.5 transition flex items-center gap-1.5 whitespace-nowrap ${
+          className={`rounded-lg px-3.5 py-1.5 transition flex items-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-initial justify-center ${
             tab === "notes"
-              ? "bg-white text-slate-900 shadow-xs font-semibold"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           <BookOpen size={14} />
@@ -504,7 +504,7 @@ function AcademicsContent() {
         title={form.id ? "Edit Course" : "Register New Course"}
       >
         <form onSubmit={saveCourse} className="max-h-[75vh] space-y-3.5 overflow-y-auto pr-1">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <Field label="Course Name">
                 <Input
@@ -526,7 +526,7 @@ function AcademicsContent() {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <Field label="Credit Weight (SKS)">
                 <Input
@@ -577,7 +577,7 @@ function AcademicsContent() {
             />
           </Field>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <Field label="Lecture Day">
                 <Select
@@ -612,7 +612,7 @@ function AcademicsContent() {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Lecture Hall / Lab">
               <Input
                 value={form.room}

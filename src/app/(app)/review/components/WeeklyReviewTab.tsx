@@ -248,8 +248,8 @@ export default function WeeklyReviewTab() {
   return (
     <div className="space-y-6">
       {/* 1. Horizontal Header: Select Week + Action Buttons */}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 pb-4">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-zinc-200 pb-4">
+        <div className="w-full sm:w-auto">
           <label className="mb-1 block text-xs font-semibold text-zinc-700">
             Select Evaluation Week
           </label>
@@ -263,7 +263,7 @@ export default function WeeklyReviewTab() {
                   getMondayOfWeek(new Date(`${e.target.value}T00:00:00`))
                 );
               }}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
+              className="w-full sm:w-auto rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
             />
             <span className="hidden sm:inline text-xs text-zinc-400">
               (Monday: {selectedWeekStart})
@@ -271,18 +271,18 @@ export default function WeeklyReviewTab() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex">
           <Button
             variant="secondary"
             onClick={openPlanModal}
-            className="!text-xs !py-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+            className="!text-xs !py-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50 w-full sm:w-auto"
           >
             <Target size={14} className="text-indigo-600" /> Set Weekly Plan
           </Button>
 
           <Button
             onClick={openReviewModal}
-            className="!text-xs !py-1.5"
+            className="!text-xs !py-1.5 w-full sm:w-auto"
           >
             <ClipboardList size={14} /> Log Weekly Review
           </Button>

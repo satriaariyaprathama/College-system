@@ -315,57 +315,75 @@ export default function TasksPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg bg-slate-100 p-1 text-xs">
-          {[
-            { id: "list", icon: List },
-            { id: "kanban", icon: Kanban },
-            { id: "calendar", icon: CalendarDays },
-          ].map((v) => (
-            <button
-              key={v.id}
-              onClick={() => setView(v.id as typeof view)}
-              className={`flex items-center gap-1 rounded-md px-3 py-1.5 font-medium capitalize transition cursor-pointer ${
-                view === v.id ? "bg-white text-slate-900 shadow-xs font-semibold" : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              <v.icon size={14} /> {v.id}
-            </button>
-          ))}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        {/* Row 1 (Mobile): View Switcher (List | Kanban | Calendar) + Show Completed checkbox */}
+        <div className="flex items-center justify-between gap-2 sm:justify-start">
+          <div className="flex rounded-lg bg-slate-900 border border-slate-800 p-1 text-xs">
+            {[
+              { id: "list", icon: List },
+              { id: "kanban", icon: Kanban },
+              { id: "calendar", icon: CalendarDays },
+            ].map((v) => (
+              <button
+                key={v.id}
+                onClick={() => setView(v.id as typeof view)}
+                className={`flex items-center gap-1 rounded-md px-3 py-1.5 font-medium capitalize transition cursor-pointer ${
+                  view === v.id
+                    ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <v.icon size={14} /> {v.id}
+              </button>
+            ))}
+          </div>
+
+          <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer sm:hidden">
+            <input
+              type="checkbox"
+              checked={showDone}
+              onChange={(e) => setShowDone(e.target.checked)}
+              className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-blue-500"
+            />
+            Show Completed
+          </label>
         </div>
 
-        <Select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="!w-auto !text-xs"
-        >
-          <option value="">All Statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </Select>
+        {/* Row 2 (Mobile): All Statuses & All Courses 50%:50% */}
+        <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="!w-full sm:!w-auto !text-xs"
+          >
+            <option value="">All Statuses</option>
+            {STATUSES.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
 
-        <Select
-          value={courseFilter}
-          onChange={(e) => setCourseFilter(e.target.value)}
-          className="!w-auto !text-xs"
-        >
-          <option value="">All Courses</option>
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code ? `[${c.code}] ` : ""}{c.name}
-            </option>
-          ))}
-        </Select>
+          <Select
+            value={courseFilter}
+            onChange={(e) => setCourseFilter(e.target.value)}
+            className="!w-full sm:!w-auto !text-xs"
+          >
+            <option value="">All Courses</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code ? `[${c.code}] ` : ""}{c.name}
+              </option>
+            ))}
+          </Select>
+        </div>
 
-        <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+        <label className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer ml-auto">
           <input
             type="checkbox"
             checked={showDone}
             onChange={(e) => setShowDone(e.target.checked)}
-            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-blue-500"
           />
           Show Completed
         </label>
@@ -684,7 +702,7 @@ function ListView({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 border-t border-slate-800/80 pt-2.5 mt-1 sm:border-0 sm:pt-0 sm:mt-0">
               {/* Submission switcher quick button */}
               <Select
                 value={t.submission_state ?? "not_started"}
@@ -717,7 +735,7 @@ function ListView({
 
               <button
                 onClick={() => onEdit(t)}
-                className="p-1 text-slate-400 hover:text-slate-700 transition"
+                className="p-1 text-slate-400 hover:text-slate-200 transition cursor-pointer"
                 title="Edit Task"
               >
                 <Pencil size={15} />
@@ -725,7 +743,7 @@ function ListView({
 
               <button
                 onClick={() => onDelete(t.id)}
-                className="p-1 text-slate-400 hover:text-rose-600 transition"
+                className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
                 title="Delete Task"
               >
                 <Trash2 size={15} />
@@ -753,11 +771,11 @@ function KanbanView({
   onSubmission: (id: string, s: SubmissionState) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-3 overflow-x-auto sm:grid-cols-2 lg:grid-cols-5">
+    <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-3 -mx-3.5 px-3.5 no-scrollbar sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-5">
       {STATUSES.map((col) => {
         const items = tasks.filter((t) => t.status === col.id);
         return (
-          <div key={col.id} className="min-w-0">
+          <div key={col.id} className="min-w-[80vw] sm:min-w-0 shrink-0 snap-center">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               {col.label}{" "}
               <span className="text-slate-400 font-mono tabular-nums">({items.length})</span>

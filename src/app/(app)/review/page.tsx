@@ -51,13 +51,13 @@ function ReviewContent() {
         description="Strategic goal planning, periodic retrospectives (weekly, monthly, semester), academic advisor (DPA) guidance, and academic calendar timeline."
       />
 
-      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar max-w-full gap-1 rounded-lg bg-zinc-100 p-1 text-xs sm:text-sm font-medium">
+      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
         <button
           onClick={() => setTab("weekly")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
             tab === "weekly"
-              ? "bg-white text-zinc-900 shadow-xs font-semibold"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           <Clock size={15} />
@@ -66,10 +66,10 @@ function ReviewContent() {
 
         <button
           onClick={() => setTab("monthly")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
             tab === "monthly"
-              ? "bg-white text-zinc-900 shadow-xs font-semibold"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           <CalendarDays size={15} />
@@ -78,10 +78,10 @@ function ReviewContent() {
 
         <button
           onClick={() => setTab("semester")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
             tab === "semester"
-              ? "bg-white text-zinc-900 shadow-xs font-semibold"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           <Award size={15} />
@@ -90,13 +90,13 @@ function ReviewContent() {
 
         <button
           onClick={() => setTab("timeline")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
             tab === "timeline"
-              ? "bg-white text-indigo-700 shadow-xs font-semibold"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-slate-800 text-blue-400 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
-          <CalendarCheck2 size={15} className="text-indigo-600" />
+          <CalendarCheck2 size={15} className="text-blue-400" />
           Academic Calendar & DPA
         </button>
       </div>

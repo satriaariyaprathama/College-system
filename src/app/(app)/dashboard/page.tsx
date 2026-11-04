@@ -313,7 +313,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Time-Travel Stepper Controls */}
-        <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0F172A] p-1.5 shadow-2xs">
+        <div className="w-full sm:w-auto flex items-center justify-between rounded-xl border border-slate-800 bg-[#0F172A] p-1.5 shadow-2xs">
           <button
             onClick={() => setTargetDate((prev) => subDays(prev, 1))}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition cursor-pointer"
@@ -332,25 +332,27 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <button
-            onClick={() => setTargetDate((prev) => addDays(prev, 1))}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition cursor-pointer"
-            title="Next Day"
-            aria-label="Next Day"
-          >
-            <ChevronRight size={16} />
-          </button>
-
-          {!isToday && (
+          <div className="flex items-center gap-1">
             <button
-              onClick={() => setTargetDate(new Date())}
-              className="ml-1 flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700 transition cursor-pointer"
-              title="Reset to Today"
+              onClick={() => setTargetDate((prev) => addDays(prev, 1))}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition cursor-pointer"
+              title="Next Day"
+              aria-label="Next Day"
             >
-              <RotateCcw size={11} />
-              Today
+              <ChevronRight size={16} />
             </button>
-          )}
+
+            {!isToday && (
+              <button
+                onClick={() => setTargetDate(new Date())}
+                className="ml-1 flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700 transition cursor-pointer"
+                title="Reset to Today"
+              >
+                <RotateCcw size={11} />
+                Today
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -453,7 +455,7 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Quick Key Metrics Strip (With SKS Workload Indicator) */}
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 border-t border-slate-800/80 pt-3 text-center">
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 border-t border-slate-800 pt-3 text-center">
                   <div className="rounded-lg bg-slate-800/60 border border-slate-800 p-2">
                     <p className="text-[10px] text-slate-400 font-medium uppercase">Active Tasks</p>
                     <p className="text-base font-bold text-slate-100 font-mono tabular-nums">{heuristic.metrics.activeTasks}</p>
@@ -713,7 +715,7 @@ export default function DashboardPage() {
                       </div>
 
                       {/* Submission State Quick Action */}
-                      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                      <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t border-slate-800/70 sm:border-0 shrink-0">
                         <select
                           value={task.submission_state || "not_started"}
                           onChange={(e) =>
@@ -862,79 +864,79 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Bottom Grid (4-Column Metrics Horizontal) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+            {/* Bottom Grid (4-Column Metrics Bento Grid on Mobile) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 pt-1">
               {/* Metric 1: Active Semester Credits */}
-              <div className="rounded-xl bg-slate-900/80 p-3.5 border border-slate-800/90">
-                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
+                <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
                   {hasActiveCourses ? "Active Semester Credits" : "Planned Semester Target"}
                 </span>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black text-white font-mono tabular-nums">
+                  <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
                     {displayedSks}
                   </span>
                   <span className="text-xs text-slate-400">SKS</span>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
                   {workloadRisk.description}
                 </p>
               </div>
 
               {/* Metric 2: Enrolled Courses */}
-              <div className="rounded-xl bg-slate-900/80 p-3.5 border border-slate-800/90">
-                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
+                <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
                   Active Enrolled Courses
                 </span>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black text-white font-mono tabular-nums">
+                  <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
                     {courses.length}
                   </span>
                   <span className="text-xs text-slate-400">Courses</span>
                 </div>
                 {hasActiveCourses ? (
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
                     Scheduled in SIMERU catalog
                   </p>
                 ) : (
-                  <p className="mt-1 text-[11px] text-slate-400 flex items-center gap-1">
-                    <span>0 Courses (Not registered yet)</span>
+                  <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2 flex items-center gap-1">
+                    <span>0 Courses</span>
                     <Link
                       href="/academics"
                       className="text-blue-400 font-semibold hover:underline inline-flex items-center gap-0.5"
                     >
-                      + Enroll in Academics <ArrowRight size={10} />
+                      + Enroll <ArrowRight size={10} />
                     </Link>
                   </p>
                 )}
               </div>
 
               {/* Metric 3: Lecture Notes */}
-              <div className="rounded-xl bg-slate-900/80 p-3.5 border border-slate-800/90">
-                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
+                <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
                   Lecture Notes
                 </span>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black text-white font-mono tabular-nums">
+                  <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
                     {notes.length}
                   </span>
                   <span className="text-xs text-slate-400">Notes</span>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
                   Course knowledge retention archives
                 </p>
               </div>
 
               {/* Metric 4: Bachelor's Degree Progress */}
-              <div className="rounded-xl bg-slate-900/80 p-3.5 border border-slate-800/90 flex flex-col justify-between">
+              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
                 <div>
-                  <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+                  <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
                     Bachelor&apos;s Degree Progress
                   </span>
                   <div className="flex items-baseline justify-between font-mono tabular-nums">
-                    <span className="text-xs font-semibold text-slate-300">
+                    <span className="text-[11px] sm:text-xs font-semibold text-slate-300">
                       {Math.min(144, cumulativeSks)} / 144 SKS
                     </span>
-                    <span className="text-xs font-bold text-emerald-400">
+                    <span className="text-[11px] sm:text-xs font-bold text-emerald-400">
                       {gradProgressPct}%
                     </span>
                   </div>

@@ -333,13 +333,13 @@ function ProjectsContent() {
       </div>
 
       {/* Tab Switcher with responsive horizontal scrolling */}
-      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar max-w-full gap-1 rounded-lg bg-zinc-100 p-1 text-xs sm:text-sm font-medium">
+      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
         <button
           onClick={() => setActiveTab("projects")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
             activeTab === "projects"
-              ? "bg-white text-zinc-900 shadow-xs font-semibold"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           <FolderKanban size={15} />
@@ -347,10 +347,10 @@ function ProjectsContent() {
         </button>
         <button
           onClick={() => setActiveTab("learning")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
             activeTab === "learning"
-              ? "bg-white text-zinc-900 shadow-xs font-semibold"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           <GraduationCap size={15} />
@@ -358,10 +358,10 @@ function ProjectsContent() {
         </button>
         <button
           onClick={() => setActiveTab("portfolio")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 transition whitespace-nowrap flex-1 sm:flex-initial ${
             activeTab === "portfolio"
-              ? "bg-white text-zinc-900 shadow-xs font-semibold"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+              : "text-slate-400 hover:text-slate-200"
           }`}
         >
           <Star size={15} className="text-amber-500" />
@@ -599,14 +599,14 @@ function ProjectsContent() {
                   </h3>
 
                   <form onSubmit={addUpdate} className="space-y-2">
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <Input
                         type="date"
                         value={updateDate}
                         onChange={(e) => setUpdateDate(e.target.value)}
                       />
 
-                      <div className="col-span-2">
+                      <div className="sm:col-span-2">
                         <Input
                           value={updateContent}
                           onChange={(e) => setUpdateContent(e.target.value)}
@@ -681,7 +681,7 @@ function ProjectsContent() {
                 />
               </Field>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Category">
                   <Input
                     value={form.category}
@@ -721,7 +721,7 @@ function ProjectsContent() {
                 />
               </Field>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Start Date">
                   <Input
                     type="date"
@@ -743,7 +743,7 @@ function ProjectsContent() {
                 </Field>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Related Skill">
                   <Input
                     value={form.related_skill}

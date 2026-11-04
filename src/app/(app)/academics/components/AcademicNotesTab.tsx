@@ -312,7 +312,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Course (Academic Catalog)">
               <Select
                 value={form.course_id ?? ""}
@@ -349,7 +349,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
             </Field>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Session Date">
               <Input
                 type="date"
