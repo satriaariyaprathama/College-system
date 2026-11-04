@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select, Textarea } from "@/components/ui";
 import type { LearningItem, LearningStatus } from "@/lib/types";
-import { formatLocalDateKey } from "@/lib/date";
+import { formatLocalDateKey, toDate } from "@/lib/date";
+import { format } from "date-fns";
+import { enUS } from "date-fns/locale";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 
 const STATUSES: { id: LearningStatus; label: string; color: "zinc" | "indigo" | "amber" | "emerald" }[] = [
@@ -16,12 +18,11 @@ const STATUSES: { id: LearningStatus; label: string; color: "zinc" | "indigo" | 
 
 function fmtLearningDate(d: string | null) {
   if (!d) return "—";
-
-  return new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  try {
+    return format(toDate(d), "MMM d, yyyy", { locale: enUS });
+  } catch {
+    return d;
+  }
 }
 
 const emptyForm = {
@@ -47,9 +48,13 @@ export default function SelfLearningTab() {
 
   async function load() {
     setLoading(true);
-    const { data, error } = await supabase.from("learning_items").select("*").order("created_at", { ascending: false });
+    const { data, error } = await supabase
+      .from("learning_items")
+      .select("*")
+      .order("created_at", { ascending: false });
+
     if (error) {
-      console.error("Gagal memuat learning items:", error);
+      console.error("Failed to load learning items:", error);
     }
     setItems((data as LearningItem[]) ?? []);
     setLoading(false);
@@ -97,21 +102,22 @@ export default function SelfLearningTab() {
       target_date: form.target_date || null,
       completed_date: form.status === "completed" ? formatLocalDateKey(new Date()) : null,
     };
+
     if (form.id) {
       const { error } = await supabase.from("learning_items").update(payload).eq("id", form.id);
       if (error) {
-        alert(`Gagal memperbarui learning item: ${error.message}`);
+        alert(`Failed to update learning item: ${error.message}`);
         return;
       }
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert("Sesi login berakhir. Silakan login kembali.");
+        alert("Session expired. Please sign in again.");
         return;
       }
       const { error } = await supabase.from("learning_items").insert({ ...payload, user_id: user.id });
       if (error) {
-        alert(`Gagal menambahkan learning item: ${error.message}`);
+        alert(`Failed to create learning item: ${error.message}`);
         return;
       }
     }
@@ -120,10 +126,10 @@ export default function SelfLearningTab() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Hapus item ini?")) return;
+    if (!confirm("Delete this learning item?")) return;
     const { error } = await supabase.from("learning_items").delete().eq("id", id);
     if (error) {
-      alert(`Gagal menghapus learning item: ${error.message}`);
+      alert(`Failed to delete learning item: ${error.message}`);
       return;
     }
     load();
@@ -133,7 +139,7 @@ export default function SelfLearningTab() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="!w-auto">
-          <option value="">Semua Status</option>
+          <option value="">All Statuses</option>
           {STATUSES.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
@@ -142,14 +148,14 @@ export default function SelfLearningTab() {
         </Select>
 
         <Button onClick={openCreate} className="shrink-0">
-          <Plus size={15} /> Learning Item Baru
+          <Plus size={15} /> New Learning Item
         </Button>
       </div>
 
       {loading ? (
-        <p className="text-sm text-zinc-400 py-8 text-center">Memuat self-learning items...</p>
+        <p className="text-sm text-zinc-400 py-8 text-center">Loading self-learning items...</p>
       ) : filtered.length === 0 ? (
-        <EmptyState text="Belum ada target self-learning. Tentukan skill yang ingin dikuasai di luar kurikulum kelas." />
+        <EmptyState text="No self-learning items found. Define technical skills to master beyond the core curriculum." />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((item) => (
@@ -175,8 +181,8 @@ export default function SelfLearningTab() {
                 </div>
 
                 <div className="mt-3 space-y-1 text-[11px] text-zinc-400">
-                  {item.resources && <p className="truncate">Sumber: {item.resources}</p>}
-                  <p>Mulai: {fmtLearningDate(item.start_date)} • Target: {fmtLearningDate(item.target_date)}</p>
+                  {item.resources && <p className="truncate">Resources: {item.resources}</p>}
+                  <p>Started: {fmtLearningDate(item.start_date)} • Target: {fmtLearningDate(item.target_date)}</p>
                 </div>
               </div>
 
@@ -184,12 +190,14 @@ export default function SelfLearningTab() {
                 <button
                   onClick={() => openEdit(item)}
                   className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                  title="Edit"
                 >
                   <Pencil size={14} />
                 </button>
                 <button
                   onClick={() => remove(item.id)}
                   className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+                  title="Delete"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -200,9 +208,13 @@ export default function SelfLearningTab() {
       )}
 
       {/* Modal Self-Learning Form */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={form.id ? "Edit Self-Learning" : "Self-Learning Baru"}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={form.id ? "Edit Self-Learning Item" : "New Self-Learning Item"}
+      >
         <form onSubmit={save} className="max-h-[75vh] space-y-3.5 overflow-y-auto pr-1">
-          <Field label="Skill / Topik">
+          <Field label="Skill / Technical Topic">
             <Input
               required
               value={form.skill_topic}
@@ -210,18 +222,18 @@ export default function SelfLearningTab() {
               placeholder="e.g. Next.js App Router, Docker, Go"
             />
           </Field>
-          <Field label="Goal / Target Konkret">
+          <Field label="Concrete Objective / Milestone">
             <Input
               value={form.goal}
               onChange={(e) => setForm({ ...form, goal: e.target.value })}
-              placeholder="e.g. Membangun 1 REST API production-ready"
+              placeholder="e.g. Ship 1 production-ready REST API"
             />
           </Field>
-          <Field label="Alasan / Motivasi">
+          <Field label="Strategic Motivation / Why">
             <Input
               value={form.reason}
               onChange={(e) => setForm({ ...form, reason: e.target.value })}
-              placeholder="e.g. Dibutuhkan untuk project magang"
+              placeholder="e.g. Required for high-impact internship"
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
@@ -244,22 +256,22 @@ export default function SelfLearningTab() {
               />
             </Field>
           </div>
-          <Field label="Resources / Sumber Belajar">
+          <Field label="Learning Resources / Documentation">
             <Input
               value={form.resources}
               onChange={(e) => setForm({ ...form, resources: e.target.value })}
-              placeholder="e.g. Docs resmi, Kursus Udemy"
+              placeholder="e.g. Official Docs, Course, Technical Book"
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Tanggal Mulai">
+            <Field label="Start Date">
               <Input
                 type="date"
                 value={form.start_date}
                 onChange={(e) => setForm({ ...form, start_date: e.target.value })}
               />
             </Field>
-            <Field label="Target Selesai">
+            <Field label="Target Completion Date">
               <Input
                 type="date"
                 value={form.target_date}
@@ -267,7 +279,7 @@ export default function SelfLearningTab() {
               />
             </Field>
           </div>
-          <Field label="Catatan Tambahan">
+          <Field label="Additional Notes & Insights">
             <Textarea
               rows={3}
               value={form.notes}
@@ -276,10 +288,10 @@ export default function SelfLearningTab() {
           </Field>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              Simpan Learning
+              Save Learning Item
             </Button>
           </div>
         </form>

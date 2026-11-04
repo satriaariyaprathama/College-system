@@ -22,6 +22,7 @@ import type {
   PortfolioStatus,
   Task,
   ProjectUpdate,
+  Course,
 } from "@/lib/types";
 import { sanitizeUrl } from "@/lib/utils";
 import { formatLocalDateKey } from "@/lib/date";
@@ -58,7 +59,7 @@ const emptyForm = {
 
 export default function ProjectsPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-400 py-6">Memuat modul Projects...</p>}>
+    <Suspense fallback={<p className="text-sm text-zinc-400 py-6">Loading Projects...</p>}>
       <ProjectsContent />
     </Suspense>
   );
@@ -81,6 +82,7 @@ function ProjectsContent() {
 
   const [items, setItems] = useState<Project[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [updates, setUpdates] = useState<ProjectUpdate[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -109,21 +111,30 @@ function ProjectsContent() {
       .select("*")
       .order("due_date", { ascending: true, nullsFirst: false });
 
+    let courseQuery = supabase
+      .from("courses")
+      .select("*")
+      .order("name", { ascending: true });
+
     if (currentSemesterId) {
       projectQuery = projectQuery.eq("semester_id", currentSemesterId);
       taskQuery = taskQuery.eq("semester_id", currentSemesterId);
+      courseQuery = courseQuery.eq("semester_id", currentSemesterId);
     }
 
     const [
       { data: projectData, error: projErr },
       { data: taskData, error: taskErr },
-    ] = await Promise.all([projectQuery, taskQuery]);
+      { data: courseData, error: courseErr },
+    ] = await Promise.all([projectQuery, taskQuery, courseQuery]);
 
-    if (projErr) console.error("Gagal memuat projects:", projErr);
-    if (taskErr) console.error("Gagal memuat tasks:", taskErr);
+    if (projErr) console.error("Failed to load projects:", projErr);
+    if (taskErr) console.error("Failed to load tasks:", taskErr);
+    if (courseErr) console.error("Failed to load courses:", courseErr);
 
     setItems((projectData as Project[]) ?? []);
     setTasks((taskData as Task[]) ?? []);
+    setCourses((courseData as Course[]) ?? []);
     setLoading(false);
   }
 
@@ -135,7 +146,7 @@ function ProjectsContent() {
       .order("update_date", { ascending: false })
       .order("created_at", { ascending: false });
 
-    if (updateErr) console.error("Gagal memuat project updates:", updateErr);
+    if (updateErr) console.error("Failed to load project updates:", updateErr);
 
     setUpdates((data as ProjectUpdate[]) ?? []);
   }
@@ -168,6 +179,13 @@ function ProjectsContent() {
   }
 
   function openEdit(project: Project) {
+    // Case-insensitive matching for legacy string against course catalog
+    const existingCourseStr = (project.related_course ?? "").trim();
+    const matchedCourse = courses.find(
+      (c) => c.name.trim().toLowerCase() === existingCourseStr.toLowerCase()
+    );
+    const resolvedCourse = matchedCourse ? matchedCourse.name : existingCourseStr;
+
     setForm({
       id: project.id,
       name: project.name,
@@ -177,7 +195,7 @@ function ProjectsContent() {
       start_date: project.start_date ?? "",
       target_date: project.target_date ?? "",
       related_skill: project.related_skill ?? "",
-      related_course: project.related_course ?? "",
+      related_course: resolvedCourse,
       link: project.link ?? "",
       notes: project.notes ?? "",
       portfolio_status: project.portfolio_status,
@@ -216,13 +234,13 @@ function ProjectsContent() {
     if (form.id) {
       const { error } = await supabase.from("projects").update(payload).eq("id", form.id);
       if (error) {
-        alert(`Gagal memperbarui project: ${error.message}`);
+        alert(`Failed to update project: ${error.message}`);
         return;
       }
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert("Sesi login berakhir. Silakan login kembali.");
+        alert("Session expired. Please sign in again.");
         return;
       }
 
@@ -232,7 +250,7 @@ function ProjectsContent() {
       });
 
       if (error) {
-        alert(`Gagal menambahkan project: ${error.message}`);
+        alert(`Failed to add project: ${error.message}`);
         return;
       }
     }
@@ -248,7 +266,7 @@ function ProjectsContent() {
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      alert("Sesi login berakhir. Silakan login kembali.");
+      alert("Session expired. Please sign in again.");
       return;
     }
 
@@ -260,7 +278,7 @@ function ProjectsContent() {
     });
 
     if (error) {
-      alert(`Gagal menambahkan update: ${error.message}`);
+      alert(`Failed to add update: ${error.message}`);
       return;
     }
 
@@ -271,7 +289,7 @@ function ProjectsContent() {
   async function deleteUpdate(id: string) {
     const { error } = await supabase.from("project_updates").delete().eq("id", id);
     if (error) {
-      alert(`Gagal menghapus update: ${error.message}`);
+      alert(`Failed to delete update: ${error.message}`);
       return;
     }
 
@@ -281,11 +299,11 @@ function ProjectsContent() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Hapus project ini?")) return;
+    if (!confirm("Delete this project?")) return;
 
     const { error } = await supabase.from("projects").delete().eq("id", id);
     if (error) {
-      alert(`Gagal menghapus project: ${error.message}`);
+      alert(`Failed to delete project: ${error.message}`);
       return;
     }
 
@@ -303,33 +321,33 @@ function ProjectsContent() {
         <div>
           <PageHeader
             title="Projects, Skills & Portfolio"
-            description="Manajemen proyek kuliah, skill self-learning, dan etalase karya portofolio."
+            description="Management of academic projects, self-learning skills, and professional portfolio showcases."
           />
         </div>
 
         {activeTab === "projects" && (
           <Button onClick={openCreate} className="shrink-0">
-            <Plus size={15} /> Project Baru
+            <Plus size={15} /> New Project
           </Button>
         )}
       </div>
 
-      {/* Tab Switcher */}
-      <div className="flex w-fit rounded-lg bg-zinc-100 p-1 text-xs sm:text-sm font-medium">
+      {/* Tab Switcher with responsive horizontal scrolling */}
+      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar max-w-full gap-1 rounded-lg bg-zinc-100 p-1 text-xs sm:text-sm font-medium">
         <button
           onClick={() => setActiveTab("projects")}
-          className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
             activeTab === "projects"
               ? "bg-white text-zinc-900 shadow-xs font-semibold"
               : "text-zinc-600 hover:text-zinc-900"
           }`}
         >
           <FolderKanban size={15} />
-          Semua Proyek
+          All Projects
         </button>
         <button
           onClick={() => setActiveTab("learning")}
-          className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
             activeTab === "learning"
               ? "bg-white text-zinc-900 shadow-xs font-semibold"
               : "text-zinc-600 hover:text-zinc-900"
@@ -340,7 +358,7 @@ function ProjectsContent() {
         </button>
         <button
           onClick={() => setActiveTab("portfolio")}
-          className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
             activeTab === "portfolio"
               ? "bg-white text-zinc-900 shadow-xs font-semibold"
               : "text-zinc-600 hover:text-zinc-900"
@@ -362,7 +380,7 @@ function ProjectsContent() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="!w-auto"
             >
-              <option value="">Semua Status</option>
+              <option value="">All Statuses</option>
               {STATUSES.map((status) => (
                 <option key={status.id} value={status.id}>
                   {status.label}
@@ -372,436 +390,455 @@ function ProjectsContent() {
           </div>
 
           {loading ? (
-            <p className="text-sm text-zinc-400">Memuat...</p>
+            <p className="text-sm text-zinc-400">Loading projects...</p>
           ) : filtered.length === 0 ? (
-            <EmptyState text="Belum ada project." />
+            <EmptyState text="No projects found." />
           ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {filtered.map((project) => {
-            const status = STATUSES.find(
-              (item) => item.id === project.status
-            )!;
-            const progress = getProgress(project.id);
-
-            return (
-              <Card key={project.id}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <button
-                      onClick={() => openDetail(project)}
-                      className="truncate text-left text-sm font-medium text-zinc-900 hover:text-indigo-600"
-                    >
-                      {project.name}
-                    </button>
-
-                    <p className="text-xs text-zinc-500">
-                      {project.category || "-"}
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 gap-2">
-                    <button
-                      onClick={() => openEdit(project)}
-                      className="text-zinc-400 hover:text-zinc-700"
-                    >
-                      <Pencil size={15} />
-                    </button>
-
-                    <button
-                      onClick={() => remove(project.id)}
-                      className="text-zinc-400 hover:text-red-600"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
-
-                {project.description && (
-                  <p className="mt-1.5 line-clamp-2 text-xs text-zinc-600">
-                    {project.description}
-                  </p>
-                )}
-
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <Badge color={status.color}>{status.label}</Badge>
-
-                  {project.portfolio_status !== "no" && (
-                    <Badge
-                      color={
-                        project.portfolio_status === "yes"
-                          ? "emerald"
-                          : "amber"
-                      }
-                    >
-                      portfolio: {project.portfolio_status}
-                    </Badge>
-                  )}
-
-                  {project.link && sanitizeUrl(project.link) && (
-                    <a
-                      href={sanitizeUrl(project.link)!}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline"
-                    >
-                      <LinkIcon size={11} /> link
-                    </a>
-                  )}
-                </div>
-
-                <button
-                  onClick={() => openDetail(project)}
-                  className="mt-3 w-full rounded-lg bg-zinc-50 px-3 py-2 text-left hover:bg-zinc-100"
-                >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-zinc-600">
-                      Task Progress
-                    </span>
-
-                    <span className="text-zinc-500">
-                      {progress.total === 0
-                        ? "Belum ada task"
-                        : progress.done +
-                          " / " +
-                          progress.total +
-                          " selesai — " +
-                          progress.percent +
-                          "%"}
-                    </span>
-                  </div>
-
-                  {progress.total > 0 && (
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-200">
-                      <div
-                        className="h-full rounded-full bg-indigo-500"
-                        style={{ width: progress.percent + "%" }}
-                      />
-                    </div>
-                  )}
-                </button>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      <Modal
-        open={detailOpen}
-        onClose={() => setDetailOpen(false)}
-        title={selectedProject?.name ?? "Project"}
-      >
-        {selectedProject && (
-          <div className="max-h-[75vh] space-y-5 overflow-y-auto pr-1">
-            <div>
-              <div className="flex items-center gap-2">
-                <Badge
-                  color={
-                    STATUSES.find(
-                      (status) => status.id === selectedProject.status
-                    )?.color ?? "zinc"
-                  }
-                >
-                  {STATUSES.find(
-                    (status) => status.id === selectedProject.status
-                  )?.label ?? selectedProject.status}
-                </Badge>
-
-                {selectedProject.category && (
-                  <span className="text-xs text-zinc-500">
-                    {selectedProject.category}
-                  </span>
-                )}
-              </div>
-
-              {selectedProject.description && (
-                <p className="mt-2 text-sm text-zinc-600">
-                  {selectedProject.description}
-                </p>
-              )}
-            </div>
-
-            <section>
-              <h3 className="mb-2 text-sm font-semibold text-zinc-900">
-                Related Tasks
-              </h3>
-
-              {(() => {
-                const related = getProjectTasks(selectedProject.id);
-                const progress = getProgress(selectedProject.id);
-
-                if (related.length === 0) {
-                  return (
-                    <p className="text-xs text-zinc-400">
-                      Belum ada task yang terhubung ke project ini.
-                    </p>
-                  );
-                }
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {filtered.map((project) => {
+                const status = STATUSES.find(
+                  (item) => item.id === project.status
+                )!;
+                const progress = getProgress(project.id);
 
                 return (
-                  <div>
-                    <div className="mb-2 text-xs text-zinc-500">
-                      {progress.done} / {progress.total} task selesai —{" "}
-                      {progress.percent}%
-                    </div>
-
-                    <div className="space-y-1.5">
-                      {related.map((task) => (
-                        <div
-                          key={task.id}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-2"
+                  <Card key={project.id}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <button
+                          onClick={() => openDetail(project)}
+                          className="truncate text-left text-sm font-medium text-zinc-900 hover:text-indigo-600"
                         >
-                          <span
-                            className={
-                              task.status === "done"
-                                ? "text-xs text-zinc-400 line-through"
-                                : "text-xs text-zinc-700"
-                            }
-                          >
-                            {task.title}
-                          </span>
+                          {project.name}
+                        </button>
 
-                          <Badge
-                            color={
-                              task.status === "done" ? "emerald" : "zinc"
-                            }
-                          >
-                            {task.status === "done"
-                              ? "Done"
-                              : task.status.replace("_", " ")}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
-            </section>
-
-            <section>
-              <h3 className="mb-2 text-sm font-semibold text-zinc-900">
-                Project Update Log
-              </h3>
-
-              <form onSubmit={addUpdate} className="space-y-2">
-                <div className="grid grid-cols-3 gap-2">
-                  <Input
-                    type="date"
-                    value={updateDate}
-                    onChange={(e) => setUpdateDate(e.target.value)}
-                  />
-
-                  <div className="col-span-2">
-                    <Input
-                      value={updateContent}
-                      onChange={(e) => setUpdateContent(e.target.value)}
-                      placeholder="Contoh: UMKM sudah dipilih dan owner sudah dihubungi"
-                    />
-                  </div>
-                </div>
-
-                <Button type="submit">Tambah Update</Button>
-              </form>
-
-              <div className="mt-3 space-y-2">
-                {updates.length === 0 ? (
-                  <p className="text-xs text-zinc-400">
-                    Belum ada update project.
-                  </p>
-                ) : (
-                  updates.map((update) => (
-                    <div
-                      key={update.id}
-                      className="flex items-start justify-between gap-3 rounded-lg border border-zinc-100 px-3 py-2"
-                    >
-                      <div>
-                        <p className="text-[11px] font-medium text-zinc-400">
-                          {new Date(
-                            update.update_date + "T00:00:00"
-                          ).toLocaleDateString("id-ID", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </p>
-
-                        <p className="mt-0.5 text-xs text-zinc-700">
-                          {update.content}
+                        <p className="text-xs text-zinc-500">
+                          {project.category || "-"}
                         </p>
                       </div>
 
-                      <button
-                        onClick={() => deleteUpdate(update.id)}
-                        className="shrink-0 text-zinc-300 hover:text-red-500"
-                        title="Hapus update"
-                      >
-                        <X size={14} />
-                      </button>
+                      <div className="flex shrink-0 gap-2">
+                        <button
+                          onClick={() => openEdit(project)}
+                          className="text-zinc-400 hover:text-zinc-700"
+                          title="Edit"
+                        >
+                          <Pencil size={15} />
+                        </button>
+
+                        <button
+                          onClick={() => remove(project.id)}
+                          className="text-zinc-400 hover:text-red-600"
+                          title="Delete"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </div>
-                  ))
-                )}
+
+                    {project.description && (
+                      <p className="mt-1.5 line-clamp-2 text-xs text-zinc-600">
+                        {project.description}
+                      </p>
+                    )}
+
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <Badge color={status.color}>{status.label}</Badge>
+
+                      {project.portfolio_status !== "no" && (
+                        <Badge
+                          color={
+                            project.portfolio_status === "yes"
+                              ? "emerald"
+                              : "amber"
+                          }
+                        >
+                          portfolio: {project.portfolio_status}
+                        </Badge>
+                      )}
+
+                      {project.link && sanitizeUrl(project.link) && (
+                        <a
+                          href={sanitizeUrl(project.link)!}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline"
+                        >
+                          <LinkIcon size={11} /> link
+                        </a>
+                      )}
+                    </div>
+
+                    <button
+                      onClick={() => openDetail(project)}
+                      className="mt-3 w-full rounded-lg bg-zinc-50 px-3 py-2 text-left hover:bg-zinc-100"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-zinc-600">
+                          Task Progress
+                        </span>
+
+                        <span className="text-zinc-500">
+                          {progress.total === 0
+                            ? "No tasks"
+                            : `${progress.done} / ${progress.total} done — ${progress.percent}%`}
+                        </span>
+                      </div>
+
+                      {progress.total > 0 && (
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-200">
+                          <div
+                            className="h-full rounded-full bg-indigo-500"
+                            style={{ width: progress.percent + "%" }}
+                          />
+                        </div>
+                      )}
+                    </button>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Modal Project Details */}
+          <Modal
+            open={detailOpen}
+            onClose={() => setDetailOpen(false)}
+            title={selectedProject?.name ?? "Project"}
+          >
+            {selectedProject && (
+              <div className="max-h-[75vh] space-y-5 overflow-y-auto pr-1">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      color={
+                        STATUSES.find(
+                          (status) => status.id === selectedProject.status
+                        )?.color ?? "zinc"
+                      }
+                    >
+                      {STATUSES.find(
+                        (status) => status.id === selectedProject.status
+                      )?.label ?? selectedProject.status}
+                    </Badge>
+
+                    {selectedProject.category && (
+                      <span className="text-xs text-zinc-500">
+                        {selectedProject.category}
+                      </span>
+                    )}
+                  </div>
+
+                  {selectedProject.description && (
+                    <p className="mt-2 text-sm text-zinc-600">
+                      {selectedProject.description}
+                    </p>
+                  )}
+                </div>
+
+                <section>
+                  <h3 className="mb-2 text-sm font-semibold text-zinc-900">
+                    Related Tasks
+                  </h3>
+
+                  {(() => {
+                    const related = getProjectTasks(selectedProject.id);
+                    const progress = getProgress(selectedProject.id);
+
+                    if (related.length === 0) {
+                      return (
+                        <p className="text-xs text-zinc-400">
+                          No tasks associated with this project yet.
+                        </p>
+                      );
+                    }
+
+                    return (
+                      <div>
+                        <div className="mb-2 text-xs text-zinc-500">
+                          {progress.done} / {progress.total} tasks completed —{" "}
+                          {progress.percent}%
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {related.map((task) => (
+                            <div
+                              key={task.id}
+                              className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-2"
+                            >
+                              <span
+                                className={
+                                  task.status === "done"
+                                    ? "text-xs text-zinc-400 line-through"
+                                    : "text-xs text-zinc-700"
+                                }
+                              >
+                                {task.title}
+                              </span>
+
+                              <Badge
+                                color={
+                                  task.status === "done" ? "emerald" : "zinc"
+                                }
+                              >
+                                {task.status === "done"
+                                  ? "Done"
+                                  : task.status.replace("_", " ")}
+                              </Badge>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </section>
+
+                <section>
+                  <h3 className="mb-2 text-sm font-semibold text-zinc-900">
+                    Project Update Log
+                  </h3>
+
+                  <form onSubmit={addUpdate} className="space-y-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      <Input
+                        type="date"
+                        value={updateDate}
+                        onChange={(e) => setUpdateDate(e.target.value)}
+                      />
+
+                      <div className="col-span-2">
+                        <Input
+                          value={updateContent}
+                          onChange={(e) => setUpdateContent(e.target.value)}
+                          placeholder="e.g. Partner organization confirmed and onboarding scheduled"
+                        />
+                      </div>
+                    </div>
+
+                    <Button type="submit">Add Update</Button>
+                  </form>
+
+                  <div className="mt-3 space-y-2">
+                    {updates.length === 0 ? (
+                      <p className="text-xs text-zinc-400">
+                        No project updates logged yet.
+                      </p>
+                    ) : (
+                      updates.map((update) => (
+                        <div
+                          key={update.id}
+                          className="flex items-start justify-between gap-3 rounded-lg border border-zinc-100 px-3 py-2"
+                        >
+                          <div>
+                            <p className="text-[11px] font-medium text-zinc-400">
+                              {new Date(
+                                update.update_date + "T00:00:00"
+                              ).toLocaleDateString("en-US", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </p>
+
+                            <p className="mt-0.5 text-xs text-zinc-700">
+                              {update.content}
+                            </p>
+                          </div>
+
+                          <button
+                            onClick={() => deleteUpdate(update.id)}
+                            className="shrink-0 text-zinc-300 hover:text-red-500"
+                            title="Delete update"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
               </div>
-            </section>
-          </div>
-        )}
-      </Modal>
-
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={form.id ? "Edit Project" : "Project Baru"}
-      >
-        <form
-          onSubmit={save}
-          className="max-h-[70vh] space-y-3 overflow-y-auto pr-1"
-        >
-          <Field label="Nama Project">
-            <Input
-              value={form.name}
-              onChange={(e) =>
-                setForm({ ...form, name: e.target.value })
-              }
-              required
-            />
-          </Field>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Category">
-              <Input
-                value={form.category}
-                onChange={(e) =>
-                  setForm({ ...form, category: e.target.value })
-                }
-                placeholder="Kuliah / Personal / Community"
-              />
-            </Field>
-
-            <Field label="Status">
-              <Select
-                value={form.status}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    status: e.target.value as ProjectStatus,
-                  })
-                }
-              >
-                {STATUSES.map((status) => (
-                  <option key={status.id} value={status.id}>
-                    {status.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-
-          <Field label="Description">
-            <Textarea
-              rows={3}
-              value={form.description}
-              onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
-              }
-            />
-          </Field>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Start Date">
-              <Input
-                type="date"
-                value={form.start_date}
-                onChange={(e) =>
-                  setForm({ ...form, start_date: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Target Date">
-              <Input
-                type="date"
-                value={form.target_date}
-                onChange={(e) =>
-                  setForm({ ...form, target_date: e.target.value })
-                }
-              />
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Related Skill">
-              <Input
-                value={form.related_skill}
-                onChange={(e) =>
-                  setForm({ ...form, related_skill: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Related Course">
-              <Input
-                value={form.related_course}
-                onChange={(e) =>
-                  setForm({ ...form, related_course: e.target.value })
-                }
-              />
-            </Field>
-          </div>
-
-          <Field label="Link / Files">
-            <Input
-              value={form.link}
-              onChange={(e) =>
-                setForm({ ...form, link: e.target.value })
-              }
-              placeholder="https://..."
-            />
-          </Field>
-
-          <Field label="Notes">
-            <Textarea
-              rows={2}
-              value={form.notes}
-              onChange={(e) =>
-                setForm({ ...form, notes: e.target.value })
-              }
-            />
-          </Field>
-
-          <Field label="Portfolio Status">
-            <Select
-              value={form.portfolio_status}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  portfolio_status: e.target.value as PortfolioStatus,
-                })
-              }
-            >
-              <option value="no">No</option>
-              <option value="maybe">Maybe</option>
-              <option value="yes">Yes</option>
-            </Select>
-          </Field>
-
-          <div className="flex justify-between pt-2">
-            {form.id ? (
-              <Button
-                type="button"
-                variant="danger"
-                onClick={() => {
-                  remove(form.id!);
-                  setModalOpen(false);
-                }}
-              >
-                <Trash2 size={14} /> Hapus
-              </Button>
-            ) : (
-              <span />
             )}
+          </Modal>
 
-            <Button type="submit">Simpan</Button>
-          </div>
-        </form>
-      </Modal>
+          {/* Modal Create/Edit Project */}
+          <Modal
+            open={modalOpen}
+            onClose={() => setModalOpen(false)}
+            title={form.id ? "Edit Project" : "New Project"}
+          >
+            <form
+              onSubmit={save}
+              className="max-h-[70vh] space-y-3 overflow-y-auto pr-1"
+            >
+              <Field label="Project Name">
+                <Input
+                  value={form.name}
+                  onChange={(e) =>
+                    setForm({ ...form, name: e.target.value })
+                  }
+                  required
+                />
+              </Field>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Category">
+                  <Input
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm({ ...form, category: e.target.value })
+                    }
+                    placeholder="Coursework / Personal / Community"
+                  />
+                </Field>
+
+                <Field label="Status">
+                  <Select
+                    value={form.status}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        status: e.target.value as ProjectStatus,
+                      })
+                    }
+                  >
+                    {STATUSES.map((status) => (
+                      <option key={status.id} value={status.id}>
+                        {status.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+
+              <Field label="Description">
+                <Textarea
+                  rows={3}
+                  value={form.description}
+                  onChange={(e) =>
+                    setForm({ ...form, description: e.target.value })
+                  }
+                />
+              </Field>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Start Date">
+                  <Input
+                    type="date"
+                    value={form.start_date}
+                    onChange={(e) =>
+                      setForm({ ...form, start_date: e.target.value })
+                    }
+                  />
+                </Field>
+
+                <Field label="Target Date">
+                  <Input
+                    type="date"
+                    value={form.target_date}
+                    onChange={(e) =>
+                      setForm({ ...form, target_date: e.target.value })
+                    }
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Related Skill">
+                  <Input
+                    value={form.related_skill}
+                    onChange={(e) =>
+                      setForm({ ...form, related_skill: e.target.value })
+                    }
+                    placeholder="e.g. Next.js, PyTorch"
+                  />
+                </Field>
+
+                {/* Strict Course Picker from courses catalog */}
+                <Field label="Related Course">
+                  <Select
+                    value={form.related_course}
+                    onChange={(e) =>
+                      setForm({ ...form, related_course: e.target.value })
+                    }
+                  >
+                    <option value="">None / Independent Project</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {c.code ? `${c.code} - ${c.name}` : c.name}
+                      </option>
+                    ))}
+                    {/* Auto-match preservation for legacy course strings */}
+                    {form.related_course &&
+                      !courses.some(
+                        (c) =>
+                          c.name.trim().toLowerCase() ===
+                          form.related_course.trim().toLowerCase()
+                      ) && (
+                        <option value={form.related_course}>
+                          {form.related_course} (Custom / Legacy)
+                        </option>
+                      )}
+                  </Select>
+                </Field>
+              </div>
+
+              <Field label="Repository / Live URL">
+                <Input
+                  value={form.link}
+                  onChange={(e) =>
+                    setForm({ ...form, link: e.target.value })
+                  }
+                  placeholder="https://..."
+                />
+              </Field>
+
+              <Field label="Notes">
+                <Textarea
+                  rows={2}
+                  value={form.notes}
+                  onChange={(e) =>
+                    setForm({ ...form, notes: e.target.value })
+                  }
+                />
+              </Field>
+
+              <Field label="Portfolio Showcase">
+                <Select
+                  value={form.portfolio_status}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      portfolio_status: e.target.value as PortfolioStatus,
+                    })
+                  }
+                >
+                  <option value="no">No</option>
+                  <option value="maybe">Maybe (Draft Showcase)</option>
+                  <option value="yes">Yes (Flagship Portfolio)</option>
+                </Select>
+              </Field>
+
+              <div className="flex justify-between pt-2">
+                {form.id ? (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    onClick={() => {
+                      remove(form.id!);
+                      setModalOpen(false);
+                    }}
+                  >
+                    <Trash2 size={14} /> Delete
+                  </Button>
+                ) : (
+                  <span />
+                )}
+
+                <Button type="submit">Save Project</Button>
+              </div>
+            </form>
+          </Modal>
         </>
       )}
     </div>

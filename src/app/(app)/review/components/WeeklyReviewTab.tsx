@@ -7,7 +7,7 @@ import { Button, Card, Field, Modal, Textarea } from "@/components/ui";
 import type { WeeklyReview } from "@/lib/types";
 import { getMondayOfWeek } from "@/lib/date";
 import { format } from "date-fns";
-import { id as idLocale } from "date-fns/locale";
+import { enUS } from "date-fns/locale";
 import {
   Pencil,
   Trophy,
@@ -41,7 +41,7 @@ export default function WeeklyReviewTab() {
   const [items, setItems] = useState<WeeklyReview[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Dua modal terpisah
+  // Two independent modals
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
@@ -69,8 +69,8 @@ export default function WeeklyReviewTab() {
     const { data, error } = await query;
 
     if (error) {
-      console.error("Gagal memuat Weekly Review:", error);
-      alert(`Gagal memuat Weekly Review: ${error.message}`);
+      console.error("Failed to load Weekly Review:", error);
+      alert(`Failed to load Weekly Review: ${error.message}`);
       setItems([]);
     } else {
       setItems((data as WeeklyReview[]) ?? []);
@@ -127,7 +127,7 @@ export default function WeeklyReviewTab() {
   async function savePlan(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Pilih semester terlebih dahulu di header.");
+      alert("Please select an active semester in the header.");
       return;
     }
 
@@ -137,7 +137,7 @@ export default function WeeklyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User tidak ditemukan atau sesi berakhir.");
+      alert("User session expired. Please sign in again.");
       return;
     }
 
@@ -163,7 +163,7 @@ export default function WeeklyReviewTab() {
     });
 
     if (error) {
-      alert(`Gagal menyimpan Rencana Mingguan: ${error.message}`);
+      alert(`Failed to save Weekly Plan: ${error.message}`);
       return;
     }
 
@@ -174,7 +174,7 @@ export default function WeeklyReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Pilih semester terlebih dahulu di header.");
+      alert("Please select an active semester in the header.");
       return;
     }
 
@@ -184,7 +184,7 @@ export default function WeeklyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User tidak ditemukan atau sesi berakhir.");
+      alert("User session expired. Please sign in again.");
       return;
     }
 
@@ -210,7 +210,7 @@ export default function WeeklyReviewTab() {
     });
 
     if (error) {
-      alert(`Gagal menyimpan Review Mingguan: ${error.message}`);
+      alert(`Failed to save Weekly Review: ${error.message}`);
       return;
     }
 
@@ -218,13 +218,13 @@ export default function WeeklyReviewTab() {
     await load();
   }
 
-  // Format tanggal display
+  // Display date formatting
   const weekDateObj = new Date(`${selectedWeekStart}T00:00:00`);
   const formattedWeekLabel = !isNaN(weekDateObj.getTime())
-    ? format(weekDateObj, "EEEE, d MMMM yyyy", { locale: idLocale })
+    ? format(weekDateObj, "EEEE, MMMM d, yyyy", { locale: enUS })
     : selectedWeekStart;
 
-  // Cek keberadaan konten spesifik (Content-Driven)
+  // Content-Driven checks
   const hasPriorities = Boolean(selectedWeek?.next_priorities?.trim());
   const hasTasks = Boolean(
     selectedWeek?.task_open?.trim() || selectedWeek?.task_next_deadline?.trim()
@@ -247,11 +247,11 @@ export default function WeeklyReviewTab() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Header Horisontal: Pilih Minggu + Dua Tombol Aksi Berdampingan */}
+      {/* 1. Horizontal Header: Select Week + Action Buttons */}
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 pb-4">
         <div>
           <label className="mb-1 block text-xs font-semibold text-zinc-700">
-            Pilih Minggu Evaluasi
+            Select Evaluation Week
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -266,7 +266,7 @@ export default function WeeklyReviewTab() {
               className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
             />
             <span className="hidden sm:inline text-xs text-zinc-400">
-              (Senin: {selectedWeekStart})
+              (Monday: {selectedWeekStart})
             </span>
           </div>
         </div>
@@ -277,42 +277,42 @@ export default function WeeklyReviewTab() {
             onClick={openPlanModal}
             className="!text-xs !py-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
           >
-            <Target size={14} className="text-indigo-600" /> Atur Rencana
+            <Target size={14} className="text-indigo-600" /> Set Weekly Plan
           </Button>
 
           <Button
             onClick={openReviewModal}
             className="!text-xs !py-1.5"
           >
-            <ClipboardList size={14} /> Tulis Review
+            <ClipboardList size={14} /> Log Weekly Review
           </Button>
         </div>
       </div>
 
       <div className="text-xs text-zinc-500 font-medium">
-        Periode Minggu: <span className="text-zinc-800 font-semibold">{formattedWeekLabel}</span>
+        Week Period: <span className="text-zinc-800 font-semibold">{formattedWeekLabel}</span>
       </div>
 
-      {/* 2. DUAL-PANEL LAYOUT (Berdampingan: Plan Kiri vs Review Kanan) */}
+      {/* 2. DUAL-PANEL LAYOUT (Side-by-side: Plan Left vs Review Right) */}
       {loading ? (
-        <p className="text-sm text-zinc-400 py-6">Memuat data mingguan...</p>
+        <p className="text-sm text-zinc-400 py-6">Loading weekly data...</p>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           {/* ======================================================== */}
-          {/* PANEL KIRI: 🎯 Weekly Plan (Target Awal Minggu - Senin)    */}
+          {/* LEFT PANEL: 🎯 Weekly Plan (Early Week Targets - Monday) */}
           {/* ======================================================== */}
-          <Card className="!p-5 space-y-3.5 border-zinc-200 bg-white shadow-xs">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+          <Card className="!p-5 h-full flex flex-col border-slate-200/90 bg-white shadow-xs">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3 mb-3.5">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
                   <Target size={16} />
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-zinc-900 leading-tight">
-                    Weekly Plan (Target Awal Minggu)
+                    Weekly Plan (Early Week Targets)
                   </h3>
                   <span className="text-[10px] text-zinc-400 block mt-0.5">
-                    Disusun setiap Senin Pagi
+                    Formulated every Monday morning
                   </span>
                 </div>
               </div>
@@ -321,98 +321,100 @@ export default function WeeklyReviewTab() {
                 <button
                   onClick={openPlanModal}
                   className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 transition"
-                  title="Edit Rencana"
+                  title="Edit Plan"
                 >
                   <Pencil size={12} /> Edit Plan
                 </button>
               )}
             </div>
 
-            {!hasPlan ? (
-              /* Compact Adaptive Empty State */
-              <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 p-4 text-center space-y-2">
-                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
-                  <Target size={15} className="text-indigo-600" />
-                  <span>Belum ada rencana minggu ini</span>
+            <div className="flex-1 flex flex-col justify-between">
+              {!hasPlan ? (
+                /* Compact Adaptive Empty State */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center min-h-[240px]">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
+                    <Target size={15} className="text-indigo-600" />
+                    <span>No strategic plan set for this week</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 max-w-xs mx-auto mt-1 mb-3">
+                    Define core objectives and priorities early to guide your academic focus throughout the week.
+                  </p>
+                  <div>
+                    <Button
+                      variant="secondary"
+                      onClick={openPlanModal}
+                      className="!text-xs !py-1"
+                    >
+                      <Sparkles size={12} /> + Set Weekly Targets
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-[11px] text-zinc-500 max-w-xs mx-auto">
-                  Kunci target dan prioritas awal minggu agar waktu belajar lebih terarah.
-                </p>
-                <div>
-                  <Button
-                    variant="secondary"
-                    onClick={openPlanModal}
-                    className="!text-xs !py-1"
-                  >
-                    <Sparkles size={12} /> + Buat Target Minggu Ini
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              /* Content-Driven Plan Display (Only Render Non-Empty Sections) */
-              <div className="space-y-3 text-xs">
-                {/* 1. Top Prioritas */}
-                {hasPriorities && (
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-indigo-900 font-bold text-xs">
-                      <Compass size={14} className="text-indigo-600 shrink-0" />
-                      <span>Top 3 Prioritas Utama</span>
+              ) : (
+                /* Content-Driven Plan Display (Only Render Non-Empty Sections) */
+                <div className="space-y-3 text-xs">
+                  {/* 1. Top Priorities */}
+                  {hasPriorities && (
+                    <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-indigo-900 font-bold text-xs">
+                        <Compass size={14} className="text-indigo-600 shrink-0" />
+                        <span>Top 3 Strategic Priorities</span>
+                      </div>
+                      <p className="text-zinc-800 font-medium whitespace-pre-wrap leading-relaxed">
+                        {selectedWeek?.next_priorities}
+                      </p>
                     </div>
-                    <p className="text-zinc-800 font-medium whitespace-pre-wrap leading-relaxed">
-                      {selectedWeek?.next_priorities}
-                    </p>
-                  </div>
-                )}
+                  )}
 
-                {/* 2. Target Tugas & Deadline */}
-                {hasTasks && (
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1.5">
-                    <span className="font-semibold text-zinc-700 block">
-                      Target Tugas & Deadline Kunci:
-                    </span>
-                    {selectedWeek?.task_open && (
+                  {/* 2. Tasks & Deadlines */}
+                  {hasTasks && (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1.5">
+                      <span className="font-semibold text-zinc-700 block">
+                        Key Assignments & Deadlines:
+                      </span>
+                      {selectedWeek?.task_open && (
+                        <p className="text-zinc-600 whitespace-pre-wrap">
+                          {selectedWeek.task_open}
+                        </p>
+                      )}
+                      {selectedWeek?.task_next_deadline && (
+                        <p className="text-[11px] text-amber-700 font-medium pt-1 border-t border-zinc-200/60">
+                          ⏰ Deadline: {selectedWeek.task_next_deadline}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 3. Independent Study & Concepts */}
+                  {hasLearning && (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1">
+                      <span className="font-semibold text-zinc-700 block">
+                        Self-Study & Conceptual Focus:
+                      </span>
                       <p className="text-zinc-600 whitespace-pre-wrap">
-                        {selectedWeek.task_open}
+                        {selectedWeek?.learning_what}
                       </p>
-                    )}
-                    {selectedWeek?.task_next_deadline && (
-                      <p className="text-[11px] text-amber-700 font-medium pt-1 border-t border-zinc-200/60">
-                        ⏰ Deadline: {selectedWeek.task_next_deadline}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* 3. Belajar Mandiri & Materi */}
-                {hasLearning && (
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1">
-                    <span className="font-semibold text-zinc-700 block">
-                      Fokus Belajar Mandiri / Materi:
-                    </span>
-                    <p className="text-zinc-600 whitespace-pre-wrap">
-                      {selectedWeek?.learning_what}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </Card>
 
           {/* ======================================================== */}
-          {/* PANEL KANAN: 📋 Weekly Review (Evaluasi Akhir - Minggu)   */}
+          {/* RIGHT PANEL: 📋 Weekly Review (Evaluation - Sunday)      */}
           {/* ======================================================== */}
-          <Card className="!p-5 space-y-3.5 border-zinc-200 bg-white shadow-xs">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+          <Card className="!p-5 h-full flex flex-col border-slate-200/90 bg-white shadow-xs">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3 mb-3.5">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
                   <ClipboardList size={16} />
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-zinc-900 leading-tight">
-                    Weekly Review (Evaluasi Akhir Minggu)
+                    Weekly Review (Retrospective & Outcomes)
                   </h3>
                   <span className="text-[10px] text-zinc-400 block mt-0.5">
-                    Disusun setiap Minggu Malam
+                    Evaluated every Sunday evening
                   </span>
                 </div>
               </div>
@@ -428,142 +430,143 @@ export default function WeeklyReviewTab() {
               )}
             </div>
 
-            {!hasReview ? (
-              /* Compact Adaptive Empty State */
-              <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 p-4 text-center space-y-2">
-                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
-                  <Clock size={15} className="text-emerald-600" />
-                  <span>Review belum ditulis</span>
+            <div className="flex-1 flex flex-col justify-between">
+              {!hasReview ? (
+                /* Compact Adaptive Empty State */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center min-h-[240px]">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
+                    <Clock size={15} className="text-emerald-600" />
+                    <span>No weekly review logged yet</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 max-w-xs mx-auto mt-1 mb-3">
+                    Compare realized outcomes against the targeted objectives on the left for objective reflection.
+                  </p>
+                  <div>
+                    <Button onClick={openReviewModal} className="!text-xs !py-1">
+                      <Sparkles size={12} /> + Log Weekly Review
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-[11px] text-zinc-500 max-w-xs mx-auto">
-                  Bandingkan hasil riil dengan target di sebelah kiri untuk refleksi objektif.
-                </p>
-                <div>
-                  <Button onClick={openReviewModal} className="!text-xs !py-1">
-                    <Sparkles size={12} /> + Tulis Review Sekarang
-                  </Button>
+              ) : (
+                /* Content-Driven Review Display (Only Render Non-Empty Sections) */
+                <div className="space-y-3 text-xs">
+                  {/* 1. Wins & Achievements */}
+                  {hasAcademicDone && (
+                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/30 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-emerald-900 font-bold text-xs">
+                        <Trophy size={14} className="text-emerald-600 shrink-0" />
+                        <span>Weekly Wins & Milestones</span>
+                      </div>
+                      {selectedWeek?.academic_done && (
+                        <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                          {selectedWeek.academic_done}
+                        </p>
+                      )}
+                      {(selectedWeek?.learning_progress ||
+                        selectedWeek?.project_progress) && (
+                        <p className="text-[11px] text-zinc-600 pt-1 border-t border-emerald-100">
+                          {selectedWeek.learning_progress || selectedWeek.project_progress}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 2. Blockers & Doubts */}
+                  {hasHambatan && (
+                    <div className="rounded-xl border border-amber-100 bg-amber-50/30 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
+                        <AlertTriangle size={14} className="text-amber-600 shrink-0" />
+                        <span>Roadblocks & Unresolved Topics</span>
+                      </div>
+                      {selectedWeek?.academic_unclear && (
+                        <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                          {selectedWeek.academic_unclear}
+                        </p>
+                      )}
+                      {(selectedWeek?.academic_pending ||
+                        selectedWeek?.project_blocked) && (
+                        <p className="text-[11px] text-amber-700 pt-1 border-t border-amber-100">
+                          Pending:{" "}
+                          {selectedWeek.academic_pending ||
+                            selectedWeek.project_blocked}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 3. Self-Improvement Commitment */}
+                  {hasImprove && (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1">
+                      <span className="font-semibold text-zinc-700 block">
+                        Self-Improvement Commitment:
+                      </span>
+                      <p className="text-zinc-600 whitespace-pre-wrap">
+                        {selectedWeek?.next_improve}
+                      </p>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ) : (
-              /* Content-Driven Review Display (Only Render Non-Empty Sections) */
-              <div className="space-y-3 text-xs">
-                {/* 1. Capaian & Keberhasilan */}
-                {hasAcademicDone && (
-                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/30 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-emerald-900 font-bold text-xs">
-                      <Trophy size={14} className="text-emerald-600 shrink-0" />
-                      <span>Capaian & Kemenangan Minggu Ini</span>
-                    </div>
-                    {selectedWeek?.academic_done && (
-                      <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
-                        {selectedWeek.academic_done}
-                      </p>
-                    )}
-                    {(selectedWeek?.learning_progress ||
-                      selectedWeek?.project_progress) && (
-                      <p className="text-[11px] text-zinc-600 pt-1 border-t border-emerald-100">
-                        {selectedWeek.learning_progress || selectedWeek.project_progress}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* 2. Hambatan & Titik Bingung */}
-                {hasHambatan && (
-                  <div className="rounded-xl border border-amber-100 bg-amber-50/30 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
-                      <AlertTriangle size={14} className="text-amber-600 shrink-0" />
-                      <span>Hambatan & Materi Belum Paham</span>
-                    </div>
-                    {selectedWeek?.academic_unclear && (
-                      <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
-                        {selectedWeek.academic_unclear}
-                      </p>
-                    )}
-                    {(selectedWeek?.academic_pending ||
-                      selectedWeek?.project_blocked) && (
-                      <p className="text-[11px] text-amber-700 pt-1 border-t border-amber-100">
-                        Tertunda:{" "}
-                        {selectedWeek.academic_pending ||
-                          selectedWeek.project_blocked}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* 3. Komitmen Perbaikan Diri */}
-                {hasImprove && (
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1">
-                    <span className="font-semibold text-zinc-700 block">
-                      Komitmen Perbaikan Diri:
-                    </span>
-                    <p className="text-zinc-600 whitespace-pre-wrap">
-                      {selectedWeek?.next_improve}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </Card>
         </div>
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 1: ATUR TARGET MINGGU INI (WEEKLY PLAN)            */}
+      {/* MODAL 1: SET WEEKLY TARGETS (WEEKLY PLAN)                */}
       {/* ======================================================== */}
       <Modal
         open={planModalOpen}
         onClose={() => setPlanModalOpen(false)}
-        title="Atur Target Awal Minggu (Weekly Plan)"
+        title="Weekly Strategic Plan (Early Week Targets)"
       >
         <form onSubmit={savePlan} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
           <div className="rounded-lg bg-indigo-50 p-2.5 text-xs text-indigo-900 border border-indigo-100">
-            Tetapkan 3 target kunci dan deadline prioritas di awal minggu agar
-            jadwal belajar Anda terstruktur.
+            Define 3 core priorities and impending deadlines early in the week to structure your study schedule with executive focus.
           </div>
 
-          <Field label="Top 3 Prioritas Utama Minggu Ini">
+          <Field label="Top 3 Strategic Priorities This Week">
             <Textarea
               rows={3}
               value={form.next_priorities}
               onChange={(e) =>
                 setForm({ ...form, next_priorities: e.target.value })
               }
-              placeholder="1. Selesaikan draf laporan praktikum sebelum Kamis&#10;2. Bimbingan perwalian DPA awal semester&#10;3. Review materi algoritma graph"
+              placeholder="1. Complete lab report draft before Thursday&#10;2. Semester advisory consultation with DPA&#10;3. Deep-dive into graph algorithms"
               required
             />
           </Field>
 
-          <Field label="Target Tugas & Kewajiban Terbuka">
+          <Field label="Key Assignments & Open Obligations">
             <Textarea
               rows={2}
               value={form.task_open}
               onChange={(e) =>
                 setForm({ ...form, task_open: e.target.value })
               }
-              placeholder="Tugas-tugas apa saja yang wajib dicicil atau dikumpulkan minggu ini..."
+              placeholder="Assignments to draft, coursework deliverables, or projects due this week..."
             />
           </Field>
 
-          <Field label="Deadline Terdekat (Opsional)">
+          <Field label="Imminent Deadlines (Optional)">
             <Textarea
               rows={1}
               value={form.task_next_deadline}
               onChange={(e) =>
                 setForm({ ...form, task_next_deadline: e.target.value })
               }
-              placeholder="Contoh: Rabu 23.59 WIB - Kuis E-Learning"
+              placeholder="e.g. Wednesday 11:59 PM - E-Learning Online Quiz"
             />
           </Field>
 
-          <Field label="Fokus Belajar Mandiri / Materi Kuliah">
+          <Field label="Self-Study & Conceptual Focus">
             <Textarea
               rows={2}
               value={form.learning_what}
               onChange={(e) =>
                 setForm({ ...form, learning_what: e.target.value })
               }
-              placeholder="Skill atau topik bab yang ingin diperdalam minggu ini..."
+              placeholder="Technical skills, chapters, or concepts to master this week..."
             />
           </Field>
 
@@ -573,71 +576,70 @@ export default function WeeklyReviewTab() {
               variant="secondary"
               onClick={() => setPlanModalOpen(false)}
             >
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              <Target size={14} /> Simpan Target Plan
+              <Target size={14} /> Save Weekly Plan
             </Button>
           </div>
         </form>
       </Modal>
 
       {/* ======================================================== */}
-      {/* MODAL 2: TULIS REVIEW MINGGU INI (WEEKLY REVIEW)         */}
+      {/* MODAL 2: LOG WEEKLY REVIEW                               */}
       {/* ======================================================== */}
       <Modal
         open={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
-        title="Tulis Evaluasi Capaian (Weekly Review)"
+        title="Weekly Retrospective (Outcomes Evaluation)"
       >
         <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
           <div className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-900 border border-emerald-100">
-            Refleksikan hasil akhir minggu Anda: apa yang berhasil dikuasai, apa yang
-            masih bingung, dan evaluasi diri secara jujur.
+            Reflect on week-ending outcomes: mastery achieved, conceptual roadblocks, and honest self-critique.
           </div>
 
-          <Field label="Tugas Tuntas & Materi yang Berhasil Dikuasai">
+          <Field label="Completed Tasks & Mastered Concepts">
             <Textarea
               rows={3}
               value={form.academic_done}
               onChange={(e) =>
                 setForm({ ...form, academic_done: e.target.value })
               }
-              placeholder="Tugas praktikum tuntas, kuis nilai bagus, bab tree sudah paham..."
+              placeholder="Lab tasks submitted, quiz distinctions, tree data structures understood..."
               required
             />
           </Field>
 
-          <Field label="Materi Belum Dipahami / Titik Bingung">
+          <Field label="Unresolved Topics & Conceptual Roadblocks">
             <Textarea
               rows={2}
               value={form.academic_unclear}
               onChange={(e) =>
                 setForm({ ...form, academic_unclear: e.target.value })
               }
-              placeholder="Konsep apa yang masih membingungkan dan butuh ditanyakan ke asdos/dosen..."
+              placeholder="Theoretical concepts that remain unclear and require lecturer/TA guidance..."
             />
           </Field>
 
-          <Field label="Tugas yang Tertunda / Hambatan">
+          <Field label="Deferred Tasks & Blockers">
             <Textarea
               rows={2}
               value={form.academic_pending}
               onChange={(e) =>
                 setForm({ ...form, academic_pending: e.target.value })
               }
-              placeholder="Tugas atau proyek yang belum sempat selesai minggu ini..."
+              placeholder="Assignments or project deliverables postponed or obstructed this week..."
             />
           </Field>
 
-          <Field label="Komitmen Perbaikan Diri Minggu Depan">
+          <Field label="Self-Improvement Commitments for Next Week">
             <Textarea
               rows={2}
               value={form.next_improve}
               onChange={(e) =>
                 setForm({ ...form, next_improve: e.target.value })
               }
-              placeholder="Hal yang ingin diperbaiki: jangan begadang, cicil tugas dari hari Senin..."
+              placeholder="Habits to refine: avoid late nights, commence assignments early on Monday..."
             />
           </Field>
 
@@ -647,10 +649,10 @@ export default function WeeklyReviewTab() {
               variant="secondary"
               onClick={() => setReviewModalOpen(false)}
             >
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              <ClipboardList size={14} /> Simpan Review Mingguan
+              <ClipboardList size={14} /> Save Weekly Review
             </Button>
           </div>
         </form>

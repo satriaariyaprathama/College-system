@@ -51,9 +51,9 @@ export default function SettingsPage() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const payload = {
-      academic_year: form.academic_year,
+      academic_year: form.academic_year.trim(),
       semester_number: Number(form.semester_number),
-      label: form.label || null,
+      label: form.label.trim() || null,
       is_current: form.is_current,
       start_date: form.start_date || null,
       end_date: form.end_date || null,
@@ -65,7 +65,7 @@ export default function SettingsPage() {
         .update({ is_current: false })
         .neq("id", form.id || "00000000-0000-0000-0000-000000000000");
       if (resetCurrentError) {
-        alert(`Gagal mereset status semester aktif: ${resetCurrentError.message}`);
+        alert(`Failed to reset active semester status: ${resetCurrentError.message}`);
         return;
       }
     }
@@ -73,18 +73,18 @@ export default function SettingsPage() {
     if (form.id) {
       const { error } = await supabase.from("semesters").update(payload).eq("id", form.id);
       if (error) {
-        alert(`Gagal memperbarui semester: ${error.message}`);
+        alert(`Failed to update semester: ${error.message}`);
         return;
       }
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert("Sesi login berakhir. Silakan login kembali.");
+        alert("Session expired. Please log in again.");
         return;
       }
       const { error } = await supabase.from("semesters").insert({ ...payload, user_id: user.id });
       if (error) {
-        alert(`Gagal menambahkan semester: ${error.message}`);
+        alert(`Failed to add semester: ${error.message}`);
         return;
       }
     }
@@ -93,10 +93,10 @@ export default function SettingsPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Hapus semester ini? Data terkait (task, notes, dsb) tidak ikut terhapus tetapi akan lepas dari semester ini.")) return;
+    if (!confirm("Delete this semester? Associated data (tasks, notes, courses) will be preserved but unlinked from this semester.")) return;
     const { error } = await supabase.from("semesters").delete().eq("id", id);
     if (error) {
-      alert(`Gagal menghapus semester: ${error.message}`);
+      alert(`Failed to delete semester: ${error.message}`);
       return;
     }
     refresh();
@@ -108,69 +108,90 @@ export default function SettingsPage() {
   }
 
   return (
-    <div>
-      <PageHeader title="Settings" description="Kelola akun dan daftar semester." />
+    <div className="space-y-6">
+      <PageHeader
+        title="Settings & System Configuration"
+        description="Manage active user account and multi-semester roadmap catalog."
+      />
 
       <Card className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Akun</p>
-        <p className="mt-1 text-sm text-zinc-700">{email}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">User Account</p>
+        <p className="mt-1 text-sm font-medium text-slate-800">{email || "Authenticated Student"}</p>
         <Button variant="secondary" className="mt-3" onClick={handleLogout}>
           Logout
         </Button>
       </Card>
 
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm font-semibold text-zinc-900">Semester</p>
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">Semester Catalog</h2>
+          <p className="text-xs text-slate-500">Configure academic semesters and timeline bounds.</p>
+        </div>
         <Button onClick={openCreate}>
-          <Plus size={15} /> Tambah Semester
+          <Plus size={15} /> Add Semester
         </Button>
       </div>
 
       <div className="space-y-2">
         {semesters.map((s) => (
           <Card key={s.id} className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {s.is_current && <Star size={14} className="text-amber-500" fill="currentColor" />}
+            <div className="flex items-center gap-2.5">
+              {s.is_current && <Star size={15} className="text-amber-500 fill-amber-500" />}
               <div>
-                <p className="text-sm font-medium text-zinc-900">{s.label || `${s.academic_year} · Semester ${s.semester_number}`}</p>
-                <p className="text-xs text-zinc-500">
-                  {s.start_date ?? "?"} — {s.end_date ?? "?"}
+                <p className="text-sm font-semibold text-slate-900">
+                  {s.label || `${s.academic_year} · Semester ${s.semester_number}`}
+                </p>
+                <p className="text-xs text-slate-400 font-mono tabular-nums">
+                  {s.start_date ?? "TBD"} — {s.end_date ?? "TBD"}
                 </p>
               </div>
-              {s.is_current && <Badge color="indigo">current</Badge>}
+              {s.is_current && <Badge color="indigo">Active</Badge>}
             </div>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => {
                   setCurrentSemesterId(s.id);
                 }}
-                className="text-xs text-indigo-600 hover:underline"
+                className="text-xs font-semibold text-blue-600 hover:underline transition cursor-pointer px-2 py-1"
               >
-                Pilih
+                Set Active
               </button>
-              <button onClick={() => openEdit(s)} className="text-zinc-400 hover:text-zinc-700">
+              <button
+                onClick={() => openEdit(s)}
+                className="p-1 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                title="Edit Semester"
+              >
                 <Pencil size={15} />
               </button>
-              <button onClick={() => remove(s.id)} className="text-zinc-400 hover:text-red-600">
+              <button
+                onClick={() => remove(s.id)}
+                className="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                title="Delete Semester"
+              >
                 <Trash2 size={15} />
               </button>
             </div>
           </Card>
         ))}
         {semesters.length === 0 && (
-          <p className="rounded-lg border border-dashed border-zinc-300 py-8 text-center text-sm text-zinc-400">
-            Belum ada semester. Tambahkan semester pertama Anda, mis. &quot;2026/2027 — Semester 1&quot;.
+          <p className="rounded-lg border border-dashed border-slate-300 py-8 text-center text-sm text-slate-400">
+            No semesters recorded yet. Add your initial semester roadmap, e.g. &quot;2026/2027 — Semester 1&quot;.
           </p>
         )}
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={form.id ? "Edit Semester" : "Semester Baru"}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={form.id ? "Edit Semester" : "New Semester"}>
         <form onSubmit={save} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Academic Year">
-              <Input value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value })} placeholder="2026/2027" required />
+              <Input
+                value={form.academic_year}
+                onChange={(e) => setForm({ ...form, academic_year: e.target.value })}
+                placeholder="2026/2027"
+                required
+              />
             </Field>
-            <Field label="Semester Ke-">
+            <Field label="Semester Number">
               <Input
                 type="number"
                 min={1}
@@ -181,10 +202,14 @@ export default function SettingsPage() {
               />
             </Field>
           </div>
-          <Field label="Label (opsional)">
-            <Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="mis. Semester 1 - Ganjil" />
+          <Field label="Semester Label (Optional)">
+            <Input
+              value={form.label}
+              onChange={(e) => setForm({ ...form, label: e.target.value })}
+              placeholder="e.g. Semester 1 - Odd"
+            />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Start Date">
               <Input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
             </Field>
@@ -192,12 +217,20 @@ export default function SettingsPage() {
               <Input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm text-zinc-600">
-            <input type="checkbox" checked={form.is_current} onChange={(e) => setForm({ ...form, is_current: e.target.checked })} />
-            Jadikan semester aktif saat ini
+          <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={form.is_current}
+              onChange={(e) => setForm({ ...form, is_current: e.target.checked })}
+              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            Set as currently active semester
           </label>
-          <div className="flex justify-end pt-2">
-            <Button type="submit">Simpan</Button>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save Semester</Button>
           </div>
         </form>
       </Modal>

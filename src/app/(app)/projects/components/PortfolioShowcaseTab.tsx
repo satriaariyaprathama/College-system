@@ -26,8 +26,8 @@ export default function PortfolioShowcaseTab() {
         supabase.from("semesters").select("*"),
       ]);
 
-      if (projectsErr) console.error("Gagal memuat portofolio:", projectsErr);
-      if (semsErr) console.error("Gagal memuat semesters portofolio:", semsErr);
+      if (projectsErr) console.error("Failed to load portfolio:", projectsErr);
+      if (semsErr) console.error("Failed to load portfolio semesters:", semsErr);
 
       setItems((projects as Project[]) ?? []);
       setSemesters((sems as Semester[]) ?? []);
@@ -43,7 +43,7 @@ export default function PortfolioShowcaseTab() {
   function semesterLabel(id: string | null) {
     const s = semesters.find((x) => x.id === id);
     if (!s) return "-";
-    return s.label || `${s.academic_year} · Semester ${s.semester_number}`;
+    return s.label || `${s.academic_year} \u00B7 Semester ${s.semester_number}`;
   }
 
   return (
@@ -52,7 +52,7 @@ export default function PortfolioShowcaseTab() {
         <div className="flex items-center gap-2">
           <Star className="text-amber-500" size={17} />
           <p className="text-xs font-semibold text-zinc-700">
-            Koleksi karya terbaik yang ditandai layak showcase untuk portofolio magang & karir.
+            Curated collection of flagship projects spotlighted for internship applications and professional career showcases.
           </p>
         </div>
 
@@ -61,16 +61,16 @@ export default function PortfolioShowcaseTab() {
           onChange={(e) => setFilter(e.target.value as typeof filter)}
           className="!w-auto"
         >
-          <option value="yes">Status: Portfolio Yes</option>
-          <option value="maybe">Status: Maybe</option>
-          <option value="all">Semua Koleksi</option>
+          <option value="yes">Status: Showcase Ready</option>
+          <option value="maybe">Status: Draft Portfolio</option>
+          <option value="all">All Showcase Projects</option>
         </Select>
       </div>
 
       {loading ? (
-        <p className="text-sm text-zinc-400 py-8 text-center">Memuat portfolio showcase...</p>
+        <p className="text-sm text-zinc-400 py-8 text-center">Loading portfolio showcase...</p>
       ) : filtered.length === 0 ? (
-        <EmptyState text="Belum ada karya portfolio. Tandai status portfolio sebagai 'Yes' atau 'Maybe' pada tab Semua Proyek." />
+        <EmptyState text="No portfolio showcase items yet. Mark project portfolio status as 'Yes' or 'Maybe' on the All Projects tab." />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => {
@@ -105,7 +105,7 @@ export default function PortfolioShowcaseTab() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline text-xs"
                     >
-                      <LinkIcon size={12} /> Buka Link
+                      <LinkIcon size={12} /> Open Link
                     </a>
                   )}
                 </div>

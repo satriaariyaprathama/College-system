@@ -6,6 +6,12 @@ import { useSemesters } from "@/components/SemesterContext";
 import { Badge, Button, Card, Field, Modal, Textarea, Input } from "@/components/ui";
 import type { SemesterReview, SemesterPlan, Course } from "@/lib/types";
 import {
+  calculateCoursesGpa,
+  calculateProjectedCumulativeGpa,
+  evaluateSksWorkload,
+  DEFAULT_SEMESTER_SKS,
+} from "@/lib/gpa";
+import {
   Pencil,
   GraduationCap,
   Award,
@@ -20,23 +26,11 @@ import {
   Settings2,
 } from "lucide-react";
 
-// Target SKS default Sarjana (144 SKS)
-const DEFAULT_SEMESTER_SKS: Record<number, number> = {
-  1: 20,
-  2: 20,
-  3: 20,
-  4: 20,
-  5: 20,
-  6: 20,
-  7: 14,
-  8: 10,
-};
-
-// Helper untuk mengekstrak poin ringkas (maks 2-3 butir) untuk diagram mind map
+// Helper to extract concise bullet points (max 2-3 items) for the mind map diagram
 function parseBulletPoints(text: string | null | undefined, maxItems = 3): string[] {
   if (!text || !text.trim()) return [];
 
-  // Pisahkan berdasarkan baris baru terlebih dahulu
+  // Split by newlines first
   const lines = text
     .split(/\r?\n/)
     .map((line) => line.trim().replace(/^[-*•–—\d.)\s]+/, "").trim())
@@ -46,7 +40,7 @@ function parseBulletPoints(text: string | null | undefined, maxItems = 3): strin
     return lines.slice(0, maxItems);
   }
 
-  // Jika berupa 1 baris yang dipisahkan karakter bullet (• atau *)
+  // If a single line separated by bullet symbols
   if (text.includes("•") || text.includes("* ")) {
     return text
       .split(/[•*]\s+/)
@@ -131,7 +125,7 @@ export default function SemesterReviewTab() {
           }
         }
       } catch (err) {
-        console.error("Gagal membaca roadmap SKS lokal:", err);
+        console.error("Failed to load local roadmap configuration:", err);
       }
     }
 
@@ -160,9 +154,9 @@ export default function SemesterReviewTab() {
       { data: courseData, error: courseErr },
     ] = await Promise.all([reviewQuery, planQuery, courseQuery]);
 
-    if (reviewErr) console.error("Gagal memuat semester review:", reviewErr);
-    if (planErr) console.error("Gagal memuat semester plan:", planErr);
-    if (courseErr) console.error("Gagal memuat courses:", courseErr);
+    if (reviewErr) console.error("Failed to load semester reviews:", reviewErr);
+    if (planErr) console.error("Failed to load semester plan:", planErr);
+    if (courseErr) console.error("Failed to load courses:", courseErr);
 
     setReviews((reviewData as SemesterReview[]) ?? []);
     setSemesterPlan(planData && planData.length > 0 ? (planData[0] as SemesterPlan) : null);
@@ -186,21 +180,39 @@ export default function SemesterReviewTab() {
 
   const activeSmtNumber = currentSemester?.semester_number ?? 1;
 
-  // Poin-poin ringkas untuk 4 cabang Mind Map Satelit
+  // Real course GPA calculation from src/lib/gpa.ts
+  const activeCourseGpa = calculateCoursesGpa(courses);
+  const activeTargetGpa =
+    customTargetIpk[activeSmtNumber] ||
+    (courses.length > 0 ? activeCourseGpa.formatted : "3.85");
+
+  // Projected cumulative GPA across 8 semesters
+  const projectedGpa = calculateProjectedCumulativeGpa(
+    customTargetIpk,
+    activeSmtNumber,
+    courses.length > 0 ? activeCourseGpa.gpa : undefined
+  );
+
+  // Satellite node bullet points for Mind Map
   const academicBullets = parseBulletPoints(semesterPlan?.academic_goals, 3);
   const learningBullets = parseBulletPoints(semesterPlan?.learning_goals, 3);
   const projectBullets = parseBulletPoints(semesterPlan?.project_goals, 3);
   const priorityBullets = parseBulletPoints(semesterPlan?.priorities, 3);
 
-  // Handler buka modal simulator
+  // Simulator modal handler
   function openSimulator(num: number) {
     setSelectedSimSemester(num);
     setTempSimSks(customSks[num] || DEFAULT_SEMESTER_SKS[num] || 20);
-    setTempSimIpk(customTargetIpk[num] || "3.85");
+    setTempSimIpk(
+      customTargetIpk[num] ||
+        (num === activeSmtNumber && courses.length > 0
+          ? activeCourseGpa.formatted
+          : "3.85")
+    );
     setSimulatorModalOpen(true);
   }
 
-  // Simpan simulator
+  // Save simulator changes
   function saveSimulator(e: React.FormEvent) {
     e.preventDefault();
     const updatedSks = {
@@ -222,28 +234,35 @@ export default function SemesterReviewTab() {
           JSON.stringify({ sks: updatedSks, ipk: updatedIpk })
         );
       } catch (err) {
-        console.error("Gagal menyimpan roadmap lokal:", err);
+        console.error("Failed to save roadmap config locally:", err);
       }
     }
 
     setSimulatorModalOpen(false);
   }
 
-  // Hitung kumulatif target SKS per semester
+  // Cumulative SKS calculation
   function getCumulativeSks(smtNum: number) {
     let total = 0;
     for (let i = 1; i <= smtNum; i++) {
-      total += customSks[i] || DEFAULT_SEMESTER_SKS[i] || 20;
+      if (i === activeSmtNumber && currentSksTotal > 0) {
+        total += currentSksTotal;
+      } else {
+        total += customSks[i] || DEFAULT_SEMESTER_SKS[i] || 20;
+      }
     }
     return Math.min(144, total);
   }
 
   const grandTotalSks = Object.keys(DEFAULT_SEMESTER_SKS).reduce((sum, key) => {
     const k = Number(key);
+    if (k === activeSmtNumber && currentSksTotal > 0) {
+      return sum + currentSksTotal;
+    }
     return sum + (customSks[k] || DEFAULT_SEMESTER_SKS[k] || 20);
   }, 0);
 
-  // Modal Kompas Semester
+  // Modal Semester Compass
   function openCompassModal() {
     setCompassForm({
       semester_id: currentSemesterId ?? "",
@@ -260,7 +279,7 @@ export default function SemesterReviewTab() {
   async function saveCompass(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Pilih semester aktif terlebih dahulu.");
+      alert("Please select an active semester in the header.");
       return;
     }
 
@@ -270,7 +289,7 @@ export default function SemesterReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User tidak ditemukan.");
+      alert("User session expired. Please sign in again.");
       return;
     }
 
@@ -290,7 +309,7 @@ export default function SemesterReviewTab() {
     });
 
     if (error) {
-      alert(`Gagal menyimpan Kompas Semester: ${error.message}`);
+      alert(`Failed to save Semester Compass: ${error.message}`);
       return;
     }
 
@@ -298,7 +317,7 @@ export default function SemesterReviewTab() {
     await loadData();
   }
 
-  // Modal Review Semester
+  // Modal Semester Review
   function openReviewModal() {
     if (currentReview) {
       setReviewForm({
@@ -324,7 +343,7 @@ export default function SemesterReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Pilih semester terlebih dahulu di header.");
+      alert("Please select an active semester in the header.");
       return;
     }
 
@@ -334,7 +353,7 @@ export default function SemesterReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User tidak ditemukan.");
+      alert("User session expired. Please sign in again.");
       return;
     }
 
@@ -356,7 +375,7 @@ export default function SemesterReviewTab() {
     });
 
     if (error) {
-      alert(`Gagal menyimpan Review Semester: ${error.message}`);
+      alert(`Failed to save Semester Review: ${error.message}`);
       return;
     }
 
@@ -367,7 +386,7 @@ export default function SemesterReviewTab() {
   return (
     <div className="space-y-8">
       {/* ======================================================== */}
-      {/* 1. VISUAL MIND MAP: KOMPAS SEMESTER (SEMESTER PLAN)      */}
+      {/* 1. VISUAL MIND MAP: SEMESTER COMPASS (SEMESTER PLAN)     */}
       {/* ======================================================== */}
       <section className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-3">
@@ -375,12 +394,12 @@ export default function SemesterReviewTab() {
             <div className="flex items-center gap-2">
               <Compass className="text-indigo-600" size={20} />
               <h2 className="text-base font-bold text-zinc-900">
-                Mind Map Kompas Semester
+                Semester Compass Mind Map
               </h2>
             </div>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Peta kompas penentu arah: fokus inti, target IPK, akselerasi skill,
-              dan target karya nyata semester ini.
+              Strategic compass architecture: primary focus, academic targets, skill acquisition,
+              and tangible portfolio milestones.
             </p>
           </div>
 
@@ -389,22 +408,22 @@ export default function SemesterReviewTab() {
             disabled={!currentSemesterId}
             className="shrink-0 !text-xs !py-1.5"
           >
-            <Pencil size={13} /> Atur Kompas Semester
+            <Pencil size={13} /> Configure Semester Compass
           </Button>
         </div>
 
         {/* Visual Linked Mind Map Presentation */}
         <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/40 via-white to-zinc-50 p-4 sm:p-5 shadow-xs">
-          {/* SIMPUL INTI: FOKUS UTAMA SEMESTER (CENTER HUB) */}
+          {/* CENTER HUB: PRIMARY SEMESTER FOCUS */}
           <div className="relative mx-auto max-w-md rounded-2xl border border-indigo-200/90 bg-white/95 p-4 text-center shadow-xs">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-2xs uppercase">
               <Sparkles size={11} />
-              FOKUS INTI SEMESTER {activeSmtNumber}
+              SEMESTER {activeSmtNumber} CORE FOCUS
             </span>
             <h3 className="mt-2 text-base sm:text-lg font-black text-zinc-900 tracking-tight leading-snug">
               {semesterPlan?.focus || (
                 <span className="text-zinc-400 font-medium italic text-xs sm:text-sm">
-                  &ldquo;Klik &apos;Atur Kompas Semester&apos; untuk menetapkan fokus inti semester ini&rdquo;
+                  &ldquo;Click &apos;Configure Semester Compass&apos; to define the primary strategic focus for this semester&rdquo;
                 </span>
               )}
             </h3>
@@ -416,63 +435,65 @@ export default function SemesterReviewTab() {
             )}
           </div>
 
-          {/* DESKTOP VIEW (>= md): VISUAL LINKED MIND MAP DENGAN SVG NATIVE CURVED LINES */}
+          {/* DESKTOP VIEW (>= md): PRECISION RESPONSIVE SVG & ANCHORED SATELLITE CARDS */}
           <div className="hidden md:block">
-            {/* Native SVG Curved Bezier Lines */}
+            {/* Precision Responsive SVG Connectors with vectorEffect="non-scaling-stroke" */}
             <svg
-              viewBox="0 0 1000 64"
-              className="w-full h-16 pointer-events-none"
+              viewBox="0 0 1000 60"
+              preserveAspectRatio="none"
+              className="w-full h-14 pointer-events-none overflow-visible"
               fill="none"
             >
               {/* Center Origin Node */}
-              <circle cx="500" cy="2" r="4" fill="#4f46e5" />
+              <circle cx="500" cy="0" r="4" fill="#4f46e5" />
 
-              {/* Cabang 1 -> 125 (Target Akademik) */}
+              {/* Branch 1 -> Card 1 (Academic & Coursework) */}
               <path
-                d="M 500 0 C 500 36, 125 28, 125 64"
-                stroke="#93c5fd"
+                d="M 500 0 C 500 32, 125 24, 125 60"
+                stroke="#3b82f6"
                 strokeWidth="2"
                 strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
               />
-              <circle cx="125" cy="61" r="3.5" fill="#3b82f6" />
 
-              {/* Cabang 2 -> 375 (Keahlian & Mandiri) */}
+              {/* Branch 2 -> Card 2 (Skills & Independent Study) */}
               <path
-                d="M 500 0 C 500 36, 375 28, 375 64"
-                stroke="#6ee7b7"
+                d="M 500 0 C 500 32, 375 24, 375 60"
+                stroke="#10b981"
                 strokeWidth="2"
                 strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
               />
-              <circle cx="375" cy="61" r="3.5" fill="#10b981" />
 
-              {/* Cabang 3 -> 625 (Karya & Portofolio) */}
+              {/* Branch 3 -> Card 3 (Projects & Portfolio) */}
               <path
-                d="M 500 0 C 500 36, 625 28, 625 64"
-                stroke="#fcd34d"
+                d="M 500 0 C 500 32, 625 24, 625 60"
+                stroke="#f59e0b"
                 strokeWidth="2"
                 strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
               />
-              <circle cx="625" cy="61" r="3.5" fill="#f59e0b" />
 
-              {/* Cabang 4 -> 875 (Disiplin & Presensi) */}
+              {/* Branch 4 -> Card 4 (Discipline & Advisory DPA) */}
               <path
-                d="M 500 0 C 500 36, 875 28, 875 64"
-                stroke="#d8b4fe"
+                d="M 500 0 C 500 32, 875 24, 875 60"
+                stroke="#6366f1"
                 strokeWidth="2"
                 strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
               />
-              <circle cx="875" cy="61" r="3.5" fill="#a855f7" />
             </svg>
 
-            {/* 4 Kolom Satelit Sejajar */}
-            <div className="grid grid-cols-4 gap-3.5">
-              {/* Cabang 1: Akademik & Target IPK */}
-              <div className="rounded-xl border border-blue-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-blue-300 transition">
+            {/* 4 Satellite Cards Grid */}
+            <div className="grid grid-cols-4 gap-4">
+              {/* Branch 1: Academic & Target GPA */}
+              <div className="relative rounded-xl border border-blue-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-blue-300 transition">
+                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow-xs bg-blue-500" />
                 <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 shrink-0">
                     <BookOpen size={12} />
                   </span>
-                  <span className="truncate">Akademik & Nilai</span>
+                  <span className="truncate">Academic & Grades</span>
                 </div>
                 {academicBullets.length > 0 ? (
                   <ul className="space-y-1.5 text-xs text-zinc-700">
@@ -485,18 +506,19 @@ export default function SemesterReviewTab() {
                   </ul>
                 ) : (
                   <p className="text-[11px] text-zinc-400 italic">
-                    Belum ada target akademik.
+                    No academic targets defined.
                   </p>
                 )}
               </div>
 
-              {/* Cabang 2: Skill & Belajar Mandiri */}
-              <div className="rounded-xl border border-emerald-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-emerald-300 transition">
+              {/* Branch 2: Skills & Independent Study */}
+              <div className="relative rounded-xl border border-emerald-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-emerald-300 transition">
+                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow-xs bg-emerald-500" />
                 <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-emerald-700 shrink-0">
                     <Wrench size={12} />
                   </span>
-                  <span className="truncate">Keahlian & Mandiri</span>
+                  <span className="truncate">Skills & Self-Study</span>
                 </div>
                 {learningBullets.length > 0 ? (
                   <ul className="space-y-1.5 text-xs text-zinc-700">
@@ -509,18 +531,19 @@ export default function SemesterReviewTab() {
                   </ul>
                 ) : (
                   <p className="text-[11px] text-zinc-400 italic">
-                    Belum ada target keahlian baru.
+                    No technical skills defined.
                   </p>
                 )}
               </div>
 
-              {/* Cabang 3: Karya Portofolio & Proyek Riil */}
-              <div className="rounded-xl border border-amber-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-amber-300 transition">
+              {/* Branch 3: Projects & Portfolio */}
+              <div className="relative rounded-xl border border-amber-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-amber-300 transition">
+                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow-xs bg-amber-500" />
                 <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-100 text-amber-700 shrink-0">
                     <Rocket size={12} />
                   </span>
-                  <span className="truncate">Karya & Portofolio</span>
+                  <span className="truncate">Projects & Portfolio</span>
                 </div>
                 {projectBullets.length > 0 ? (
                   <ul className="space-y-1.5 text-xs text-zinc-700">
@@ -533,31 +556,32 @@ export default function SemesterReviewTab() {
                   </ul>
                 ) : (
                   <p className="text-[11px] text-zinc-400 italic">
-                    Belum ada target proyek portofolio.
+                    No project targets defined.
                   </p>
                 )}
               </div>
 
-              {/* Cabang 4: Disiplin Presensi & Bimbingan DPA */}
-              <div className="rounded-xl border border-purple-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-purple-300 transition">
-                <div className="flex items-center gap-2 text-purple-900 font-bold text-xs">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-100 text-purple-700 shrink-0">
+              {/* Branch 4: Discipline & DPA Guidance */}
+              <div className="relative rounded-xl border border-indigo-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-indigo-300 transition">
+                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow-xs bg-indigo-500" />
+                <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-100 text-indigo-700 shrink-0">
                     <ShieldCheck size={12} />
                   </span>
-                  <span className="truncate">Disiplin & DPA</span>
+                  <span className="truncate">Discipline & DPA</span>
                 </div>
                 {priorityBullets.length > 0 ? (
                   <ul className="space-y-1.5 text-xs text-zinc-700">
                     {priorityBullets.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-1.5">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-purple-500 shrink-0" />
+                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
                         <span className="leading-snug">{item}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p className="text-[11px] text-zinc-400 italic">
-                    Belum ada komitmen disiplin.
+                    No discipline commitments defined.
                   </p>
                 )}
               </div>
@@ -566,14 +590,14 @@ export default function SemesterReviewTab() {
 
           {/* MOBILE VIEW (< md): VERTICAL LINKED TREE */}
           <div className="mt-4 block md:hidden relative pl-5 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-indigo-200">
-            {/* Cabang 1: Akademik & Nilai */}
+            {/* Branch 1: Academic & Grades */}
             <div className="relative rounded-xl border border-blue-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
               <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-blue-500 shadow-xs" />
               <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 shrink-0">
                   <BookOpen size={12} />
                 </span>
-                <span>Target Akademik & Nilai</span>
+                <span>Academic & Grades Target</span>
               </div>
               {academicBullets.length > 0 ? (
                 <ul className="space-y-1 text-xs text-zinc-700">
@@ -586,19 +610,19 @@ export default function SemesterReviewTab() {
                 </ul>
               ) : (
                 <p className="text-[11px] text-zinc-400 italic">
-                  Belum ada target akademik.
+                  No academic targets defined.
                 </p>
               )}
             </div>
 
-            {/* Cabang 2: Skill & Belajar Mandiri */}
+            {/* Branch 2: Skills & Self-Study */}
             <div className="relative rounded-xl border border-emerald-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
               <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 shadow-xs" />
               <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-emerald-700 shrink-0">
                   <Wrench size={12} />
                 </span>
-                <span>Keahlian & Mandiri</span>
+                <span>Skills & Self-Study</span>
               </div>
               {learningBullets.length > 0 ? (
                 <ul className="space-y-1 text-xs text-zinc-700">
@@ -611,19 +635,19 @@ export default function SemesterReviewTab() {
                 </ul>
               ) : (
                 <p className="text-[11px] text-zinc-400 italic">
-                  Belum ada target keahlian baru.
+                  No technical skills defined.
                 </p>
               )}
             </div>
 
-            {/* Cabang 3: Karya & Portofolio */}
+            {/* Branch 3: Projects & Portfolio */}
             <div className="relative rounded-xl border border-amber-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
               <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-500 shadow-xs" />
               <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-100 text-amber-700 shrink-0">
                   <Rocket size={12} />
                 </span>
-                <span>Karya & Portofolio</span>
+                <span>Projects & Portfolio</span>
               </div>
               {projectBullets.length > 0 ? (
                 <ul className="space-y-1 text-xs text-zinc-700">
@@ -636,32 +660,32 @@ export default function SemesterReviewTab() {
                 </ul>
               ) : (
                 <p className="text-[11px] text-zinc-400 italic">
-                  Belum ada target proyek portofolio.
+                  No project targets defined.
                 </p>
               )}
             </div>
 
-            {/* Cabang 4: Disiplin & Presensi */}
-            <div className="relative rounded-xl border border-purple-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
-              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-purple-500 shadow-xs" />
-              <div className="flex items-center gap-2 text-purple-900 font-bold text-xs">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-100 text-purple-700 shrink-0">
+            {/* Branch 4: Discipline & DPA Guidance */}
+            <div className="relative rounded-xl border border-indigo-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
+              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-500 shadow-xs" />
+              <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-100 text-indigo-700 shrink-0">
                   <ShieldCheck size={12} />
                 </span>
-                <span>Disiplin & Bimbingan DPA</span>
+                <span>Discipline & DPA Guidance</span>
               </div>
               {priorityBullets.length > 0 ? (
                 <ul className="space-y-1 text-xs text-zinc-700">
                   {priorityBullets.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-1.5">
-                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-purple-500 shrink-0" />
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
                       <span className="leading-snug">{item}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="text-[11px] text-zinc-400 italic">
-                  Belum ada komitmen disiplin.
+                  No discipline commitments defined.
                 </p>
               )}
             </div>
@@ -670,7 +694,7 @@ export default function SemesterReviewTab() {
       </section>
 
       {/* ======================================================== */}
-      {/* 2. GRADUATION ROADMAP: 8 SEMESTER SARJANA (INTERAKTIF)   */}
+      {/* 2. GRADUATION ROADMAP: 8-SEMESTER ROADMAP (INTERACTIVE)  */}
       {/* ======================================================== */}
       <section className="space-y-3">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-3">
@@ -678,30 +702,39 @@ export default function SemesterReviewTab() {
             <div className="flex items-center gap-2">
               <GraduationCap className="text-indigo-600" size={20} />
               <h2 className="text-base font-bold text-zinc-900">
-                Academic Graduation Roadmap (8 Semester Sarjana S1)
+                Academic Graduation Roadmap (8-Semester Bachelor Plan)
               </h2>
             </div>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Klik kartu semester mana pun untuk menyesuaikan rencana beban SKS & target IPK.
+              Click any semester card to configure targeted SKS credit load and projected GPA.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-zinc-700 bg-zinc-100 px-2.5 py-1 rounded-md">
-              Target Sarjana: {grandTotalSks}/144 SKS
+              Projected Cumulative GPA:{" "}
+              <span className="font-mono tabular-nums font-bold text-indigo-700">
+                {projectedGpa.formatted}
+              </span>
+            </span>
+            <span className="text-xs font-semibold text-zinc-700 bg-zinc-100 px-2.5 py-1 rounded-md">
+              Target Graduation: {grandTotalSks}/144 SKS
             </span>
           </div>
         </div>
 
-        {/* Grid 8 Kartu Semester Interaktif */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+        {/* Responsive 8-Card Interactive Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((num) => {
             const isActive = num === activeSmtNumber;
             const isPast = num < activeSmtNumber;
             const targetSks = customSks[num] || DEFAULT_SEMESTER_SKS[num] || 20;
             const smtSks = isActive && currentSksTotal > 0 ? currentSksTotal : targetSks;
             const cumulative = getCumulativeSks(num);
-            const targetIpk = customTargetIpk[num] || "3.85";
+            const targetIpk =
+              customTargetIpk[num] ||
+              (isActive && courses.length > 0 ? activeCourseGpa.formatted : "3.85");
+            const workload = evaluateSksWorkload(smtSks, num);
 
             return (
               <div
@@ -714,7 +747,7 @@ export default function SemesterReviewTab() {
                     ? "border-emerald-200 bg-emerald-50/20 text-zinc-700 hover:border-emerald-300"
                     : "border-zinc-200 bg-white text-zinc-500 hover:border-indigo-300"
                 }`}
-                title="Klik untuk mengubah rencana target SKS semester ini"
+                title="Click to adjust targeted SKS and GPA for this semester"
               >
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-1.5">
@@ -722,16 +755,16 @@ export default function SemesterReviewTab() {
                       Semester {num}
                     </span>
                     {isActive ? (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500 px-1.5 py-0.2 text-[9px] font-bold text-white">
-                        Aktif
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        Active
                       </span>
                     ) : isPast ? (
-                      <span className="inline-flex items-center rounded bg-emerald-100 px-1 py-0.2 text-[9px] font-semibold text-emerald-800">
-                        Selesai
+                      <span className="inline-flex items-center rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-semibold text-emerald-800">
+                        Completed
                       </span>
                     ) : (
-                      <span className="inline-flex items-center rounded bg-zinc-100 px-1 py-0.2 text-[9px] font-medium text-zinc-500">
-                        Rencana
+                      <span className="inline-flex items-center rounded bg-zinc-100 px-1 py-0.5 text-[9px] font-medium text-zinc-500">
+                        Planned
                       </span>
                     )}
                   </div>
@@ -744,13 +777,33 @@ export default function SemesterReviewTab() {
                       </span>
                     </p>
                     <p className="mt-1 text-[10px] text-zinc-400">
-                      Kumulatif: {cumulative}/144
+                      Cumulative: {cumulative}/144
                     </p>
                   </div>
+
+                  {isActive && (
+                    <div className="mt-1.5">
+                      <span
+                        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                          workload.badgeColor === "emerald"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : workload.badgeColor === "indigo"
+                            ? "bg-indigo-100 text-indigo-800"
+                            : workload.badgeColor === "amber"
+                            ? "bg-amber-100 text-amber-800"
+                            : workload.badgeColor === "red"
+                            ? "bg-red-100 text-red-800"
+                            : "bg-zinc-100 text-zinc-700"
+                        }`}
+                      >
+                        {workload.label}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-3 pt-1.5 border-t border-zinc-100 flex items-center justify-between text-[9px] text-zinc-400">
-                  <span>IPK {targetIpk}</span>
+                  <span className="font-mono tabular-nums">Target GPA: {targetIpk}</span>
                   <Settings2 size={10} className="text-zinc-400" />
                 </div>
               </div>
@@ -760,7 +813,7 @@ export default function SemesterReviewTab() {
       </section>
 
       {/* ======================================================== */}
-      {/* 3. RETROSPEKTIF SEMESTER (SEMESTER REVIEW)                */}
+      {/* 3. SEMESTER RETROSPECTIVE (SEMESTER REVIEW)              */}
       {/* ======================================================== */}
       <section className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-3">
@@ -768,12 +821,12 @@ export default function SemesterReviewTab() {
             <div className="flex items-center gap-2">
               <Award className="text-indigo-600" size={20} />
               <h2 className="text-base font-bold text-zinc-900">
-                Retrospektif & Refleksi Semester
+                Semester Retrospective & Outcomes
               </h2>
             </div>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Evaluasi komprehensif pencapaian akademik, kemajuan skill, portofolio,
-              dan solusi peningkatan kualitas belajar.
+              Comprehensive evaluation of academic performance, skill growth, portfolio deliverables,
+              and strategic improvement commitments.
             </p>
           </div>
 
@@ -783,52 +836,53 @@ export default function SemesterReviewTab() {
             className="shrink-0"
           >
             <Pencil size={14} />{" "}
-            {currentReview ? "Edit Review Semester" : "Review Semester Ini"}
+            {currentReview ? "Edit Semester Review" : "Review This Semester"}
           </Button>
         </div>
 
         {!currentSemesterId ? (
           <p className="text-xs text-amber-600">
-            Pilih semester spesifik di header/sidebar untuk melihat dan mengisi review.
+            Please select a semester in the header/sidebar to view and log reviews.
           </p>
         ) : loading ? (
-          <p className="text-sm text-zinc-400 py-6">Memuat review semester...</p>
+          <p className="text-sm text-zinc-400 py-6">Loading semester review...</p>
         ) : !currentReview ? (
-          /* Empty State Mengajak */
+          /* Engaging Empty State */
           <Card className="!p-8 text-center border-dashed border-2 border-zinc-200 bg-zinc-50/50">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 mb-3">
               <Award size={22} />
             </div>
             <h3 className="text-sm font-bold text-zinc-900">
-              Semester {activeSmtNumber} belum dievaluasi
+              Semester {activeSmtNumber} retrospective not logged yet
             </h3>
             <p className="mt-1 text-xs text-zinc-500 max-w-md mx-auto">
-              Lakukan evaluasi akhir semester untuk mengarsipkan capaian IPK,
-              pertumbuhan portofolio, dan strategi perbaikan semester berikutnya.
+              Complete the end-of-semester evaluation to archive GPA achievements,
+              portfolio growth, and strategic commitments for the upcoming semester.
             </p>
             <div className="mt-4">
               <Button onClick={openReviewModal}>
-                <Sparkles size={14} /> Buat Review Semester Sekarang
+                <Sparkles size={14} /> Create Semester Review Now
               </Button>
             </div>
           </Card>
         ) : (
           /* Rich Semester Retrospective Display Card */
           <Card className="!p-6 space-y-6 border-zinc-200 bg-white shadow-xs">
-            {/* Header Retrospektif */}
+            {/* Retrospective Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-4">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                    <CheckCircle2 size={13} /> Retrospektif Tersimpan
+                    <CheckCircle2 size={13} /> Retrospective Saved
                   </span>
-                  <Badge color="indigo">Target: 4.00 IPK</Badge>
+                  <Badge color="indigo">Target GPA: {activeTargetGpa}</Badge>
+                  <Badge color="emerald">Catalog GPA: {activeCourseGpa.formatted}</Badge>
                   <span className="text-xs font-semibold text-zinc-600">
-                    {currentSksTotal} SKS Aktif
+                    {currentSksTotal} SKS Enrolled
                   </span>
                 </div>
                 <h2 className="mt-1.5 text-base font-bold text-zinc-900">
-                  Laporan Retrospektif:{" "}
+                  Retrospective Report:{" "}
                   {currentSemester?.label ||
                     `${currentSemester?.academic_year} · Semester ${currentSemester?.semester_number}`}
                 </h2>
@@ -839,30 +893,30 @@ export default function SemesterReviewTab() {
                 onClick={openReviewModal}
                 className="shrink-0 !text-xs !py-1.5"
               >
-                <Pencil size={13} /> Edit Review Semester
+                <Pencil size={13} /> Edit Semester Review
               </Button>
             </div>
 
-            {/* Tiga Pilar Evaluasi Semester */}
+            {/* Three Pillars of Semester Evaluation */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {/* Pilar 1: Capaian Akademik */}
+              {/* Pillar 1: Academic Accomplishments */}
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/20 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-indigo-800">
                   <GraduationCap size={18} className="shrink-0 text-indigo-600" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
-                    Capaian Akademik
+                    Academic Mastery & Performance
                   </h3>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   <div>
                     <span className="font-semibold text-zinc-700 block mb-0.5">
-                      Perkembangan & Nilai Akademik:
+                      Coursework Progress & Grade Trajectory:
                     </span>
                     <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
                       {currentReview.academic_progress || (
                         <span className="text-zinc-400 italic">
-                          Belum dicatat.
+                          Not recorded.
                         </span>
                       )}
                     </p>
@@ -870,25 +924,25 @@ export default function SemesterReviewTab() {
                 </div>
               </div>
 
-              {/* Pilar 2: Skill & Proyek Portofolio */}
+              {/* Pillar 2: Skills & Project Portfolio */}
               <div className="rounded-xl border border-emerald-100 bg-emerald-50/20 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-emerald-800">
                   <Rocket size={18} className="shrink-0 text-emerald-600" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
-                    Skill & Proyek Portofolio
+                    Skills & Project Portfolio
                   </h3>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   <div>
                     <span className="font-semibold text-zinc-700 block mb-0.5">
-                      Pertumbuhan Skill Mandiri:
+                      Independent Skill Growth:
                     </span>
                     <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
                       {currentReview.skill_growth ||
                         currentReview.self_learning || (
                           <span className="text-zinc-400 italic">
-                            Belum dicatat.
+                            Not recorded.
                           </span>
                         )}
                     </p>
@@ -898,7 +952,7 @@ export default function SemesterReviewTab() {
                     currentReview.portfolio_summary) && (
                     <div className="pt-2 border-t border-emerald-100/60">
                       <span className="font-semibold text-zinc-700 block mb-0.5">
-                        Ringkasan Portofolio & Proyek:
+                        Portfolio & Project Summary:
                       </span>
                       <p className="text-zinc-600 whitespace-pre-wrap">
                         {currentReview.project_summary ||
@@ -909,24 +963,24 @@ export default function SemesterReviewTab() {
                 </div>
               </div>
 
-              {/* Pilar 3: Evaluasi, Solusi & Komitmen */}
+              {/* Pillar 3: Evaluation, Solutions & Commitments */}
               <div className="rounded-xl border border-amber-100 bg-amber-50/20 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-amber-800">
                   <Lightbulb size={18} className="shrink-0 text-amber-600" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
-                    Evaluasi & Rencana Solusi
+                    Evaluation & Actionable Improvements
                   </h3>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   <div>
                     <span className="font-semibold text-zinc-700 block mb-0.5">
-                      Hambatan yang Dihadapi:
+                      Roadblocks Encountered:
                     </span>
                     <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
                       {currentReview.problems || (
                         <span className="text-zinc-400 italic">
-                          Tidak ada hambatan fatal.
+                          No major obstacles reported.
                         </span>
                       )}
                     </p>
@@ -935,7 +989,7 @@ export default function SemesterReviewTab() {
                   {currentReview.improvements && (
                     <div className="pt-2 border-t border-amber-100/60">
                       <span className="font-semibold text-zinc-700 block mb-0.5">
-                        Poin Perbaikan Diri:
+                        Actionable Self-Improvements:
                       </span>
                       <p className="text-zinc-600 whitespace-pre-wrap">
                         {currentReview.improvements}
@@ -946,7 +1000,7 @@ export default function SemesterReviewTab() {
                   {currentReview.next_focus && (
                     <div className="pt-2 border-t border-amber-100/60">
                       <span className="font-semibold text-zinc-700 block mb-0.5">
-                        Target Semester Berikutnya:
+                        Next Semester Strategic Focus:
                       </span>
                       <p className="text-zinc-800 font-medium whitespace-pre-wrap">
                         {currentReview.next_focus}
@@ -961,31 +1015,31 @@ export default function SemesterReviewTab() {
       </section>
 
       {/* ======================================================== */}
-      {/* MODAL 1: ATUR KOMPAS SEMESTER (SEMESTER PLAN)            */}
+      {/* MODAL 1: CONFIGURE SEMESTER COMPASS (SEMESTER PLAN)      */}
       {/* ======================================================== */}
       <Modal
         open={compassModalOpen}
         onClose={() => setCompassModalOpen(false)}
-        title={`Atur Kompas Semester ${activeSmtNumber}`}
+        title={`Configure Semester ${activeSmtNumber} Compass`}
       >
         <form onSubmit={saveCompass} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Field label="Fokus Inti Semester (Center Hub)">
+          <Field label="Semester Core Focus (Center Hub)">
             <p className="text-[11px] text-zinc-500 mb-1">
-              Tuliskan 1 kalimat tema atau visi utama semester ini.
+              Provide a 1-sentence overarching vision or strategic theme for this semester.
             </p>
             <Input
               value={compassForm.focus ?? ""}
               onChange={(e) =>
                 setCompassForm({ ...compassForm, focus: e.target.value })
               }
-              placeholder="Contoh: Menguasai Rekayasa Perangkat Lunak & Riset Magang"
+              placeholder="e.g. Master Software Engineering Foundations & Secure High-Impact Research Internship"
               required
             />
           </Field>
 
-          <Field label="1. Target Akademik & Nilai (Maks 2-3 Poin Ringkas)">
+          <Field label="1. Academic & Grades Target (Max 2-3 Bullet Points)">
             <p className="text-[11px] text-zinc-500 mb-1">
-              Gunakan baris baru atau tanda &apos;-&apos; untuk memisahkan poin singkat.
+              Use newlines or hyphen &apos;-&apos; to separate concise bullet points.
             </p>
             <Textarea
               rows={2}
@@ -993,13 +1047,13 @@ export default function SemesterReviewTab() {
               onChange={(e) =>
                 setCompassForm({ ...compassForm, academic_goals: e.target.value })
               }
-              placeholder="- Target IPK ≥ 3.85&#10;- Seluruh praktikum nilai A&#10;- Paham kalkulus dasar"
+              placeholder="- Target Semester GPA ≥ 3.85&#10;- Grade A across all lab courses&#10;- Master core algorithm complexities"
             />
           </Field>
 
-          <Field label="2. Keahlian & Belajar Mandiri (Maks 2-3 Poin Ringkas)">
+          <Field label="2. Skills & Self-Study (Max 2-3 Bullet Points)">
             <p className="text-[11px] text-zinc-500 mb-1">
-              Skill di luar perkuliahan (misal: Docker, Go, Next.js).
+              Technical proficiencies outside class curriculum (e.g. Docker, Go, Next.js).
             </p>
             <Textarea
               rows={2}
@@ -1007,13 +1061,13 @@ export default function SemesterReviewTab() {
               onChange={(e) =>
                 setCompassForm({ ...compassForm, learning_goals: e.target.value })
               }
-              placeholder="- Pelajari container Docker&#10;- Pendalaman Next.js 16 App Router&#10;- Cloud Certification"
+              placeholder="- Master Docker containerization&#10;- Next.js 16 App Router architecture&#10;- Cloud certification roadmap"
             />
           </Field>
 
-          <Field label="3. Karya Portofolio & Proyek Riil (Maks 2-3 Poin Ringkas)">
+          <Field label="3. Projects & Portfolio Milestones (Max 2-3 Bullet Points)">
             <p className="text-[11px] text-zinc-500 mb-1">
-              Karya proyek nyata yang akan dipublikasikan ke portofolio / GitHub.
+              Flagship software projects to publish on your public portfolio / GitHub.
             </p>
             <Textarea
               rows={2}
@@ -1021,13 +1075,13 @@ export default function SemesterReviewTab() {
               onChange={(e) =>
                 setCompassForm({ ...compassForm, project_goals: e.target.value })
               }
-              placeholder="- Rilis produk Kuliah Hub ke production&#10;- Bangun personal portfolio&#10;- CLI automation tool"
+              placeholder="- Ship Kuliah Hub platform to production&#10;- Deploy personal portfolio showcase&#10;- Build open-source CLI utility"
             />
           </Field>
 
-          <Field label="4. Disiplin Presensi & Bimbingan DPA (Maks 2-3 Poin Ringkas)">
+          <Field label="4. Discipline & DPA Guidance Commitments (Max 2-3 Bullet Points)">
             <p className="text-[11px] text-zinc-500 mb-1">
-              Komitmen kehadiran kuliah dan bimbingan dosen wali.
+              Lecture attendance standards and academic advisory consultations.
             </p>
             <Textarea
               rows={2}
@@ -1035,7 +1089,7 @@ export default function SemesterReviewTab() {
               onChange={(e) =>
                 setCompassForm({ ...compassForm, priorities: e.target.value })
               }
-              placeholder="- Kehadiran kuliah 100%&#10;- 3x bimbingan DPA tepat waktu&#10;- Kumpulkan tugas H-1 deadline"
+              placeholder="- 100% lecture attendance&#10;- 3x timely DPA advisor meetings&#10;- Submit assignments 24h before deadline"
             />
           </Field>
 
@@ -1045,30 +1099,30 @@ export default function SemesterReviewTab() {
               variant="secondary"
               onClick={() => setCompassModalOpen(false)}
             >
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              <Compass size={14} /> Simpan Kompas Semester
+              <Compass size={14} /> Save Semester Compass
             </Button>
           </div>
         </form>
       </Modal>
 
       {/* ======================================================== */}
-      {/* MODAL 2: SIMULATOR TARGET SKS PER SEMESTER               */}
+      {/* MODAL 2: STUDY PLAN & SKS SIMULATOR                      */}
       {/* ======================================================== */}
       <Modal
         open={simulatorModalOpen}
         onClose={() => setSimulatorModalOpen(false)}
-        title={`Rencana Studi: Semester ${selectedSimSemester}`}
+        title={`Study Plan Simulator: Semester ${selectedSimSemester}`}
       >
         <form onSubmit={saveSimulator} className="space-y-4">
           <p className="text-xs text-zinc-500">
-            Sesuaikan alokasi target beban SKS untuk Semester {selectedSimSemester}.
-            Sistem akan menghitung ulang proyeksi kelulusan 144 SKS secara dinamis.
+            Adjust the planned SKS credit allocation and targeted GPA for Semester {selectedSimSemester}.
+            The system dynamically updates your 144-SKS bachelor graduation projection.
           </p>
 
-          <Field label="Target Beban SKS">
+          <Field label="Targeted Credit Load (SKS)">
             <Input
               type="number"
               min={1}
@@ -1079,7 +1133,7 @@ export default function SemesterReviewTab() {
             />
           </Field>
 
-          <Field label="Target IPK Semester Ini">
+          <Field label="Targeted Semester GPA">
             <Input
               value={tempSimIpk}
               onChange={(e) => setTempSimIpk(e.target.value)}
@@ -1093,88 +1147,88 @@ export default function SemesterReviewTab() {
               variant="secondary"
               onClick={() => setSimulatorModalOpen(false)}
             >
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              <CheckCircle2 size={14} /> Terapkan Simulasi SKS
+              <CheckCircle2 size={14} /> Apply Simulation
             </Button>
           </div>
         </form>
       </Modal>
 
       {/* ======================================================== */}
-      {/* MODAL 3: RETROSPEKTIF SEMESTER (SEMESTER REVIEW)         */}
+      {/* MODAL 3: SEMESTER RETROSPECTIVE (SEMESTER REVIEW)        */}
       {/* ======================================================== */}
       <Modal
         open={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
-        title={`Retrospektif Semester ${activeSmtNumber}`}
+        title={`Semester ${activeSmtNumber} Retrospective`}
       >
         <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Field label="Perkembangan Nilai & Pemahaman Mata Kuliah">
+          <Field label="Coursework Performance & Subject Mastery">
             <Textarea
               rows={3}
               value={reviewForm.academic_progress ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, academic_progress: e.target.value })
               }
-              placeholder="Rangkuman hasil belajar seluruh mata kuliah, capaian target IPK..."
+              placeholder="Summary of learning outcomes across enrolled courses, GPA milestones achieved..."
               required
             />
           </Field>
 
-          <Field label="Skill & Keahlian Baru yang Dikuasai">
+          <Field label="Acquired Technical Skills & Competencies">
             <Textarea
               rows={2}
               value={reviewForm.skill_growth ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, skill_growth: e.target.value })
               }
-              placeholder="Framework baru, metodologi, sertifikasi, atau bahasa pemrograman..."
+              placeholder="New frameworks, architectures, certifications, or programming languages mastered..."
             />
           </Field>
 
-          <Field label="Proyek & Karya Portofolio yang Diselesaikan">
+          <Field label="Shipped Projects & Portfolio Deliverables">
             <Textarea
               rows={2}
               value={reviewForm.project_summary ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, project_summary: e.target.value })
               }
-              placeholder="Karya proyek kuliah/mandiri yang layak dipajang di portofolio..."
+              placeholder="Flagship projects developed this semester worthy of professional showcase..."
             />
           </Field>
 
-          <Field label="Masalah & Hambatan yang Muncul Sepanjang Semester">
+          <Field label="Challenges & Roadblocks Encountered">
             <Textarea
               rows={2}
               value={reviewForm.problems ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, problems: e.target.value })
               }
-              placeholder="Manajemen waktu, kendala tim, pemahaman teori dasar..."
+              placeholder="Time allocation bottlenecks, team collaboration frictions, complex theoretical topics..."
             />
           </Field>
 
-          <Field label="Perbaikan yang Harus Diterapkan">
+          <Field label="Actionable Self-Improvements">
             <Textarea
               rows={2}
               value={reviewForm.improvements ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, improvements: e.target.value })
               }
-              placeholder="Strategi belajar baru, disiplin presensi, cicil tugas lebih awal..."
+              placeholder="Study regimen enhancements, attendance discipline, proactive deadline staging..."
             />
           </Field>
 
-          <Field label="Target Kunci Semester Depan">
+          <Field label="Next Semester Strategic Objectives">
             <Textarea
               rows={2}
               value={reviewForm.next_focus ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, next_focus: e.target.value })
               }
-              placeholder="Target SKS, mata kuliah pilihan yang diincar, proyek magang/KP..."
+              placeholder="Target SKS load, elective courses to pursue, industry internship aspirations..."
             />
           </Field>
 
@@ -1184,10 +1238,10 @@ export default function SemesterReviewTab() {
               variant="secondary"
               onClick={() => setReviewModalOpen(false)}
             >
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              <Award size={14} /> Simpan Review Semester
+              <Award size={14} /> Save Semester Review
             </Button>
           </div>
         </form>

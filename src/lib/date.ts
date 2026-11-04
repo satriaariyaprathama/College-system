@@ -8,7 +8,7 @@ import {
   isBefore,
   isValid,
 } from "date-fns";
-import { id } from "date-fns/locale";
+import { enUS } from "date-fns/locale";
 
 /**
  * Safely parse a Date or ISO date string into a Date object.
@@ -56,11 +56,11 @@ export function getMondayOfWeek(date: Date | string = new Date()): string {
 }
 
 /**
- * Formats a date or 'yyyy-MM' / 'yyyy-MM-dd' string into Indonesian human-readable string (e.g. "November 2026").
+ * Formats a date or 'yyyy-MM' / 'yyyy-MM-dd' string into English human-readable string (e.g. "November 2026").
  */
 export function formatMonthLabel(date: Date | string): string {
   const d = typeof date === "string" && date.length === 7 ? `${date}-01` : date;
-  return format(toDate(d), "MMMM yyyy", { locale: id });
+  return format(toDate(d), "MMMM yyyy", { locale: enUS });
 }
 
 /**

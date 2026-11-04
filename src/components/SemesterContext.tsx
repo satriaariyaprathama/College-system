@@ -29,7 +29,7 @@ export function SemesterProvider({ children }: { children: React.ReactNode }) {
       .order("academic_year", { ascending: true })
       .order("semester_number", { ascending: true });
     if (error) {
-      console.error("Gagal memuat data semester:", error);
+      console.error("Failed to load semester data:", error);
     }
     const list = (data as Semester[]) ?? [];
     setSemesters(list);

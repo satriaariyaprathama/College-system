@@ -47,8 +47,8 @@ const STATUSES: { id: TaskStatus; label: string }[] = [
 ];
 
 const SOURCE_LABEL: Record<TaskSource, string> = {
-  elearning: "E-Learning",
-  dosen: "Dosen",
+  elearning: "E-Learning LMS",
+  dosen: "Lecturer",
   personal: "Personal",
 };
 
@@ -62,9 +62,9 @@ const SUBMISSION_CONFIG: Record<
   SubmissionState,
   { label: string; color: "zinc" | "amber" | "indigo" | "emerald" }
 > = {
-  not_started: { label: "Belum Mulai", color: "zinc" },
+  not_started: { label: "Not Started", color: "zinc" },
   drafting: { label: "Drafting", color: "amber" },
-  ready_to_upload: { label: "Siap Upload", color: "indigo" },
+  ready_to_upload: { label: "Ready to Upload", color: "indigo" },
   submitted: { label: "Submitted", color: "emerald" },
 };
 
@@ -82,6 +82,21 @@ const emptyForm = {
   link: "",
   project_id: "",
 };
+
+function resolveTaskCourse(
+  task: { course_id?: string | null; course?: string | null },
+  courses: Course[]
+): Course | undefined {
+  if (task.course_id) {
+    const found = courses.find((c) => c.id === task.course_id);
+    if (found) return found;
+  }
+  if (task.course && task.course.trim()) {
+    const clean = task.course.trim().toLowerCase();
+    return courses.find((c) => c.name.trim().toLowerCase() === clean);
+  }
+  return undefined;
+}
 
 export default function TasksPage() {
   const supabase = createClient();
@@ -131,9 +146,9 @@ export default function TasksPage() {
       { data: courseData, error: courseErr },
     ] = await Promise.all([taskQuery, projectQuery, courseQuery]);
 
-    if (taskErr) console.error("Gagal memuat tasks:", taskErr);
-    if (projectErr) console.error("Gagal memuat projects:", projectErr);
-    if (courseErr) console.error("Gagal memuat courses:", courseErr);
+    if (taskErr) console.error("Failed to load tasks:", taskErr);
+    if (projectErr) console.error("Failed to load projects:", projectErr);
+    if (courseErr) console.error("Failed to load courses:", courseErr);
 
     setTasks((taskData as Task[]) ?? []);
     setProjects((projectData as Project[]) ?? []);
@@ -146,23 +161,17 @@ export default function TasksPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSemesterId]);
 
-  const uniqueCourseNames = useMemo(() => {
-    const fromCourses = courses.map((c) => c.name.trim());
-    const fromTasks = tasks.map((t) => t.course?.trim()).filter(Boolean) as string[];
-    return Array.from(new Set([...fromCourses, ...fromTasks])).sort((a, b) =>
-      a.localeCompare(b, "id")
-    );
-  }, [courses, tasks]);
-
   const filtered = useMemo(() => {
     return tasks.filter((t) => {
       if (t.status === "done" && !showDone) return false;
       if (statusFilter && t.status !== statusFilter) return false;
       if (courseFilter) {
-        const matchesName = t.course === courseFilter;
-        const matchedCourse = courses.find((c) => c.id === t.course_id);
-        const matchesId = matchedCourse?.name === courseFilter;
-        if (!matchesName && !matchesId) return false;
+        const matched = resolveTaskCourse(t, courses);
+        const resolvedId = matched?.id ?? t.course_id;
+        const resolvedName = matched?.name ?? t.course;
+        if (resolvedId !== courseFilter && resolvedName !== courseFilter) {
+          return false;
+        }
       }
       return true;
     });
@@ -173,10 +182,12 @@ export default function TasksPage() {
       if (t.status === "done" && !showDone) return false;
       if (statusFilter && t.status !== statusFilter) return false;
       if (courseFilter) {
-        const matchesName = t.course === courseFilter;
-        const matchedCourse = courses.find((c) => c.id === t.course_id);
-        const matchesId = matchedCourse?.name === courseFilter;
-        if (!matchesName && !matchesId) return false;
+        const matched = resolveTaskCourse(t, courses);
+        const resolvedId = matched?.id ?? t.course_id;
+        const resolvedName = matched?.name ?? t.course;
+        if (resolvedId !== courseFilter && resolvedName !== courseFilter) {
+          return false;
+        }
       }
       return true;
     });
@@ -188,12 +199,13 @@ export default function TasksPage() {
   }
 
   function openEdit(t: Task) {
+    const matched = resolveTaskCourse(t, courses);
     setForm({
       id: t.id,
       title: t.title,
       source: t.source,
-      course: t.course ?? "",
-      course_id: t.course_id ?? "",
+      course: matched ? matched.name : (t.course ?? ""),
+      course_id: matched ? matched.id : (t.course_id ?? ""),
       submission_state: t.submission_state ?? "not_started",
       due_date: t.due_date ? t.due_date.slice(0, 16) : "",
       status: t.status,
@@ -208,21 +220,18 @@ export default function TasksPage() {
   async function saveTask(e: React.FormEvent) {
     e.preventDefault();
     const selectedCourseObj = courses.find((c) => c.id === form.course_id);
-    const resolvedCourseName = selectedCourseObj
-      ? selectedCourseObj.name
-      : form.course.trim() || null;
 
     const payload = {
-      title: form.title,
+      title: form.title.trim(),
       source: form.source,
-      course: resolvedCourseName,
+      course: selectedCourseObj ? selectedCourseObj.name : null,
       course_id: form.course_id || null,
       submission_state: form.submission_state,
       due_date: form.due_date ? new Date(form.due_date).toISOString() : null,
       status: form.status,
       priority: form.priority,
-      description: form.description || null,
-      link: form.link || null,
+      description: form.description ? form.description.trim() : null,
+      link: form.link ? form.link.trim() : null,
       project_id: form.project_id || null,
       semester_id: currentSemesterId,
       completed_at: form.status === "done" ? new Date().toISOString() : null,
@@ -234,7 +243,7 @@ export default function TasksPage() {
         .update(payload)
         .eq("id", form.id);
       if (error) {
-        alert(`Gagal memperbarui task: ${error.message}`);
+        alert(`Failed to update task: ${error.message}`);
         return;
       }
     } else {
@@ -242,14 +251,14 @@ export default function TasksPage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        alert("Sesi login berakhir. Silakan login kembali.");
+        alert("Session expired. Please log in again.");
         return;
       }
       const { error } = await supabase
         .from("tasks")
         .insert({ ...payload, user_id: user.id });
       if (error) {
-        alert(`Gagal menambahkan task: ${error.message}`);
+        alert(`Failed to add task: ${error.message}`);
         return;
       }
     }
@@ -258,10 +267,10 @@ export default function TasksPage() {
   }
 
   async function deleteTask(id: string) {
-    if (!confirm("Hapus task ini?")) return;
+    if (!confirm("Delete this task?")) return;
     const { error } = await supabase.from("tasks").delete().eq("id", id);
     if (error) {
-      alert(`Gagal menghapus task: ${error.message}`);
+      alert(`Failed to delete task: ${error.message}`);
       return;
     }
     load();
@@ -276,7 +285,7 @@ export default function TasksPage() {
       })
       .eq("id", id);
     if (error) {
-      alert(`Gagal memperbarui status: ${error.message}`);
+      alert(`Failed to update status: ${error.message}`);
       return;
     }
     load();
@@ -288,7 +297,7 @@ export default function TasksPage() {
       .update({ submission_state })
       .eq("id", id);
     if (error) {
-      alert(`Gagal memperbarui status submission: ${error.message}`);
+      alert(`Failed to update submission status: ${error.message}`);
       return;
     }
     load();
@@ -297,17 +306,17 @@ export default function TasksPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Tasks & E-Learning Assignment Flight Deck"
-        description="Pelacak tugas kuliah terintegrasi SIMERU, status pengumpulan E-Learning, dan proyek mandiri."
+        title="Tasks & Assignment Command Deck"
+        description="Integrated assignment tracking, LMS upload workflow radar, and course deliverables."
         action={
           <Button onClick={openCreate}>
-            <Plus size={15} /> Task Baru
+            <Plus size={15} /> New Task
           </Button>
         }
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg bg-zinc-100 p-1 text-xs">
+        <div className="flex rounded-lg bg-slate-100 p-1 text-xs">
           {[
             { id: "list", icon: List },
             { id: "kanban", icon: Kanban },
@@ -316,8 +325,8 @@ export default function TasksPage() {
             <button
               key={v.id}
               onClick={() => setView(v.id as typeof view)}
-              className={`flex items-center gap-1 rounded-md px-3 py-1.5 font-medium capitalize ${
-                view === v.id ? "bg-white shadow-sm" : "text-zinc-500"
+              className={`flex items-center gap-1 rounded-md px-3 py-1.5 font-medium capitalize transition cursor-pointer ${
+                view === v.id ? "bg-white text-slate-900 shadow-xs font-semibold" : "text-slate-500 hover:text-slate-900"
               }`}
             >
               <v.icon size={14} /> {v.id}
@@ -330,7 +339,7 @@ export default function TasksPage() {
           onChange={(e) => setStatusFilter(e.target.value)}
           className="!w-auto !text-xs"
         >
-          <option value="">Semua Status</option>
+          <option value="">All Statuses</option>
           {STATUSES.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
@@ -343,27 +352,27 @@ export default function TasksPage() {
           onChange={(e) => setCourseFilter(e.target.value)}
           className="!w-auto !text-xs"
         >
-          <option value="">Semua Mata Kuliah</option>
-          {uniqueCourseNames.map((course) => (
-            <option key={course} value={course}>
-              {course}
+          <option value="">All Courses</option>
+          {courses.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.code ? `[${c.code}] ` : ""}{c.name}
             </option>
           ))}
         </Select>
 
-        <label className="ml-auto flex items-center gap-1.5 text-xs text-zinc-500 cursor-pointer">
+        <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
           <input
             type="checkbox"
             checked={showDone}
             onChange={(e) => setShowDone(e.target.checked)}
-            className="rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
           />
-          Tampilkan Selesai
+          Show Completed
         </label>
       </div>
 
       {loading ? (
-        <p className="text-sm text-zinc-400 py-6">Memuat task...</p>
+        <p className="text-sm text-slate-400 py-6">Loading tasks...</p>
       ) : view === "list" ? (
         <ListView
           tasks={filtered}
@@ -395,33 +404,33 @@ export default function TasksPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={form.id ? "Edit Task" : "Task Baru"}
+        title={form.id ? "Edit Task" : "New Task"}
       >
         <form onSubmit={saveTask} className="space-y-3">
-          <Field label="Judul / Nama Tugas">
+          <Field label="Task Title / Name">
             <Input
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="Contoh: Tugas 3 - ERD Basis Data Lanjut"
+              placeholder="e.g. Assignment 3 - Relational Schema Design"
               required
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Sumber Tugas">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Task Source">
               <Select
                 value={form.source}
                 onChange={(e) =>
                   setForm({ ...form, source: e.target.value as TaskSource })
                 }
               >
-                <option value="elearning">E-Learning UAD</option>
-                <option value="dosen">Dosen Langsung / Offline</option>
-                <option value="personal">Personal / Inisiatif</option>
+                <option value="elearning">E-Learning LMS</option>
+                <option value="dosen">Direct Lecturer / In-Class</option>
+                <option value="personal">Personal / Independent</option>
               </Select>
             </Field>
 
-            <Field label="Status Pengumpulan (Submission)">
+            <Field label="Submission State">
               <Select
                 value={form.submission_state}
                 onChange={(e) =>
@@ -431,52 +440,44 @@ export default function TasksPage() {
                   })
                 }
               >
-                <option value="not_started">Belum Mulai</option>
-                <option value="drafting">Drafting (Sedang Dikerjakan)</option>
-                <option value="ready_to_upload">Siap Upload File</option>
-                <option value="submitted">Submitted (Sudah Diunggah)</option>
+                <option value="not_started">Not Started</option>
+                <option value="drafting">Drafting (In Progress)</option>
+                <option value="ready_to_upload">Ready to Upload</option>
+                <option value="submitted">Submitted (Uploaded)</option>
               </Select>
             </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Mata Kuliah (Master SIMERU)">
-              <Select
-                value={form.course_id ?? ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    course_id: e.target.value || null,
-                  })
-                }
-              >
-                <option value="">-- Pilih Mata Kuliah Terdaftar --</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code ? `[${c.code}] ` : ""}
-                    {c.name} ({c.credits} SKS)
-                  </option>
-                ))}
-              </Select>
-            </Field>
+          <Field label="Course (Academic Catalog)">
+            <Select
+              value={form.course_id ?? ""}
+              onChange={(e) => {
+                const cid = e.target.value;
+                const c = courses.find((x) => x.id === cid);
+                setForm({
+                  ...form,
+                  course_id: cid || null,
+                  course: c ? c.name : "",
+                });
+              }}
+            >
+              <option value="">General / Non-Course Task</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code ? `[${c.code}] ` : ""}{c.name} ({c.credits} SKS)
+                </option>
+              ))}
+            </Select>
+          </Field>
 
-            <Field label="Atau Ketik Nama Mata Kuliah / Topik">
-              <Input
-                value={form.course}
-                onChange={(e) => setForm({ ...form, course: e.target.value })}
-                placeholder="Manual jika belum ada di master..."
-              />
-            </Field>
-          </div>
-
-          <Field label="Project (Opsional)">
+          <Field label="Project (Optional)">
             <Select
               value={form.project_id}
               onChange={(e) =>
                 setForm({ ...form, project_id: e.target.value })
               }
             >
-              <option value="">Tidak terkait project</option>
+              <option value="">Not linked to a project</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -485,8 +486,8 @@ export default function TasksPage() {
             </Select>
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Deadline / Waktu Pengumpulan">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Due Date / Deadline">
               <Input
                 type="datetime-local"
                 value={form.due_date}
@@ -494,7 +495,7 @@ export default function TasksPage() {
               />
             </Field>
 
-            <Field label="Prioritas">
+            <Field label="Priority">
               <Select
                 value={form.priority}
                 onChange={(e) =>
@@ -508,7 +509,7 @@ export default function TasksPage() {
             </Field>
           </div>
 
-          <Field label="Status Task">
+          <Field label="Task Status">
             <Select
               value={form.status}
               onChange={(e) =>
@@ -523,18 +524,18 @@ export default function TasksPage() {
             </Select>
           </Field>
 
-          <Field label="Keterangan / Soal Tugas">
+          <Field label="Description / Assignment Prompt">
             <Textarea
               rows={3}
               value={form.description}
               onChange={(e) =>
                 setForm({ ...form, description: e.target.value })
               }
-              placeholder="Instruksi tugas, format PDF/ZIP yang diminta..."
+              placeholder="Assignment instructions, submission format (PDF/ZIP)..."
             />
           </Field>
 
-          <Field label="Link E-Learning / Dokumen Soal">
+          <Field label="E-Learning / Resource Link">
             <Input
               value={form.link}
               onChange={(e) => setForm({ ...form, link: e.target.value })}
@@ -552,12 +553,12 @@ export default function TasksPage() {
                   setModalOpen(false);
                 }}
               >
-                <Trash2 size={14} /> Hapus
+                <Trash2 size={14} /> Delete
               </Button>
             ) : (
               <span />
             )}
-            <Button type="submit">Simpan Task</Button>
+            <Button type="submit">Save Task</Button>
           </div>
         </form>
       </Modal>
@@ -566,12 +567,13 @@ export default function TasksPage() {
 }
 
 function fmtDate(d: string | null) {
-  if (!d) return "-";
-  return new Date(d).toLocaleString("id-ID", {
-    day: "2-digit",
+  if (!d) return "No deadline";
+  return new Date(d).toLocaleString("en-US", {
     month: "short",
+    day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   });
 }
 
@@ -596,12 +598,12 @@ function ListView({
   onStatus: (id: string, s: TaskStatus) => void;
   onSubmission: (id: string, s: SubmissionState) => void;
 }) {
-  if (tasks.length === 0) return <EmptyState text="Belum ada task." />;
+  if (tasks.length === 0) return <EmptyState text="No tasks found." />;
 
   return (
     <div className="space-y-2">
       {tasks.map((t) => {
-        const courseObj = courses.find((c) => c.id === t.course_id);
+        const courseObj = resolveTaskCourse(t, courses);
         const courseName = courseObj?.name ?? t.course;
         const subConfig =
           SUBMISSION_CONFIG[t.submission_state ?? "not_started"];
@@ -611,12 +613,12 @@ function ListView({
             key={t.id}
             className={`flex flex-wrap items-center justify-between gap-3 border-l-4 ${
               t.status === "done"
-                ? "border-l-zinc-300 opacity-75"
+                ? "border-l-slate-300 opacity-75"
                 : isOverdue(t)
-                ? "border-l-red-500 bg-red-50/10"
+                ? "border-l-rose-500 bg-rose-50/10"
                 : t.priority === "high"
                 ? "border-l-amber-500"
-                : "border-l-indigo-500"
+                : "border-l-blue-600"
             }`}
           >
             <div className="min-w-0 flex-1">
@@ -624,29 +626,33 @@ function ListView({
                 <p
                   className={`truncate text-sm font-semibold ${
                     t.status === "done"
-                      ? "text-zinc-400 line-through"
-                      : "text-zinc-900"
+                      ? "text-slate-400 line-through"
+                      : "text-slate-900"
                   }`}
                 >
                   {t.title}
                 </p>
                 <Badge color={PRIORITY_COLOR[t.priority]}>{t.priority}</Badge>
-                {isOverdue(t) && <Badge color="red">overdue</Badge>}
+                {isOverdue(t) && <Badge color="red">Overdue</Badge>}
                 <Badge color={subConfig.color}>{subConfig.label}</Badge>
               </div>
 
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
-                <span className="font-medium text-zinc-700">
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span className="font-medium text-slate-700">
                   {SOURCE_LABEL[t.source]}
                 </span>
-                {courseName && <span>• {courseName}</span>}
-                <span>• Deadline: {fmtDate(t.due_date)}</span>
+                {courseName && (
+                  <span className="font-medium text-slate-800">
+                    • {courseObj?.code ? `[${courseObj.code}] ` : ""}{courseName}
+                  </span>
+                )}
+                <span className="font-mono tabular-nums">• Deadline: {fmtDate(t.due_date)}</span>
                 {courseObj?.elearning_url && (
                   <a
                     href={courseObj.elearning_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] text-indigo-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline"
                   >
                     <ExternalLink size={11} /> LMS Moodle
                   </a>
@@ -656,23 +662,23 @@ function ListView({
                     href={t.link}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] text-zinc-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-600 hover:underline"
                   >
-                    <UploadCloud size={11} /> Link Tugas
+                    <UploadCloud size={11} /> Task Link
                   </a>
                 )}
               </div>
 
               {t.project_id && (
-                <p className="mt-0.5 text-xs text-indigo-600 font-medium">
+                <p className="mt-0.5 text-xs text-blue-600 font-medium">
                   Project:{" "}
                   {projects.find((p) => p.id === t.project_id)?.name ??
-                    "Project terkait"}
+                    "Associated Project"}
                 </p>
               )}
 
               {t.description && (
-                <p className="mt-1 text-xs text-zinc-500 line-clamp-2">
+                <p className="mt-1 text-xs text-slate-500 line-clamp-2">
                   {t.description}
                 </p>
               )}
@@ -685,12 +691,12 @@ function ListView({
                 onChange={(e) =>
                   onSubmission(t.id, e.target.value as SubmissionState)
                 }
-                className="!w-auto !text-xs !py-1"
-                title="Status Pengumpulan Tugas"
+                className="!w-auto !text-xs !py-1 font-medium"
+                title="Submission Workflow State"
               >
-                <option value="not_started">Belum Mulai</option>
+                <option value="not_started">Not Started</option>
                 <option value="drafting">Drafting</option>
-                <option value="ready_to_upload">Siap Upload</option>
+                <option value="ready_to_upload">Ready to Upload</option>
                 <option value="submitted">Submitted</option>
               </Select>
 
@@ -700,7 +706,7 @@ function ListView({
                 onChange={(e) =>
                   onStatus(t.id, e.target.value as TaskStatus)
                 }
-                className="!w-auto !text-xs !py-1"
+                className="!w-auto !text-xs !py-1 font-medium"
               >
                 {STATUSES.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -711,7 +717,7 @@ function ListView({
 
               <button
                 onClick={() => onEdit(t)}
-                className="p-1 text-zinc-400 hover:text-zinc-700"
+                className="p-1 text-slate-400 hover:text-slate-700 transition"
                 title="Edit Task"
               >
                 <Pencil size={15} />
@@ -719,8 +725,8 @@ function ListView({
 
               <button
                 onClick={() => onDelete(t.id)}
-                className="p-1 text-zinc-400 hover:text-red-600"
-                title="Hapus Task"
+                className="p-1 text-slate-400 hover:text-rose-600 transition"
+                title="Delete Task"
               >
                 <Trash2 size={15} />
               </button>
@@ -752,13 +758,13 @@ function KanbanView({
         const items = tasks.filter((t) => t.status === col.id);
         return (
           <div key={col.id} className="min-w-0">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               {col.label}{" "}
-              <span className="text-zinc-400">({items.length})</span>
+              <span className="text-slate-400 font-mono tabular-nums">({items.length})</span>
             </p>
             <div className="space-y-2">
               {items.map((t) => {
-                const courseObj = courses.find((c) => c.id === t.course_id);
+                const courseObj = resolveTaskCourse(t, courses);
                 const courseName = courseObj?.name ?? t.course;
                 const subConfig =
                   SUBMISSION_CONFIG[t.submission_state ?? "not_started"];
@@ -767,7 +773,7 @@ function KanbanView({
                   <Card key={t.id} className="cursor-pointer !p-3">
                     <div onClick={() => onEdit(t)}>
                       <div className="flex items-start justify-between gap-1">
-                        <p className="text-sm font-semibold text-zinc-900 leading-snug">
+                        <p className="text-sm font-semibold text-slate-900 leading-snug">
                           {t.title}
                         </p>
                         <Badge color={PRIORITY_COLOR[t.priority]}>
@@ -775,8 +781,8 @@ function KanbanView({
                         </Badge>
                       </div>
 
-                      <p className="mt-1 text-xs text-zinc-600 font-medium">
-                        {courseName || SOURCE_LABEL[t.source]}
+                      <p className="mt-1 text-xs text-slate-600 font-medium">
+                        {courseObj?.code ? `[${courseObj.code}] ` : ""}{courseName || SOURCE_LABEL[t.source]}
                       </p>
 
                       <div className="mt-2 flex flex-wrap items-center gap-1">
@@ -786,20 +792,20 @@ function KanbanView({
                         {isOverdue(t) && <Badge color="red">Overdue</Badge>}
                       </div>
 
-                      <p className="mt-1.5 text-[11px] text-zinc-400">
+                      <p className="mt-1.5 text-[11px] text-slate-400 font-mono tabular-nums">
                         {fmtDate(t.due_date)}
                       </p>
 
                       {t.description && (
-                        <p className="mt-1 text-xs text-zinc-500 line-clamp-2">
+                        <p className="mt-1 text-xs text-slate-500 line-clamp-2">
                           {t.description}
                         </p>
                       )}
                     </div>
 
-                    <div className="mt-3 pt-2 border-t border-zinc-100 flex items-center justify-between text-xs">
+                    <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                       <button
-                        className="text-[11px] font-medium text-indigo-600 hover:underline"
+                        className="text-[11px] font-medium text-blue-600 hover:underline"
                         onClick={(e) => {
                           e.stopPropagation();
                           const nextSub: SubmissionState =
@@ -813,12 +819,12 @@ function KanbanView({
                           onSubmission(t.id, nextSub);
                         }}
                       >
-                        Ubah Submit
+                        Cycle Submission
                       </button>
 
                       {col.id !== "done" && (
                         <button
-                          className="text-[11px] font-semibold text-zinc-600 hover:text-zinc-900 hover:underline"
+                          className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:underline"
                           onClick={(e) => {
                             e.stopPropagation();
                             const next =
@@ -828,7 +834,7 @@ function KanbanView({
                             if (next) onStatus(t.id, next.id);
                           }}
                         >
-                          Pindah →
+                          Advance →
                         </button>
                       )}
                     </div>
@@ -836,8 +842,8 @@ function KanbanView({
                 );
               })}
               {items.length === 0 && (
-                <p className="rounded-lg border border-dashed border-zinc-200 py-4 text-center text-xs text-zinc-300">
-                  kosong
+                <p className="rounded-lg border border-dashed border-slate-200 py-4 text-center text-xs text-slate-300">
+                  Empty
                 </p>
               )}
             </div>
@@ -884,20 +890,22 @@ function CalendarView({
       <div className="mb-3 flex items-center justify-between">
         <button
           onClick={() => setMonth(new Date(year, m - 1, 1))}
-          className="rounded-lg p-1.5 hover:bg-zinc-100"
+          className="rounded-lg p-1.5 hover:bg-slate-100 transition"
+          aria-label="Previous Month"
         >
           <ChevronLeft size={16} />
         </button>
-        <p className="text-sm font-medium">{formatMonthLabel(month)}</p>
+        <p className="text-sm font-semibold text-slate-900">{formatMonthLabel(month)}</p>
         <button
           onClick={() => setMonth(new Date(year, m + 1, 1))}
-          className="rounded-lg p-1.5 hover:bg-zinc-100"
+          className="rounded-lg p-1.5 hover:bg-slate-100 transition"
+          aria-label="Next Month"
         >
           <ChevronRight size={16} />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-zinc-400">
-        {["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map((d) => (
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div key={d}>{d}</div>
         ))}
       </div>
@@ -905,22 +913,22 @@ function CalendarView({
         {cells.map((day, i) => (
           <div
             key={i}
-            className={`min-h-16 rounded-lg border p-1 text-xs ${
-              day ? "border-zinc-200 bg-white" : "border-transparent"
+            className={`min-h-16 rounded-lg border p-1 text-xs transition ${
+              day ? "border-slate-200 bg-white" : "border-transparent"
             }`}
           >
             {day && (
               <>
-                <p className="mb-0.5 font-medium text-zinc-400">{day}</p>
+                <p className="mb-0.5 font-bold text-slate-400 font-mono tabular-nums">{day}</p>
                 <div className="space-y-0.5">
                   {(byDay[day] ?? []).slice(0, 3).map((t) => (
                     <button
                       key={t.id}
                       onClick={() => onEdit(t)}
-                      className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] ${
+                      className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] transition ${
                         t.status === "done"
-                          ? "bg-zinc-100 text-zinc-500"
-                          : "bg-indigo-50 text-indigo-700 font-medium"
+                          ? "bg-slate-100 text-slate-500 line-through"
+                          : "bg-blue-50 text-blue-700 font-medium"
                       }`}
                     >
                       {t.status === "done" ? "✓ " : ""}
@@ -928,8 +936,8 @@ function CalendarView({
                     </button>
                   ))}
                   {(byDay[day]?.length ?? 0) > 3 && (
-                    <p className="text-[10px] text-zinc-400">
-                      +{byDay[day].length - 3} lagi
+                    <p className="text-[10px] text-slate-400 font-mono tabular-nums">
+                      +{byDay[day].length - 3} more
                     </p>
                   )}
                 </div>

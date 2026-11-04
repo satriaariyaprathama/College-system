@@ -29,27 +29,42 @@ import {
   FileCheck,
 } from "lucide-react";
 
-const TYPES = [
-  "Semua",
-  "UTS",
-  "UAS",
-  "KRS",
-  "Pembayaran",
-  "Libur",
-  "Administratif",
-  "Lainnya",
+const EVENT_TYPES = [
+  "All",
+  "Midterm (UTS)",
+  "Final Exam (UAS)",
+  "Course Registration (KRS)",
+  "Tuition Payment",
+  "Holiday",
+  "Administrative",
+  "Other",
 ];
 
+const LEGACY_TYPE_MAP: Record<string, string> = {
+  "UTS": "Midterm (UTS)",
+  "UAS": "Final Exam (UAS)",
+  "KRS": "Course Registration (KRS)",
+  "Pembayaran": "Tuition Payment",
+  "Libur": "Holiday",
+  "Administratif": "Administrative",
+  "Lainnya": "Other",
+  "Semua": "All",
+};
+
+function formatEventType(type: string): string {
+  return LEGACY_TYPE_MAP[type] ?? type;
+}
+
 const DEFAULT_DPA_TOPICS: Record<number, string> = {
-  1: "Perwalian KRS & Rencana Studi Awal Semester",
-  2: "Evaluasi Tengah Semester (Pasca-UTS) & Target SKS",
-  3: "Evaluasi Akhir Semester, Hasil UAS & Refleksi IPK",
+  1: "Course Registration (KRS) & Initial Study Plan",
+  2: "Midterm Evaluation (Post-UTS) & Credit Target Review",
+  3: "Final Semester Evaluation, Exam Results & GPA Reflection",
 };
 
 const emptyEventForm = {
   id: "" as string | null,
   name: "",
-  type: "Lainnya",
+  type: "Other",
   start_date: "",
   end_date: "",
   notes: "",
@@ -100,7 +115,7 @@ function AcademicCalendar({
         <button
           onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}
           className="rounded-lg p-1.5 hover:bg-zinc-100"
-          aria-label="Bulan sebelumnya"
+          aria-label="Previous month"
         >
           <ChevronLeft size={17} />
         </button>
@@ -112,14 +127,14 @@ function AcademicCalendar({
         <button
           onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}
           className="rounded-lg p-1.5 hover:bg-zinc-100"
-          aria-label="Bulan berikutnya"
+          aria-label="Next month"
         >
           <ChevronRight size={17} />
         </button>
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-zinc-400">
-        {["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map((day) => (
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <div key={day} className="py-1">
             {day}
           </div>
@@ -162,7 +177,7 @@ function AcademicCalendar({
 
       <div className="mt-3 flex items-center gap-2 text-[11px] text-zinc-400">
         <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
-        Ada milestone akademik
+        Academic milestone
       </div>
     </Card>
   );
@@ -191,7 +206,7 @@ export default function CalendarDpaTab() {
 
   // Academic Timeline state
   const [events, setEvents] = useState<AcademicEvent[]>([]);
-  const [typeFilter, setTypeFilter] = useState("Semua");
+  const [typeFilter, setTypeFilter] = useState("All");
   const [loading, setLoading] = useState(true);
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [eventForm, setEventForm] = useState(emptyEventForm);
@@ -223,8 +238,8 @@ export default function CalendarDpaTab() {
       dpaQuery,
     ]);
 
-    if (eventErr) console.error("Gagal memuat academic events:", eventErr);
-    if (dpaErr) console.error("Gagal memuat DPA guidance:", dpaErr);
+    if (eventErr) console.error("Failed to load academic events:", eventErr);
+    if (dpaErr) console.error("Failed to load DPA guidance:", dpaErr);
 
     setEvents((eventData as AcademicEvent[]) ?? []);
     setDpaList((dpaData as DpaGuidance[]) ?? []);
@@ -239,7 +254,7 @@ export default function CalendarDpaTab() {
   // DPA handlers
   async function toggleDpaComplete(meetingNumber: number) {
     if (!currentSemesterId) {
-      alert("Pilih semester aktif terlebih dahulu di header.");
+      alert("Please select an active semester in the header.");
       return;
     }
 
@@ -250,7 +265,7 @@ export default function CalendarDpaTab() {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      alert("Sesi login berakhir. Silakan login kembali.");
+      alert("User session expired. Please sign in again.");
       return;
     }
 
@@ -269,7 +284,7 @@ export default function CalendarDpaTab() {
     );
 
     if (error) {
-      alert(`Gagal memperbarui status DPA: ${error.message}`);
+      alert(`Failed to update DPA status: ${error.message}`);
       return;
     }
 
@@ -291,15 +306,16 @@ export default function CalendarDpaTab() {
   async function saveDpa(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Pilih semester aktif terlebih dahulu.");
+      alert("Please select an active semester in the header.");
       return;
     }
 
     const {
       data: { user },
     } = await supabase.auth.getUser();
+
     if (!user) {
-      alert("Sesi login berakhir. Silakan login kembali.");
+      alert("User session expired. Please sign in again.");
       return;
     }
 
@@ -317,7 +333,7 @@ export default function CalendarDpaTab() {
     );
 
     if (error) {
-      alert(`Gagal menyimpan bimbingan DPA: ${error.message}`);
+      alert(`Failed to save DPA consultation: ${error.message}`);
       return;
     }
 
@@ -335,7 +351,7 @@ export default function CalendarDpaTab() {
     setEventForm({
       id: ev.id,
       name: ev.name,
-      type: ev.type,
+      type: formatEventType(ev.type),
       start_date: ev.start_date,
       end_date: ev.end_date ?? "",
       notes: ev.notes ?? "",
@@ -362,7 +378,7 @@ export default function CalendarDpaTab() {
         .update(payload)
         .eq("id", eventForm.id);
       if (error) {
-        alert(`Gagal memperbarui event: ${error.message}`);
+        alert(`Failed to update event: ${error.message}`);
         return;
       }
     } else {
@@ -370,14 +386,14 @@ export default function CalendarDpaTab() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        alert("Sesi login berakhir. Silakan login kembali.");
+        alert("User session expired. Please sign in again.");
         return;
       }
       const { error } = await supabase
         .from("academic_events")
         .insert({ ...payload, user_id: user.id });
       if (error) {
-        alert(`Gagal menambahkan event: ${error.message}`);
+        alert(`Failed to create event: ${error.message}`);
         return;
       }
     }
@@ -387,13 +403,13 @@ export default function CalendarDpaTab() {
   }
 
   async function removeEvent(id: string) {
-    if (!confirm("Hapus milestone akademik ini?")) return;
+    if (!confirm("Delete this academic milestone?")) return;
     const { error } = await supabase
       .from("academic_events")
       .delete()
       .eq("id", id);
     if (error) {
-      alert(`Gagal menghapus event: ${error.message}`);
+      alert(`Failed to delete event: ${error.message}`);
       return;
     }
     loadData();
@@ -404,9 +420,12 @@ export default function CalendarDpaTab() {
   const completedDpaCount = dpaList.filter((d) => d.is_completed).length;
 
   const filteredEvents =
-    typeFilter === "Semua"
+    typeFilter === "All"
       ? events
-      : events.filter((ev) => ev.type === typeFilter);
+      : events.filter(
+          (ev) =>
+            ev.type === typeFilter || formatEventType(ev.type) === typeFilter
+        );
 
   return (
     <div className="space-y-8">
@@ -417,17 +436,17 @@ export default function CalendarDpaTab() {
             <div className="flex items-center gap-2">
               <CalendarCheck2 className="text-indigo-600" size={20} />
               <h2 className="text-base font-bold text-zinc-900">
-                Milestone Bimbingan DPA (Dosen Pembimbing Akademik)
+                Academic Advisor (DPA) Guidance Milestones
               </h2>
             </div>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Standar perwalian UAD mewajibkan 3 kali tatap muka per semester:
-              Awal Semester (KRS), Tengah Semester (UTS), dan Pasca-UAS.
+              Standard academic advisory protocol: 3 mandatory consultations per semester
+              (KRS Consultation, Midterm Progress Review, and Post-Final Exam Evaluation).
             </p>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-zinc-700">
-              Progress: {completedDpaCount} / 3 Selesai
+              Progress: {completedDpaCount} of 3 Completed
             </span>
             <div className="h-2 w-24 overflow-hidden rounded-full bg-zinc-100 border border-zinc-200">
               <div
@@ -460,7 +479,7 @@ export default function CalendarDpaTab() {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-bold text-zinc-800">
-                      Bimbingan #{num}
+                      Advisory Meeting #{num}
                     </span>
                     <button
                       onClick={() => toggleDpaComplete(num)}
@@ -471,7 +490,7 @@ export default function CalendarDpaTab() {
                       }`}
                     >
                       <CheckCircle2 size={13} />
-                      {isDone ? "Selesai" : "Tandai Selesai"}
+                      {isDone ? "Completed" : "Mark as Completed"}
                     </button>
                   </div>
 
@@ -485,19 +504,19 @@ export default function CalendarDpaTab() {
                       {dpa?.guidance_date
                         ? new Date(
                             `${dpa.guidance_date}T00:00:00`
-                          ).toLocaleDateString("id-ID", {
+                          ).toLocaleDateString("en-US", {
                             day: "2-digit",
                             month: "short",
                             year: "numeric",
                           })
-                        : "Tanggal belum dicatat"}
+                        : "Date not recorded"}
                     </span>
                   </div>
 
                   {dpa?.notes && (
                     <div className="mt-2.5 rounded-md bg-zinc-50 p-2 border border-zinc-100 text-xs text-zinc-600">
                       <span className="font-semibold text-zinc-700 block mb-0.5">
-                        Catatan Dosen:
+                        Advisor Notes:
                       </span>
                       <p className="line-clamp-3">{dpa.notes}</p>
                     </div>
@@ -509,7 +528,7 @@ export default function CalendarDpaTab() {
                     onClick={() => openEditDpa(num)}
                     className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
                   >
-                    <Pencil size={12} /> Edit Detail & Catatan
+                    <Pencil size={12} /> Edit Details & Notes
                   </button>
                 </div>
               </Card>
@@ -525,11 +544,11 @@ export default function CalendarDpaTab() {
             <div className="flex items-center gap-2">
               <CalendarIcon className="text-indigo-600" size={20} />
               <h2 className="text-base font-bold text-zinc-900">
-                Kalender & Milestone Akademik Semester
+                Academic Calendar & Semester Milestones
               </h2>
             </div>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Jadwal UTS, UAS, KRS, pembayaran SPP, dan hari libur resmi UAD.
+              Schedule of Midterm, Final Exams, KRS registration, tuition payment, and official university holidays.
             </p>
           </div>
 
@@ -539,23 +558,23 @@ export default function CalendarDpaTab() {
               onChange={(e) => setTypeFilter(e.target.value)}
               className="!w-auto !text-xs !py-1.5"
             >
-              {TYPES.map((t) => (
+              {EVENT_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {t === "Semua" ? "Semua Tipe" : t}
+                  {t === "All" ? "All Types" : t}
                 </option>
               ))}
             </Select>
 
             <Button onClick={openCreateEvent} className="!text-xs !py-1.5">
-              <Plus size={14} /> Milestone Baru
+              <Plus size={14} /> New Milestone
             </Button>
           </div>
         </div>
 
         {loading ? (
-          <p className="text-sm text-zinc-400">Memuat milestone akademik...</p>
+          <p className="text-sm text-zinc-400">Loading academic milestones...</p>
         ) : events.length === 0 ? (
-          <EmptyState text="Belum ada milestone akademik pada semester ini." />
+          <EmptyState text="No academic milestones scheduled for this semester." />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-5">
@@ -573,6 +592,8 @@ export default function CalendarDpaTab() {
                     ? ev.end_date < today
                     : ev.start_date < today;
 
+                  const displayType = formatEventType(ev.type);
+
                   return (
                     <div key={ev.id} className="relative">
                       <span
@@ -587,13 +608,13 @@ export default function CalendarDpaTab() {
                               {ev.name}
                             </p>
                             <Badge color={past ? "zinc" : "indigo"}>
-                              {ev.type}
+                              {displayType}
                             </Badge>
                           </div>
                           <p className="mt-1 text-xs text-zinc-500 flex items-center gap-1.5">
                             <CalendarIcon size={12} className="text-zinc-400" />
                             {ev.start_date}
-                            {ev.end_date ? ` s.d. ${ev.end_date}` : ""}
+                            {ev.end_date ? ` to ${ev.end_date}` : ""}
                           </p>
                           {ev.notes && (
                             <p className="mt-1.5 text-xs text-zinc-600">
@@ -607,7 +628,7 @@ export default function CalendarDpaTab() {
                               rel="noreferrer"
                               className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-indigo-600 hover:underline"
                             >
-                              <LinkIcon size={11} /> Sumber / Pengumuman Resmi
+                              <LinkIcon size={11} /> Official Source / Announcement
                             </a>
                           )}
                         </div>
@@ -623,7 +644,7 @@ export default function CalendarDpaTab() {
                           <button
                             onClick={() => removeEvent(ev.id)}
                             className="p-1 text-zinc-400 hover:text-red-600"
-                            title="Hapus"
+                            title="Delete"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -642,21 +663,21 @@ export default function CalendarDpaTab() {
       <Modal
         open={dpaModalOpen}
         onClose={() => setDpaModalOpen(false)}
-        title={`Bimbingan DPA #${editingDpa.meeting_number}`}
+        title={`Academic Advisor Consultation #${editingDpa.meeting_number}`}
       >
         <form onSubmit={saveDpa} className="space-y-3">
-          <Field label="Topik Bimbingan">
+          <Field label="Consultation Topic">
             <Input
               value={editingDpa.topic}
               onChange={(e) =>
                 setEditingDpa({ ...editingDpa, topic: e.target.value })
               }
-              placeholder="Contoh: Perwalian KRS Awal Semester"
+              placeholder="e.g. Initial Study Plan & Course Registration (KRS)"
               required
             />
           </Field>
 
-          <Field label="Tanggal Bimbingan">
+          <Field label="Consultation Date">
             <Input
               type="date"
               value={editingDpa.guidance_date}
@@ -666,14 +687,14 @@ export default function CalendarDpaTab() {
             />
           </Field>
 
-          <Field label="Catatan / Masukan Dosen Pembimbing (DPA)">
+          <Field label="Advisor Feedback & Recommendations">
             <Textarea
               rows={4}
               value={editingDpa.notes}
               onChange={(e) =>
                 setEditingDpa({ ...editingDpa, notes: e.target.value })
               }
-              placeholder="Saran DPA mengenai mata kuliah pilihan, target IPK, atau kendala belajar..."
+              placeholder="Advisor counsel on elective courses, GPA targets, or study challenges..."
             />
           </Field>
 
@@ -694,7 +715,7 @@ export default function CalendarDpaTab() {
               htmlFor="dpa_completed_check"
               className="text-xs font-medium text-zinc-800"
             >
-              Tandai bimbingan ini telah selesai dilaksanakan
+              Mark this consultation as completed
             </label>
           </div>
 
@@ -704,10 +725,10 @@ export default function CalendarDpaTab() {
               variant="secondary"
               onClick={() => setDpaModalOpen(false)}
             >
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              <FileCheck size={14} /> Simpan Bimbingan
+              <FileCheck size={14} /> Save Consultation
             </Button>
           </div>
         </form>
@@ -717,28 +738,28 @@ export default function CalendarDpaTab() {
       <Modal
         open={eventModalOpen}
         onClose={() => setEventModalOpen(false)}
-        title={eventForm.id ? "Edit Milestone Akademik" : "Milestone Baru"}
+        title={eventForm.id ? "Edit Academic Milestone" : "New Academic Milestone"}
       >
         <form onSubmit={saveEvent} className="space-y-3">
-          <Field label="Nama Event / Milestone">
+          <Field label="Milestone / Event Name">
             <Input
               value={eventForm.name}
               onChange={(e) =>
                 setEventForm({ ...eventForm, name: e.target.value })
               }
-              placeholder="Contoh: Ujian Tengah Semester (UTS)"
+              placeholder="e.g. Midterm Examination (UTS)"
               required
             />
           </Field>
 
-          <Field label="Tipe">
+          <Field label="Event Type">
             <Select
               value={eventForm.type}
               onChange={(e) =>
                 setEventForm({ ...eventForm, type: e.target.value })
               }
             >
-              {TYPES.filter((t) => t !== "Semua").map((t) => (
+              {EVENT_TYPES.filter((t) => t !== "All").map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
@@ -747,7 +768,7 @@ export default function CalendarDpaTab() {
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Tanggal Mulai">
+            <Field label="Start Date">
               <Input
                 type="date"
                 value={eventForm.start_date}
@@ -758,7 +779,7 @@ export default function CalendarDpaTab() {
               />
             </Field>
 
-            <Field label="Tanggal Selesai (Opsional)">
+            <Field label="End Date (Optional)">
               <Input
                 type="date"
                 value={eventForm.end_date}
@@ -769,18 +790,18 @@ export default function CalendarDpaTab() {
             </Field>
           </div>
 
-          <Field label="Catatan / Keterangan">
+          <Field label="Notes & Remarks">
             <Textarea
               rows={2}
               value={eventForm.notes}
               onChange={(e) =>
                 setEventForm({ ...eventForm, notes: e.target.value })
               }
-              placeholder="Syarat presensi minimal, berkas yang harus disiapkan..."
+              placeholder="Minimum attendance requirements, examination guidelines..."
             />
           </Field>
 
-          <Field label="Link Sumber / Pengumuman Resmi">
+          <Field label="Official Source / Announcement Link">
             <Input
               value={eventForm.source_link}
               onChange={(e) =>
@@ -800,12 +821,12 @@ export default function CalendarDpaTab() {
                   setEventModalOpen(false);
                 }}
               >
-                <Trash2 size={14} /> Hapus
+                <Trash2 size={14} /> Delete
               </Button>
             ) : (
               <span />
             )}
-            <Button type="submit">Simpan Milestone</Button>
+            <Button type="submit">Save Milestone</Button>
           </div>
         </form>
       </Modal>

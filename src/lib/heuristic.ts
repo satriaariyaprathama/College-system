@@ -12,7 +12,7 @@ export interface HeuristicReport {
   score: number; // 0 - 100
   status: "optimal" | "attention" | "critical";
   evidence: HeuristicEvidence[];
-  prescription: string; // Saran tindakan konkret
+  prescription: string; // Actionable prescriptive recommendation
   metrics: {
     activeTasks: number;
     overdueTasks: number;
@@ -31,7 +31,7 @@ interface ComputeHeuristicParams {
 }
 
 /**
- * Evaluates the academic health status based on evidence telemetry at targetDate.
+ * Evaluates academic health status based on real-time evidence telemetry at targetDate.
  */
 export function computeAcademicHeuristic({
   tasks,
@@ -64,13 +64,13 @@ export function computeAcademicHeuristic({
       evidence.push({
         category: "overdue",
         severity: "danger",
-        title: `Tugas Terlambat: ${t.title}`,
-        description: `Tugas prioritas ${t.priority} (${course?.name ?? t.course ?? "Umum"}) telah melewati deadline (Penalti: -${penalty} poin).`,
+        title: `Overdue Assignment: ${t.title}`,
+        description: `${t.priority.toUpperCase()} priority assignment (${course?.name ?? t.course ?? "General"}) is past due date (Penalty: -${penalty} pts).`,
       });
     }
   });
 
-  // 2. E-Learning Deadline & Submission Radar (<= 48 Jam)
+  // 2. E-Learning Deadline & Submission Radar (<= 48 Hours)
   let pendingUploads = 0;
   activeTasks.forEach((t) => {
     if (!t.due_date) return;
@@ -91,20 +91,20 @@ export function computeAcademicHeuristic({
         evidence.push({
           category: "elearning",
           severity: isElearning && !isReady ? "danger" : "warning",
-          title: `Deadline ${diffHours} Jam: ${t.title}`,
+          title: `Upcoming Deadline in ${diffHours}h: ${t.title}`,
           description: isElearning
-            ? `Tugas E-Learning LMS belum berstatus "submitted" (Status saat ini: ${t.submission_state}). Segera unggah sebelum sistem ditutup!`
-            : `Tugas "${t.title}" jatuh tempo dalam ${diffHours} jam.`,
+            ? `LMS assignment not yet marked "submitted" (Current: ${t.submission_state}). Submit prior to LMS portal lock!`
+            : `Assignment "${t.title}" is due in ${diffHours} hours.`,
         });
       }
     }
   });
 
-  // 3. Attendance Safety 75% UAD Radar
+  // 3. Attendance Safety 75% Radar
   let attendanceAlerts = 0;
   courses.forEach((c) => {
     const total = c.total_meetings || 14;
-    const maxAllowed = Math.floor(total * 0.25); // Biasanya 3 kali untuk 14 pertemuan
+    const maxAllowed = Math.floor(total * 0.25); // Typically 3 for 14 sessions
     const remaining = maxAllowed - c.absent_count;
 
     if (remaining < 0) {
@@ -113,8 +113,8 @@ export function computeAcademicHeuristic({
       evidence.push({
         category: "attendance",
         severity: "danger",
-        title: `Kritis Presensi: ${c.name}`,
-        description: `Sudah absen ${c.absent_count}/${maxAllowed} kali toleransi. Presensi di bawah 75%, terancam CEKAL UAS!`,
+        title: `Critical Attendance Alert: ${c.name}`,
+        description: `Absence count at ${c.absent_count}/${maxAllowed} permitted sessions. Attendance below 75% threshold — exam disqualification risk!`,
       });
     } else if (remaining === 0) {
       attendanceAlerts++;
@@ -122,8 +122,8 @@ export function computeAcademicHeuristic({
       evidence.push({
         category: "attendance",
         severity: "danger",
-        title: `Batas Maksimal Presensi: ${c.name}`,
-        description: `Telah memakai seluruh kuota (${c.absent_count}/${maxAllowed} alfa). Tidak boleh absen lagi sama sekali!`,
+        title: `75% Attendance Threshold Reached: ${c.name}`,
+        description: `Full absence quota consumed (${c.absent_count}/${maxAllowed} absences). Zero remaining allowance permitted!`,
       });
     } else if (remaining === 1) {
       attendanceAlerts++;
@@ -131,8 +131,8 @@ export function computeAcademicHeuristic({
       evidence.push({
         category: "attendance",
         severity: "warning",
-        title: `Waspada Kuota Presensi: ${c.name}`,
-        description: `Sisa kuota izin/alfa tinggal 1 kali (${c.absent_count}/${maxAllowed} terpakai).`,
+        title: `Attendance Warning: ${c.name}`,
+        description: `Only 1 absence remaining before breaching 75% threshold (${c.absent_count}/${maxAllowed} used).`,
       });
     }
   });
@@ -149,37 +149,47 @@ export function computeAcademicHeuristic({
       evidence.push({
         category: "pacing",
         severity: "warning",
-        title: "Dokumentasi Catatan Rendah",
-        description: `Baru ${coursesWithNotes.size} dari ${courses.length} mata kuliah yang memiliki catatan rangkuman kuliah.`,
+        title: "Low Lecture Note Coverage",
+        description: `Only ${coursesWithNotes.size} of ${courses.length} enrolled courses have documented study summaries.`,
       });
     } else if (coverageRatio >= 0.7) {
       evidence.push({
         category: "pacing",
         severity: "positive",
-        title: "Retensi Materi Baik",
-        description: `${coursesWithNotes.size}/${courses.length} mata kuliah telah dirangkum dalam Lecture Notes.`,
+        title: "Solid Knowledge Retention",
+        description: `${coursesWithNotes.size}/${courses.length} courses documented with structured lecture notes.`,
       });
     }
   }
 
-  // 5. DPA Guidance Milestone
+  // 5. Academic Advisor (DPA) Milestone
   const completedDpa = dpaGuidances.filter((d) => d.is_completed).length;
   if (dpaGuidances.length > 0 && completedDpa === 0) {
     evidence.push({
       category: "pacing",
       severity: "warning",
-      title: "Bimbingan DPA Belum Terlaksana",
-      description: "Belum ada record bimbingan DPA yang selesai untuk semester ini (Target 3x bimbingan).",
+      title: "Academic Advisor (DPA) Milestone Pending",
+      description: "No completed advisory sessions recorded for this semester (Target: 3 sessions).",
     });
   }
 
-  // Positive feedback if doing great
+  // 6. Credit Workload Assessment
+  if (totalActiveSks > 21 && (activeTasks.length > 0 || overdueTasks.length > 0)) {
+    evidence.push({
+      category: "pacing",
+      severity: overdueTasks.length > 0 ? "danger" : "warning",
+      title: "High Credit Workload Alert",
+      description: `Active load of ${totalActiveSks} SKS with ${activeTasks.length} active assignment(s) requires strict schedule and deadline discipline.`,
+    });
+  }
+
+  // 7. Positive feedback if all clear
   if (overdueTasks.length === 0 && attendanceAlerts === 0 && pendingUploads === 0) {
     evidence.push({
       category: "pacing",
       severity: "positive",
-      title: "Sistem Kendali Optimal",
-      description: "Tidak ada tugas terlambat, presensi aman di atas batas 75%, dan submission terkontrol.",
+      title: "Optimal Flight Control",
+      description: "Zero overdue assignments, attendance safely above 75% threshold, and LMS submission pipeline on track.",
     });
   }
 
@@ -191,17 +201,17 @@ export function computeAcademicHeuristic({
     finalScore >= 80 ? "optimal" : finalScore >= 55 ? "attention" : "critical";
 
   // Formulate Prescription
-  let prescription = "Seluruh parameter akademik berada pada zona optimal. Pertahankan konsistensi!";
+  let prescription = "All academic telemetry parameters are within optimal flight zone. Maintain current momentum!";
   if (overdueTasks.length > 0 && attendanceAlerts > 0) {
-    prescription = `Fokus darurat: Tuntaskan ${overdueTasks.length} tugas terlambat dan jangan lewatkan kuliah pada mata kuliah yang kuota absennya menipis.`;
+    prescription = `Urgent action required: Clear ${overdueTasks.length} overdue task(s) immediately and ensure perfect attendance in flagged courses.`;
   } else if (pendingUploads > 0) {
-    prescription = `Prioritaskan ${pendingUploads} tugas yang jatuh tempo dalam <48 jam. Segera selesaikan dan ubah status menjadi "submitted".`;
+    prescription = `Priority upload: Complete and submit ${pendingUploads} assignment(s) due within 48 hours to the LMS portal.`;
   } else if (overdueTasks.length > 0) {
-    prescription = `Selesaikan backlog ${overdueTasks.length} tugas overdue untuk memulihkan skor kesehatan akademik.`;
+    prescription = `Clear the backlog of ${overdueTasks.length} overdue assignment(s) to recover academic health telemetry score.`;
   } else if (attendanceAlerts > 0) {
-    prescription = "Perhatikan kehadiran kelas minggu ini! Ada mata kuliah dengan kuota presensi kritis (<75%).";
+    prescription = "Strict attendance required this week: Course(s) approaching or breaching the 75% attendance threshold.";
   } else if (finalScore < 80) {
-    prescription = "Tingkatkan dokumentasi catatan materi dan pastikan seluruh milestone akademik terjadwal.";
+    prescription = "Enhance lecture note documentation and complete pending academic advisor milestones.";
   }
 
   return {

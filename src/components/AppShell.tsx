@@ -19,7 +19,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 
-// 5 Pilar Utama Navigasi
+// 5 Core Navigation Pillars
 const MAIN_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/academics", label: "Academics", icon: GraduationCap },
@@ -28,7 +28,7 @@ const MAIN_NAV = [
   { href: "/review", label: "Plan & Review", icon: ClipboardList },
 ];
 
-// 4 Tab Esensial untuk Bottom Bar Ponsel
+// 4 Essential Tabs for Mobile Bottom Bar
 const MOBILE_BOTTOM_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/academics", label: "Academics", icon: GraduationCap },
@@ -56,20 +56,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen">
-      {/* Desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-zinc-200 bg-white px-3 py-4 md:flex">
+    <div className="flex min-h-screen bg-[var(--background)]">
+      {/* Desktop sidebar (Deep Oxford Navy #0B1120) */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-800/80 bg-[#0B1120] px-3 py-4 text-slate-300 md:flex">
         <div className="mb-4 px-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 font-bold text-white shadow-sm text-xs">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 font-bold text-white text-xs ring-1 ring-blue-400/30">
               KH
             </span>
             <div>
-              <p className="text-sm font-bold tracking-tight text-zinc-900 leading-none">
+              <p className="text-sm font-bold tracking-tight text-white leading-none">
                 Kuliah Hub
               </p>
-              <p className="text-[10px] text-zinc-400 font-medium mt-0.5">
-                Academic Flight Deck
+              <p className="text-[10px] text-slate-400 font-medium mt-0.5">
+                Executive Flight Deck
               </p>
             </div>
           </div>
@@ -81,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onChange={setCurrentSemesterId}
         />
 
-        {/* 5 Pilar Navigasi */}
+        {/* 5 Navigation Pillars */}
         <nav className="mt-4 flex-1 space-y-1">
           {MAIN_NAV.map((item) => {
             const active =
@@ -93,22 +93,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition ${
                   active
-                    ? "bg-indigo-50 text-indigo-700 shadow-xs font-semibold"
-                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                    ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold shadow-2xs"
+                    : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 }`}
               >
-                <Icon size={17} className={active ? "text-indigo-600" : "text-zinc-400"} />
+                <Icon size={17} className={active ? "text-blue-400" : "text-slate-400"} />
                 {item.label}
               </Link>
             );
           })}
         </nav>
 
-        {/* Portal Kampus UAD Integration */}
-        <div className="border-t border-zinc-100 pt-3 pb-2">
-          <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+        {/* University Portals */}
+        <div className="border-t border-slate-800/80 pt-3 pb-2">
+          <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             <Compass size={12} />
-            <span>Portal Kampus</span>
+            <span>University Portals</span>
           </div>
           <div className="space-y-0.5">
             {PORTAL_LINKS.map((link) => (
@@ -117,23 +117,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={link.href}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50 hover:text-indigo-600"
+                className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-900 hover:text-blue-400 transition"
               >
                 <span>{link.label}</span>
-                <ExternalLink size={12} className="text-zinc-300" />
+                <ExternalLink size={12} className="text-slate-600" />
               </a>
             ))}
           </div>
         </div>
 
         {/* Settings & Logout */}
-        <div className="space-y-0.5 border-t border-zinc-100 pt-2">
+        <div className="space-y-0.5 border-t border-slate-800/80 pt-2">
           <Link
             href="/settings"
             className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition ${
               pathname === "/settings"
-                ? "bg-indigo-50 text-indigo-700 font-semibold"
-                : "text-zinc-600 hover:bg-zinc-100"
+                ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold"
+                : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
             }`}
           >
             <Settings size={16} />
@@ -141,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-600 transition hover:bg-red-50 hover:text-red-600"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-rose-400 transition hover:bg-rose-950/40 hover:text-rose-300"
           >
             <LogOut size={16} />
             Logout
@@ -150,30 +150,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile top bar */}
-      <div className="fixed inset-x-0 top-0 z-40 flex items-center justify-between border-b border-zinc-200 bg-white/90 px-4 py-3 backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 top-0 z-40 flex items-center justify-between border-b border-slate-800 bg-[#0B1120] px-4 py-3 text-slate-200 md:hidden">
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded bg-indigo-600 font-bold text-white text-[10px]">
+          <span className="flex h-6 w-6 items-center justify-center rounded bg-blue-600 font-bold text-white text-[10px] ring-1 ring-blue-400/30">
             KH
           </span>
-          <p className="text-sm font-bold text-zinc-900">Kuliah Hub</p>
+          <div>
+            <p className="text-sm font-bold text-white leading-none">Kuliah Hub</p>
+            <p className="text-[9px] text-slate-400">Executive Flight Deck</p>
+          </div>
         </div>
         <button
           onClick={() => setMobileMenuOpen((v) => !v)}
-          aria-label="Menu"
-          className="rounded-lg p-1.5 hover:bg-zinc-100 text-zinc-700"
+          aria-label="Toggle navigation menu"
+          className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-900 hover:text-white transition"
         >
           {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
 
-      {/* Mobile Drawer (Menu Samping) */}
+      {/* Mobile Drawer (Executive Oxford Navy) */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs md:hidden"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="absolute right-0 top-0 h-full w-72 space-y-4 bg-white p-5 pt-16 shadow-xl flex flex-col justify-between"
+            className="absolute right-0 top-0 h-full w-72 space-y-4 border-l border-slate-800 bg-[#0B1120] p-5 pt-16 text-slate-200 shadow-2xl flex flex-col justify-between"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-4 overflow-y-auto">
@@ -184,8 +187,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               />
 
               <div>
-                <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Menu Utama
+                <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  Main Navigation
                 </p>
                 <div className="space-y-1">
                   {MAIN_NAV.map((item) => {
@@ -198,13 +201,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={item.href}
                         href={item.href}
                         onClick={() => setMobileMenuOpen(false)}
-                        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium ${
+                        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition ${
                           active
-                            ? "bg-indigo-50 text-indigo-700 font-semibold"
-                            : "text-zinc-700 hover:bg-zinc-100"
+                            ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold"
+                            : "text-slate-300 hover:bg-slate-900 hover:text-white"
                         }`}
                       >
-                        <Icon size={17} />
+                        <Icon size={17} className={active ? "text-blue-400" : "text-slate-400"} />
                         {item.label}
                       </Link>
                     );
@@ -212,9 +215,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
 
-              <div className="border-t border-zinc-100 pt-3">
-                <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1 flex items-center gap-1.5">
-                  <Compass size={12} /> Portal Kampus UAD
+              <div className="border-t border-slate-800/80 pt-3">
+                <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1.5">
+                  <Compass size={12} /> University Portals
                 </p>
                 <div className="space-y-0.5">
                   {PORTAL_LINKS.map((link) => (
@@ -223,28 +226,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       href={link.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50"
+                      className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-900 hover:text-blue-400 transition"
                     >
                       <span>{link.label}</span>
-                      <ExternalLink size={12} className="text-zinc-400" />
+                      <ExternalLink size={12} className="text-slate-600" />
                     </a>
                   ))}
                 </div>
               </div>
             </div>
 
-            <div className="border-t border-zinc-100 pt-3 space-y-1">
+            <div className="border-t border-slate-800/80 pt-3 space-y-1">
               <Link
                 href="/settings"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-300 hover:bg-slate-900 hover:text-white transition"
               >
                 <Settings size={17} />
                 Settings
               </Link>
               <button
                 onClick={handleLogout}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition"
               >
                 <LogOut size={17} />
                 Logout
@@ -259,8 +262,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
 
-      {/* Mobile bottom nav: 4 essential tabs + Menu */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 backdrop-blur md:hidden">
+      {/* Mobile bottom nav: 4 essential tabs + More */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
         <div className="grid grid-cols-5 py-1">
           {MOBILE_BOTTOM_NAV.map((item) => {
             const active =
@@ -271,7 +274,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={`flex flex-col items-center justify-center py-1 text-[10px] font-medium transition ${
-                  active ? "text-indigo-600 font-semibold" : "text-zinc-500"
+                  active ? "text-blue-700 font-semibold" : "text-slate-500"
                 }`}
               >
                 <Icon size={18} />
@@ -281,10 +284,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
           <button
             onClick={() => setMobileMenuOpen(true)}
-            className="flex flex-col items-center justify-center py-1 text-[10px] font-medium text-zinc-500 hover:text-zinc-900"
+            className="flex flex-col items-center justify-center py-1 text-[10px] font-medium text-slate-500 hover:text-slate-900"
           >
             <Menu size={18} />
-            <span className="mt-0.5">Lainnya</span>
+            <span className="mt-0.5">More</span>
           </button>
         </div>
       </nav>
@@ -310,9 +313,9 @@ function SemesterSelect({
     <select
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value || null)}
-      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs focus:border-indigo-500 focus:outline-hidden"
+      className="w-full rounded-lg border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 text-xs font-medium text-slate-200 shadow-2xs focus:border-blue-500 focus:outline-hidden"
     >
-      <option value="">Semua Semester</option>
+      <option value="">All Semesters</option>
       {semesters.map((s) => (
         <option key={s.id} value={s.id}>
           {s.label || `${s.academic_year} · Semester ${s.semester_number}`}

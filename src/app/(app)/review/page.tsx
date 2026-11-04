@@ -13,7 +13,7 @@ type ReviewTab = "weekly" | "monthly" | "semester" | "timeline";
 
 export default function ReviewPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-400 py-6">Memuat modul Review...</p>}>
+    <Suspense fallback={<p className="text-sm text-zinc-400 py-6">Loading Plan & Review...</p>}>
       <ReviewContent />
     </Suspense>
   );
@@ -48,13 +48,13 @@ function ReviewContent() {
     <div className="space-y-6">
       <PageHeader
         title="Plan & Review"
-        description="Perencanaan target dan evaluasi periodik (mingguan, bulanan, semester), bimbingan DPA, serta timeline akademik."
+        description="Strategic goal planning, periodic retrospectives (weekly, monthly, semester), academic advisor (DPA) guidance, and academic calendar timeline."
       />
 
-      <div className="flex flex-wrap gap-1 rounded-lg bg-zinc-100 p-1 text-xs sm:text-sm font-medium w-fit">
+      <div className="flex w-full sm:w-fit overflow-x-auto no-scrollbar max-w-full gap-1 rounded-lg bg-zinc-100 p-1 text-xs sm:text-sm font-medium">
         <button
           onClick={() => setTab("weekly")}
-          className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
             tab === "weekly"
               ? "bg-white text-zinc-900 shadow-xs font-semibold"
               : "text-zinc-600 hover:text-zinc-900"
@@ -66,7 +66,7 @@ function ReviewContent() {
 
         <button
           onClick={() => setTab("monthly")}
-          className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
             tab === "monthly"
               ? "bg-white text-zinc-900 shadow-xs font-semibold"
               : "text-zinc-600 hover:text-zinc-900"
@@ -78,26 +78,26 @@ function ReviewContent() {
 
         <button
           onClick={() => setTab("semester")}
-          className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
             tab === "semester"
               ? "bg-white text-zinc-900 shadow-xs font-semibold"
               : "text-zinc-600 hover:text-zinc-900"
           }`}
         >
           <Award size={15} />
-          Semester & Kompas
+          Semester & Compass
         </button>
 
         <button
           onClick={() => setTab("timeline")}
-          className={`flex items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
             tab === "timeline"
               ? "bg-white text-indigo-700 shadow-xs font-semibold"
               : "text-zinc-600 hover:text-zinc-900"
           }`}
         >
           <CalendarCheck2 size={15} className="text-indigo-600" />
-          Kalender & DPA
+          Academic Calendar & DPA
         </button>
       </div>
 

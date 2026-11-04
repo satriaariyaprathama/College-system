@@ -49,7 +49,7 @@ export default function MonthlyReviewTab() {
   const [reviews, setReviews] = useState<MonthlyReview[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Dua modal terpisah
+  // Two independent modals
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
@@ -64,18 +64,18 @@ export default function MonthlyReviewTab() {
   const selectedMonth = Number(selectedMonthStart.slice(5, 7));
 
   const monthOptions = [
-    { value: 1, label: "Januari" },
-    { value: 2, label: "Februari" },
-    { value: 3, label: "Maret" },
+    { value: 1, label: "January" },
+    { value: 2, label: "February" },
+    { value: 3, label: "March" },
     { value: 4, label: "April" },
-    { value: 5, label: "Mei" },
-    { value: 6, label: "Juni" },
-    { value: 7, label: "Juli" },
-    { value: 8, label: "Agustus" },
+    { value: 5, label: "May" },
+    { value: 6, label: "June" },
+    { value: 7, label: "July" },
+    { value: 8, label: "August" },
     { value: 9, label: "September" },
-    { value: 10, label: "Oktober" },
+    { value: 10, label: "October" },
     { value: 11, label: "November" },
-    { value: 12, label: "Desember" },
+    { value: 12, label: "December" },
   ];
 
   const yearOptions = Array.from(
@@ -113,10 +113,10 @@ export default function MonthlyReviewTab() {
       await Promise.all([planQuery, reviewQuery]);
 
     if (planError) {
-      console.error("Gagal memuat Monthly Plan:", planError);
+      console.error("Failed to load Monthly Plan:", planError);
     }
     if (reviewError) {
-      console.error("Gagal memuat Monthly Review:", reviewError);
+      console.error("Failed to load Monthly Review:", reviewError);
     }
 
     setPlans((planData as MonthlyPlan[]) ?? []);
@@ -163,7 +163,7 @@ export default function MonthlyReviewTab() {
   async function savePlan(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Pilih semester terlebih dahulu di header.");
+      alert("Please select an active semester in the header.");
       return;
     }
 
@@ -173,7 +173,7 @@ export default function MonthlyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User tidak ditemukan atau sesi berakhir.");
+      alert("User session expired. Please sign in again.");
       return;
     }
 
@@ -193,7 +193,7 @@ export default function MonthlyReviewTab() {
     });
 
     if (error) {
-      alert(`Gagal menyimpan Rencana Bulanan: ${error.message}`);
+      alert(`Failed to save Monthly Plan: ${error.message}`);
       return;
     }
 
@@ -204,7 +204,7 @@ export default function MonthlyReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Pilih semester terlebih dahulu di header.");
+      alert("Please select an active semester in the header.");
       return;
     }
 
@@ -214,7 +214,7 @@ export default function MonthlyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User tidak ditemukan atau sesi berakhir.");
+      alert("User session expired. Please sign in again.");
       return;
     }
 
@@ -237,7 +237,7 @@ export default function MonthlyReviewTab() {
     });
 
     if (error) {
-      alert(`Gagal menyimpan Evaluasi Bulanan: ${error.message}`);
+      alert(`Failed to save Monthly Review: ${error.message}`);
       return;
     }
 
@@ -247,7 +247,7 @@ export default function MonthlyReviewTab() {
 
   const currentMonthLabel = formatMonthLabel(selectedMonthStart);
 
-  // Cek keberadaan konten spesifik (Content-Driven)
+  // Content-Driven checks
   const hasFocus = Boolean(selectedPlan?.focus?.trim());
   const hasAcademicGoals = Boolean(selectedPlan?.academic_goals?.trim());
   const hasProjectGoals = Boolean(selectedPlan?.project_goals?.trim());
@@ -269,11 +269,11 @@ export default function MonthlyReviewTab() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Header Horisontal: Pilih Bulan + Dua Tombol Aksi Berdampingan */}
+      {/* 1. Horizontal Header: Select Month + Action Buttons */}
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 pb-4">
         <div>
           <label className="mb-1 block text-xs font-semibold text-zinc-700">
-            Pilih Bulan Evaluasi
+            Select Review Month
           </label>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -319,42 +319,42 @@ export default function MonthlyReviewTab() {
             onClick={openPlanModal}
             className="!text-xs !py-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
           >
-            <Target size={14} className="text-indigo-600" /> Atur Target Bulan
+            <Target size={14} className="text-indigo-600" /> Set Monthly Plan
           </Button>
 
           <Button
             onClick={openReviewModal}
             className="!text-xs !py-1.5"
           >
-            <ClipboardList size={14} /> Tulis Review Bulan
+            <ClipboardList size={14} /> Log Monthly Review
           </Button>
         </div>
       </div>
 
       <div className="text-xs text-zinc-500 font-medium">
-        Periode Bulan: <span className="text-zinc-800 font-semibold">{currentMonthLabel}</span>
+        Monthly Period: <span className="text-zinc-800 font-semibold">{currentMonthLabel}</span>
       </div>
 
-      {/* 2. DUAL-PANEL LAYOUT (Berdampingan: Monthly Plan Kiri vs Monthly Review Kanan) */}
+      {/* 2. DUAL-PANEL LAYOUT (Side-by-side: Monthly Plan Left vs Monthly Review Right) */}
       {loading ? (
-        <p className="text-sm text-zinc-400 py-6">Memuat data bulanan...</p>
+        <p className="text-sm text-zinc-400 py-6">Loading monthly data...</p>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           {/* ======================================================== */}
-          {/* PANEL KIRI: 🎯 Monthly Plan (Target Bulan Ini)            */}
+          {/* LEFT PANEL: 🎯 Monthly Plan (Target Formulation)        */}
           {/* ======================================================== */}
-          <Card className="!p-5 space-y-3.5 border-zinc-200 bg-white shadow-xs">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+          <Card className="!p-5 h-full flex flex-col border-slate-200/90 bg-white shadow-xs">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3 mb-3.5">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
                   <Target size={16} />
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-zinc-900 leading-tight">
-                    Monthly Plan (Target Bulan Ini)
+                    Monthly Plan (Strategic Objectives)
                   </h3>
                   <span className="text-[10px] text-zinc-400 block mt-0.5">
-                    Disusun pada awal bulan
+                    Formulated at the start of the month
                   </span>
                 </div>
               </div>
@@ -363,105 +363,107 @@ export default function MonthlyReviewTab() {
                 <button
                   onClick={openPlanModal}
                   className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 transition"
-                  title="Edit Target Plan"
+                  title="Edit Plan"
                 >
-                  <Pencil size={12} /> Edit Target
+                  <Pencil size={12} /> Edit Plan
                 </button>
               )}
             </div>
 
-            {!hasPlan ? (
-              /* Compact Adaptive Empty State */
-              <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 p-4 text-center space-y-2">
-                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
-                  <Target size={15} className="text-indigo-600" />
-                  <span>Belum ada target untuk {currentMonthLabel}</span>
+            <div className="flex-1 flex flex-col justify-between">
+              {!hasPlan ? (
+                /* Compact Adaptive Empty State */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center min-h-[240px]">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
+                    <Target size={15} className="text-indigo-600" />
+                    <span>No strategic objectives set for {currentMonthLabel}</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 max-w-xs mx-auto mt-1 mb-3">
+                    Define your primary focus, coursework milestones, and project deliverables for the upcoming month.
+                  </p>
+                  <div>
+                    <Button
+                      variant="secondary"
+                      onClick={openPlanModal}
+                      className="!text-xs !py-1"
+                    >
+                      <Sparkles size={12} /> + Formulate Monthly Plan
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-[11px] text-zinc-500 max-w-xs mx-auto">
-                  Tetapkan fokus utama, target mata kuliah, dan milestone proyek sebulan ke depan.
-                </p>
-                <div>
-                  <Button
-                    variant="secondary"
-                    onClick={openPlanModal}
-                    className="!text-xs !py-1"
-                  >
-                    <Sparkles size={12} /> + Buat Target Bulan Ini
-                  </Button>
+              ) : (
+                /* Content-Driven Plan Display (Only Render Non-Empty Sections) */
+                <div className="space-y-3 text-xs">
+                  {/* 1. Core Focus */}
+                  {hasFocus && (
+                    <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-indigo-900 font-bold text-xs">
+                        <Compass size={14} className="text-indigo-600 shrink-0" />
+                        <span>Primary Monthly Focus</span>
+                      </div>
+                      <p className="text-zinc-900 font-bold text-sm leading-snug">
+                        {selectedPlan?.focus}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 2. Academic Goals */}
+                  {hasAcademicGoals && (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-zinc-800 font-bold text-xs">
+                        <BookOpen size={14} className="text-zinc-600 shrink-0" />
+                        <span>Academic & Coursework Goals</span>
+                      </div>
+                      <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                        {selectedPlan?.academic_goals}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 3. Project Goals */}
+                  {hasProjectGoals && (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-zinc-800 font-bold text-xs">
+                        <Rocket size={14} className="text-zinc-600 shrink-0" />
+                        <span>Projects & Skill Milestones</span>
+                      </div>
+                      <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                        {selectedPlan?.project_goals}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 4. Priorities */}
+                  {hasPriorities && (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1">
+                      <span className="font-semibold text-zinc-700 block">
+                        Strategic Priorities & Notes:
+                      </span>
+                      <p className="text-zinc-600 whitespace-pre-wrap">
+                        {selectedPlan?.priorities}
+                      </p>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ) : (
-              /* Content-Driven Plan Display (Only Render Non-Empty Sections) */
-              <div className="space-y-3 text-xs">
-                {/* 1. Fokus Utama */}
-                {hasFocus && (
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-indigo-900 font-bold text-xs">
-                      <Compass size={14} className="text-indigo-600 shrink-0" />
-                      <span>Fokus Utama Bulan Ini</span>
-                    </div>
-                    <p className="text-zinc-900 font-bold text-sm leading-snug">
-                      {selectedPlan?.focus}
-                    </p>
-                  </div>
-                )}
-
-                {/* 2. Target Akademik & Kuliah */}
-                {hasAcademicGoals && (
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-zinc-800 font-bold text-xs">
-                      <BookOpen size={14} className="text-zinc-600 shrink-0" />
-                      <span>Target Akademik & Kuliah</span>
-                    </div>
-                    <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
-                      {selectedPlan?.academic_goals}
-                    </p>
-                  </div>
-                )}
-
-                {/* 3. Target Proyek & Skill */}
-                {hasProjectGoals && (
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-zinc-800 font-bold text-xs">
-                      <Rocket size={14} className="text-zinc-600 shrink-0" />
-                      <span>Target Proyek & Skill</span>
-                    </div>
-                    <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
-                      {selectedPlan?.project_goals}
-                    </p>
-                  </div>
-                )}
-
-                {/* 4. Prioritas Bulanan */}
-                {hasPriorities && (
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/40 p-3.5 space-y-1">
-                    <span className="font-semibold text-zinc-700 block">
-                      Prioritas & Catatan:
-                    </span>
-                    <p className="text-zinc-600 whitespace-pre-wrap">
-                      {selectedPlan?.priorities}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </Card>
 
           {/* ======================================================== */}
-          {/* PANEL KANAN: 📋 Monthly Review (Evaluasi Hasil Bulan)      */}
+          {/* RIGHT PANEL: 📋 Monthly Review (Retrospective)           */}
           {/* ======================================================== */}
-          <Card className="!p-5 space-y-3.5 border-zinc-200 bg-white shadow-xs">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+          <Card className="!p-5 h-full flex flex-col border-slate-200/90 bg-white shadow-xs">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3 mb-3.5">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
                   <ClipboardList size={16} />
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-zinc-900 leading-tight">
-                    Monthly Review (Evaluasi Akhir Bulan)
+                    Monthly Review (End-of-Month Retrospective)
                   </h3>
                   <span className="text-[10px] text-zinc-400 block mt-0.5">
-                    Disusun pada akhir bulan
+                    Evaluated at month end
                   </span>
                 </div>
               </div>
@@ -477,143 +479,145 @@ export default function MonthlyReviewTab() {
               )}
             </div>
 
-            {!hasReview ? (
-              /* Compact Adaptive Empty State */
-              <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 p-4 text-center space-y-2">
-                <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
-                  <ClipboardList size={15} className="text-emerald-600" />
-                  <span>Review bulan {currentMonthLabel} belum ditulis</span>
+            <div className="flex-1 flex flex-col justify-between">
+              {!hasReview ? (
+                /* Compact Adaptive Empty State */
+                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center min-h-[240px]">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-700">
+                    <ClipboardList size={15} className="text-emerald-600" />
+                    <span>No review logged for {currentMonthLabel} yet</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 max-w-xs mx-auto mt-1 mb-3">
+                    Compare realized achievements against targeted objectives on the left for strategic reflection.
+                  </p>
+                  <div>
+                    <Button onClick={openReviewModal} className="!text-xs !py-1">
+                      <Sparkles size={12} /> + Log Monthly Review
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-[11px] text-zinc-500 max-w-xs mx-auto">
-                  Bandingkan realisasi pencapaian Anda dengan target di sebelah kiri.
-                </p>
-                <div>
-                  <Button onClick={openReviewModal} className="!text-xs !py-1">
-                    <Sparkles size={12} /> + Tulis Review Bulan Ini
-                  </Button>
+              ) : (
+                /* Content-Driven Review Display (Only Render Non-Empty Sections) */
+                <div className="space-y-3 text-xs">
+                  {/* 1. Academic Accomplishments */}
+                  {hasAcademicDone && (
+                    <div className="rounded-xl border border-emerald-100 bg-emerald-50/30 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-emerald-900 font-bold text-xs">
+                        <BookOpen size={14} className="text-emerald-600 shrink-0" />
+                        <span>Academic Accomplishments & Self-Study</span>
+                      </div>
+                      {selectedReview?.academic_done && (
+                        <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                          {selectedReview.academic_done}
+                        </p>
+                      )}
+                      {selectedReview?.learning_summary && (
+                        <p className="text-[11px] text-zinc-600 pt-1 border-t border-emerald-100">
+                          Skill: {selectedReview.learning_summary}
+                        </p>
+                      )}
+                      {selectedReview?.project_progress && (
+                        <p className="text-[11px] text-zinc-600 pt-1 border-t border-emerald-100">
+                          Project: {selectedReview.project_progress}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 2. Roadblocks & Improvements */}
+                  {hasProblems && (
+                    <div className="rounded-xl border border-amber-100 bg-amber-50/30 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
+                        <AlertTriangle size={14} className="text-amber-600 shrink-0" />
+                        <span>Obstacles & Improvement Actions</span>
+                      </div>
+                      {selectedReview?.problems && (
+                        <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                          {selectedReview.problems}
+                        </p>
+                      )}
+                      {selectedReview?.improvements && (
+                        <p className="text-[11px] text-zinc-600 pt-1 border-t border-amber-100">
+                          Solution: {selectedReview.improvements}
+                        </p>
+                      )}
+                      {selectedReview?.academic_unclear && (
+                        <p className="text-[11px] text-amber-700 pt-1 border-t border-amber-100">
+                          Unresolved topics: {selectedReview.academic_unclear}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 3. Next Month Focus */}
+                  {hasNextFocus && (
+                    <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-indigo-900 font-bold text-xs">
+                        <Target size={14} className="text-indigo-600 shrink-0" />
+                        <span>Next Month Commitment & Focus</span>
+                      </div>
+                      <p className="text-zinc-800 font-medium whitespace-pre-wrap leading-relaxed">
+                        {selectedReview?.next_focus}
+                      </p>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ) : (
-              /* Content-Driven Review Display (Only Render Non-Empty Sections) */
-              <div className="space-y-3 text-xs">
-                {/* 1. Capaian Akademik Sebulan */}
-                {hasAcademicDone && (
-                  <div className="rounded-xl border border-emerald-100 bg-emerald-50/30 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-emerald-900 font-bold text-xs">
-                      <BookOpen size={14} className="text-emerald-600 shrink-0" />
-                      <span>Capaian Kuliah & Belajar Mandiri</span>
-                    </div>
-                    {selectedReview?.academic_done && (
-                      <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
-                        {selectedReview.academic_done}
-                      </p>
-                    )}
-                    {selectedReview?.learning_summary && (
-                      <p className="text-[11px] text-zinc-600 pt-1 border-t border-emerald-100">
-                        Skill: {selectedReview.learning_summary}
-                      </p>
-                    )}
-                    {selectedReview?.project_progress && (
-                      <p className="text-[11px] text-zinc-600 pt-1 border-t border-emerald-100">
-                        Proyek: {selectedReview.project_progress}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* 2. Hambatan & Masalah */}
-                {hasProblems && (
-                  <div className="rounded-xl border border-amber-100 bg-amber-50/30 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
-                      <AlertTriangle size={14} className="text-amber-600 shrink-0" />
-                      <span>Kendala & Poin Perbaikan</span>
-                    </div>
-                    {selectedReview?.problems && (
-                      <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
-                        {selectedReview.problems}
-                      </p>
-                    )}
-                    {selectedReview?.improvements && (
-                      <p className="text-[11px] text-zinc-600 pt-1 border-t border-amber-100">
-                        Solusi: {selectedReview.improvements}
-                      </p>
-                    )}
-                    {selectedReview?.academic_unclear && (
-                      <p className="text-[11px] text-amber-700 pt-1 border-t border-amber-100">
-                        Materi belum paham: {selectedReview.academic_unclear}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* 3. Fokus Bulan Depan */}
-                {hasNextFocus && (
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/30 p-3.5 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-indigo-900 font-bold text-xs">
-                      <Target size={14} className="text-indigo-600 shrink-0" />
-                      <span>Komitmen & Fokus Bulan Depan</span>
-                    </div>
-                    <p className="text-zinc-800 font-medium whitespace-pre-wrap leading-relaxed">
-                      {selectedReview?.next_focus}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </Card>
         </div>
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 1: ATUR TARGET BULAN (MONTHLY PLAN)                 */}
+      {/* MODAL 1: SET MONTHLY TARGETS (MONTHLY PLAN)              */}
       {/* ======================================================== */}
       <Modal
         open={planModalOpen}
         onClose={() => setPlanModalOpen(false)}
-        title="Atur Target Bulan (Monthly Plan)"
+        title="Monthly Strategic Plan (Target Formulation)"
       >
         <form onSubmit={savePlan} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Field label="Fokus Utama Bulan Ini">
+          <Field label="Primary Monthly Focus">
             <Input
               value={planForm.focus ?? ""}
               onChange={(e) =>
                 setPlanForm({ ...planForm, focus: e.target.value })
               }
-              placeholder="Contoh: Menguasai SQL Kompleks & Selesaikan Proyek Web"
+              placeholder="e.g. Master Complex SQL & Ship Web Engineering Project"
               required
             />
           </Field>
 
-          <Field label="Target Akademik & Kuliah">
+          <Field label="Academic & Coursework Goals">
             <Textarea
               rows={3}
               value={planForm.academic_goals ?? ""}
               onChange={(e) =>
                 setPlanForm({ ...planForm, academic_goals: e.target.value })
               }
-              placeholder="Target nilai kuis, persiapan UTS/UAS, kehadiran 100%..."
+              placeholder="Quiz score targets, Midterm/Final preparation, 100% lecture attendance..."
             />
           </Field>
 
-          <Field label="Target Proyek & Skill Portofolio">
+          <Field label="Projects & Skill Milestones">
             <Textarea
               rows={2}
               value={planForm.project_goals ?? ""}
               onChange={(e) =>
                 setPlanForm({ ...planForm, project_goals: e.target.value })
               }
-              placeholder="Fitur aplikasi yang diselesaikan, teknologi baru yang dipelajari..."
+              placeholder="Key product features to ship, new technologies to research..."
             />
           </Field>
 
-          <Field label="Prioritas & Langkah Penting">
+          <Field label="Strategic Priorities & Action Steps">
             <Textarea
               rows={2}
               value={planForm.priorities ?? ""}
               onChange={(e) =>
                 setPlanForm({ ...planForm, priorities: e.target.value })
               }
-              placeholder="Daftar prioritas utama bulan ini..."
+              placeholder="Key priority deliverables this month..."
             />
           </Field>
 
@@ -623,37 +627,37 @@ export default function MonthlyReviewTab() {
               variant="secondary"
               onClick={() => setPlanModalOpen(false)}
             >
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              <Target size={14} /> Simpan Target Plan
+              <Target size={14} /> Save Monthly Plan
             </Button>
           </div>
         </form>
       </Modal>
 
       {/* ======================================================== */}
-      {/* MODAL 2: TULIS REVIEW BULAN (MONTHLY REVIEW)              */}
+      {/* MODAL 2: LOG MONTHLY REVIEW                              */}
       {/* ======================================================== */}
       <Modal
         open={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
-        title="Tulis Evaluasi Bulanan (Monthly Review)"
+        title="Monthly Retrospective (Evaluation & Review)"
       >
         <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Field label="Pencapaian Kuliah & Materi yang Berhasil Dikuasai">
+          <Field label="Academic Milestones & Mastered Concepts">
             <Textarea
               rows={3}
               value={reviewForm.academic_done ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, academic_done: e.target.value })
               }
-              placeholder="Materi yang sudah tuntas, kuis/UTS yang terlampaui..."
+              placeholder="Completed coursework chapters, exams/quizzes successfully taken..."
               required
             />
           </Field>
 
-          <Field label="Ringkasan Belajar Mandiri & Proyek">
+          <Field label="Self-Study & Project Deliverables Summary">
             <Textarea
               rows={2}
               value={reviewForm.learning_summary ?? ""}
@@ -663,40 +667,40 @@ export default function MonthlyReviewTab() {
                   learning_summary: e.target.value,
                 })
               }
-              placeholder="Skill baru yang dikuasai, repositori/proyek yang rampung..."
+              placeholder="New technical skills acquired, GitHub repositories/projects completed..."
             />
           </Field>
 
-          <Field label="Kendala & Hambatan yang Dihadapi">
+          <Field label="Challenges & Obstacles Encountered">
             <Textarea
               rows={2}
               value={reviewForm.problems ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, problems: e.target.value })
               }
-              placeholder="Masalah manajemen waktu, materi yang sulit dipahami..."
+              placeholder="Time management bottlenecks, complex theoretical concepts..."
             />
           </Field>
 
-          <Field label="Langkah Solusi / Perbaikan Diri">
+          <Field label="Solutions & Strategic Adjustments">
             <Textarea
               rows={2}
               value={reviewForm.improvements ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, improvements: e.target.value })
               }
-              placeholder="Strategi pemecahan masalah yang akan diterapkan..."
+              placeholder="Tactical adjustments to overcome difficulties and maintain velocity..."
             />
           </Field>
 
-          <Field label="Komitmen & Target Kunci Bulan Depan">
+          <Field label="Commitments & Key Focus for Next Month">
             <Textarea
               rows={2}
               value={reviewForm.next_focus ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, next_focus: e.target.value })
               }
-              placeholder="Fokus utama bulan berikutnya..."
+              placeholder="Core strategic focal points for the upcoming month..."
             />
           </Field>
 
@@ -706,10 +710,10 @@ export default function MonthlyReviewTab() {
               variant="secondary"
               onClick={() => setReviewModalOpen(false)}
             >
-              Batal
+              Cancel
             </Button>
             <Button type="submit">
-              <ClipboardList size={14} /> Simpan Review Bulanan
+              <ClipboardList size={14} /> Save Monthly Review
             </Button>
           </div>
         </form>
