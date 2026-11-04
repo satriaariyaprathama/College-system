@@ -413,9 +413,9 @@ export default function SemesterReviewTab() {
         </div>
 
         {/* Visual Linked Mind Map Presentation */}
-        <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/40 via-white to-zinc-50 p-4 sm:p-5 shadow-xs">
+        <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0F172A] via-[#0F172A] to-[#131C31] p-4 sm:p-5 shadow-xs">
           {/* CENTER HUB: PRIMARY SEMESTER FOCUS */}
-          <div className="relative mx-auto max-w-md rounded-2xl border border-indigo-200/90 bg-white/95 p-4 text-center shadow-xs">
+          <div className="relative mx-auto max-w-md rounded-2xl border border-slate-800 bg-[#0F172A] p-4 text-center shadow-xs">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-2xs uppercase">
               <Sparkles size={11} />
               SEMESTER {activeSmtNumber} CORE FOCUS
@@ -488,7 +488,7 @@ export default function SemesterReviewTab() {
             <div className="grid grid-cols-4 gap-4">
               {/* Branch 1: Academic & Target GPA */}
               <div className="relative rounded-xl border border-blue-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-blue-300 transition">
-                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow-xs bg-blue-500" />
+                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-[#0F172A] shadow-xs bg-blue-500" />
                 <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 shrink-0">
                     <BookOpen size={12} />
@@ -513,7 +513,7 @@ export default function SemesterReviewTab() {
 
               {/* Branch 2: Skills & Independent Study */}
               <div className="relative rounded-xl border border-emerald-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-emerald-300 transition">
-                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow-xs bg-emerald-500" />
+                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-[#0F172A] shadow-xs bg-emerald-500" />
                 <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-emerald-700 shrink-0">
                     <Wrench size={12} />
@@ -538,7 +538,7 @@ export default function SemesterReviewTab() {
 
               {/* Branch 3: Projects & Portfolio */}
               <div className="relative rounded-xl border border-amber-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-amber-300 transition">
-                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow-xs bg-amber-500" />
+                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-[#0F172A] shadow-xs bg-amber-500" />
                 <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-100 text-amber-700 shrink-0">
                     <Rocket size={12} />
@@ -563,7 +563,7 @@ export default function SemesterReviewTab() {
 
               {/* Branch 4: Discipline & DPA Guidance */}
               <div className="relative rounded-xl border border-indigo-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-indigo-300 transition">
-                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-white shadow-xs bg-indigo-500" />
+                <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-[#0F172A] shadow-xs bg-indigo-500" />
                 <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-100 text-indigo-700 shrink-0">
                     <ShieldCheck size={12} />
@@ -592,7 +592,7 @@ export default function SemesterReviewTab() {
           <div className="mt-4 block md:hidden relative pl-5 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-indigo-200">
             {/* Branch 1: Academic & Grades */}
             <div className="relative rounded-xl border border-blue-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
-              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-blue-500 shadow-xs" />
+              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-blue-500 shadow-xs" />
               <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 shrink-0">
                   <BookOpen size={12} />
@@ -617,7 +617,7 @@ export default function SemesterReviewTab() {
 
             {/* Branch 2: Skills & Self-Study */}
             <div className="relative rounded-xl border border-emerald-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
-              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 shadow-xs" />
+              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-emerald-500 shadow-xs" />
               <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-emerald-700 shrink-0">
                   <Wrench size={12} />
@@ -642,7 +642,7 @@ export default function SemesterReviewTab() {
 
             {/* Branch 3: Projects & Portfolio */}
             <div className="relative rounded-xl border border-amber-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
-              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-500 shadow-xs" />
+              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-amber-500 shadow-xs" />
               <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-100 text-amber-700 shrink-0">
                   <Rocket size={12} />
@@ -667,7 +667,7 @@ export default function SemesterReviewTab() {
 
             {/* Branch 4: Discipline & DPA Guidance */}
             <div className="relative rounded-xl border border-indigo-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
-              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-500 shadow-xs" />
+              <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-indigo-500 shadow-xs" />
               <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-100 text-indigo-700 shrink-0">
                   <ShieldCheck size={12} />

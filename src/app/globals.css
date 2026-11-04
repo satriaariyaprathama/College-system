@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --border: #e2e8f0;
-  --accent: #1d4ed8;
-  --navy: #0b1120;
+  --background: #070b14;
+  --foreground: #f1f5f9;
+  --card: #0f172a;
+  --border: #1e293b;
+  --accent: #2563eb;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -17,14 +17,101 @@
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+/* Matikan focus outline putih bawaan browser */
+*:focus {
+  outline: none;
 }
 
+/* Executive Dark Surface Remapping untuk elemen internal halaman */
+.bg-white, .bg-white\/95, .bg-white\/90 {
+  background-color: #0f172a !important;
+}
+.border-white {
+  border-color: #0f172a !important;
+}
+.bg-zinc-50, .bg-zinc-50\/50, .bg-zinc-50\/40, .bg-slate-50, .bg-slate-50\/50, .bg-slate-50\/60 {
+  background-color: #131c2e !important;
+}
+.bg-zinc-100, .bg-slate-100 {
+  background-color: #1e293b !important;
+}
+.border-zinc-100, .border-zinc-200, .border-zinc-200\/60, .border-zinc-200\/70, .border-zinc-200\/80, .border-zinc-200\/90, .border-zinc-300,
+.border-slate-100, .border-slate-200, .border-slate-200\/60, .border-slate-200\/70, .border-slate-200\/80, .border-slate-200\/90, .border-slate-300 {
+  border-color: #1e293b !important;
+}
+.text-zinc-900, .text-zinc-800, .text-slate-900, .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+.text-zinc-700, .text-zinc-600, .text-slate-700, .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+.text-zinc-500, .text-zinc-400, .text-slate-500, .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+/* Remapping Kotak Status Pastel ke Dark Executive Translucent */
+.bg-indigo-50, .bg-indigo-50\/20, .bg-indigo-50\/30, .bg-indigo-50\/40,
+.bg-blue-50, .bg-blue-50\/30, .bg-blue-50\/40 {
+  background-color: rgba(30, 58, 138, 0.28) !important;
+  color: #bfdbfe !important;
+}
+.border-indigo-100, .border-indigo-200, .border-indigo-200\/90,
+.border-blue-100, .border-blue-200, .border-blue-200\/90 {
+  border-color: rgba(59, 130, 246, 0.3) !important;
+}
+.text-indigo-900, .text-indigo-800, .text-indigo-700, .text-indigo-600,
+.text-blue-900, .text-blue-800, .text-blue-700, .text-blue-600 {
+  color: #60a5fa !important;
+}
+
+.bg-emerald-50, .bg-emerald-50\/20, .bg-emerald-50\/30, .bg-emerald-50\/50, .bg-emerald-50\/70 {
+  background-color: rgba(6, 78, 59, 0.28) !important;
+  color: #a7f3d0 !important;
+}
+.border-emerald-100, .border-emerald-200, .border-emerald-200\/50, .border-emerald-200\/60, .border-emerald-200\/90 {
+  border-color: rgba(16, 185, 129, 0.3) !important;
+}
+.text-emerald-950, .text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600 {
+  color: #34d399 !important;
+}
+
+.bg-amber-50, .bg-amber-50\/20, .bg-amber-50\/30, .bg-amber-50\/70 {
+  background-color: rgba(120, 53, 15, 0.28) !important;
+  color: #fde68a !important;
+}
+.border-amber-100, .border-amber-200, .border-amber-200\/50, .border-amber-200\/90 {
+  border-color: rgba(245, 158, 11, 0.3) !important;
+}
+.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600 {
+  color: #fbbf24 !important;
+}
+
+.bg-red-50, .bg-red-50\/10, .bg-red-50\/40, .bg-red-50\/70, .bg-rose-50 {
+  background-color: rgba(127, 29, 29, 0.28) !important;
+  color: #fecaca !important;
+}
+.border-red-200, .border-rose-200 {
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+.text-red-900, .text-red-700, .text-red-600, .text-rose-700 {
+  color: #f87171 !important;
+}
+
+.bg-purple-50, .bg-purple-100, .bg-sky-50 {
+  background-color: rgba(88, 28, 135, 0.28) !important;
+}
+.border-purple-200, .border-purple-200\/90 {
+  border-color: rgba(168, 85, 247, 0.3) !important;
+}
+.text-purple-900, .text-purple-700 {
+  color: #c084fc !important;
+}
+
+/* Scrollbar Dark Executive */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+::-webkit-scrollbar-track { background: #070b14; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #334155; }
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;

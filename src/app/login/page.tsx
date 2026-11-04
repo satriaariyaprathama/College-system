@@ -41,21 +41,21 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--background)] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#070B14] text-slate-100 px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 font-bold text-white shadow-sm ring-2 ring-blue-400/30">
             KH
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">Kuliah Hub</h1>
-          <p className="mt-1 text-xs text-slate-500 font-medium">Executive Academic Flight Deck</p>
+          <h1 className="text-xl font-bold tracking-tight text-slate-100">Kuliah Hub</h1>
+          <p className="mt-1 text-xs text-slate-400 font-medium">Executive Academic Flight Deck</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
-          <div className="mb-5 flex rounded-lg bg-slate-100 p-1 text-sm">
+        <div className="rounded-xl border border-slate-800/90 bg-[#0F172A] p-6 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.04)] text-slate-100">
+          <div className="mb-5 flex rounded-lg bg-[#0B1120] border border-slate-800 p-1 text-sm">
             <button
-              className={`flex-1 rounded-md py-1.5 font-medium transition cursor-pointer ${
-                mode === "login" ? "bg-white text-slate-900 shadow-xs font-semibold" : "text-slate-500 hover:text-slate-900"
+              className={`flex-1 rounded-md py-1.5 font-medium transition cursor-pointer outline-none focus:outline-none ${
+                mode === "login" ? "bg-blue-600 text-white shadow-xs font-semibold" : "text-slate-400 hover:text-slate-200"
               }`}
               onClick={() => setMode("login")}
               type="button"
@@ -63,8 +63,8 @@ export default function LoginPage() {
               Sign In
             </button>
             <button
-              className={`flex-1 rounded-md py-1.5 font-medium transition cursor-pointer ${
-                mode === "signup" ? "bg-white text-slate-900 shadow-xs font-semibold" : "text-slate-500 hover:text-slate-900"
+              className={`flex-1 rounded-md py-1.5 font-medium transition cursor-pointer outline-none focus:outline-none ${
+                mode === "signup" ? "bg-blue-600 text-white shadow-xs font-semibold" : "text-slate-400 hover:text-slate-200"
               }`}
               onClick={() => setMode("signup")}
               type="button"
@@ -76,9 +76,9 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-3">
             {mode === "signup" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">Full Name</label>
+                <label className="mb-1 block text-xs font-medium text-slate-300">Full Name</label>
                 <input
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700"
+                  className="w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="e.g. John Doe"
@@ -87,10 +87,10 @@ export default function LoginPage() {
               </div>
             )}
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">Email Address</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Email Address</label>
               <input
                 type="email"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700"
+                className="w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@webmail.uad.ac.id"
@@ -98,10 +98,10 @@ export default function LoginPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">Password</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Password</label>
               <input
                 type="password"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700"
+                className="w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -110,13 +110,13 @@ export default function LoginPage() {
               />
             </div>
 
-            {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
-            {notice && <p className="text-xs text-emerald-600 font-medium">{notice}</p>}
+            {error && <p className="text-xs text-rose-400 font-medium">{error}</p>}
+            {notice && <p className="text-xs text-emerald-400 font-medium">{notice}</p>}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-slate-900 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 cursor-pointer shadow-2xs"
+              className="w-full rounded-lg bg-blue-600 py-2 text-sm font-medium text-white transition hover:bg-blue-500 border border-blue-500/40 shadow-xs disabled:opacity-60 cursor-pointer"
             >
               {loading ? "Processing..." : mode === "login" ? "Sign In" : "Create Account"}
             </button>

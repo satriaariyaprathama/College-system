@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
-import { Badge, Button, Card, Field, Input, Modal, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader } from "@/components/ui";
 import { Plus, Pencil, Trash2, Star } from "lucide-react";
 
 const emptyForm = {
@@ -174,9 +174,7 @@ export default function SettingsPage() {
           </Card>
         ))}
         {semesters.length === 0 && (
-          <p className="rounded-lg border border-dashed border-slate-300 py-8 text-center text-sm text-slate-400">
-            No semesters recorded yet. Add your initial semester roadmap, e.g. &quot;2026/2027 — Semester 1&quot;.
-          </p>
+          <EmptyState text="No semesters recorded yet. Add your initial semester roadmap, e.g. &quot;2026/2027 — Semester 1&quot;." />
         )}
       </div>
 
@@ -217,12 +215,12 @@ export default function SettingsPage() {
               <Input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer pt-1">
+          <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={form.is_current}
               onChange={(e) => setForm({ ...form, is_current: e.target.checked })}
-              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              className="rounded border-slate-700 bg-[#0B1120] text-blue-600 focus:ring-blue-500"
             />
             Set as currently active semester
           </label>

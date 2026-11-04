@@ -13,11 +13,13 @@ export function Button({
   const base =
     "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
   const variants: Record<string, string> = {
-    primary: "bg-slate-900 text-white hover:bg-slate-800 shadow-2xs border border-slate-800",
+    primary:
+      "bg-blue-600 text-white hover:bg-blue-500 border border-blue-500/40 shadow-xs",
     secondary:
-      "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 shadow-2xs",
-    ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-    danger: "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100",
+      "bg-slate-800/90 text-slate-200 border border-slate-700 hover:bg-slate-700 hover:text-white",
+    ghost: "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100",
+    danger:
+      "bg-rose-950/60 text-rose-300 border border-rose-500/30 hover:bg-rose-900/70",
   };
   return (
     <button className={`${base} ${variants[variant]} ${className}`} {...props}>
@@ -30,7 +32,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700 ${
+      className={`w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
         props.className ?? ""
       }`}
     />
@@ -41,7 +43,7 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
   return (
     <textarea
       {...props}
-      className={`w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700 ${
+      className={`w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
         props.className ?? ""
       }`}
     />
@@ -52,7 +54,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       {...props}
-      className={`w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-700 ${
+      className={`w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
         props.className ?? ""
       }`}
     />
@@ -62,7 +64,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
+      <label className="mb-1 block text-xs font-medium text-slate-300">{label}</label>
       {children}
     </div>
   );
@@ -78,15 +80,15 @@ export function Badge({
   className?: string;
 }) {
   const colors: Record<string, string> = {
-    zinc: "bg-slate-100 text-slate-700 border border-slate-200/80",
-    slate: "bg-slate-100 text-slate-700 border border-slate-200/80",
-    indigo: "bg-blue-50 text-blue-800 border border-blue-200/80",
-    blue: "bg-blue-50 text-blue-800 border border-blue-200/80",
-    amber: "bg-amber-50 text-amber-800 border border-amber-200/80",
-    red: "bg-rose-50 text-rose-800 border border-rose-200/80",
-    rose: "bg-rose-50 text-rose-800 border border-rose-200/80",
-    emerald: "bg-emerald-50 text-emerald-800 border border-emerald-200/80",
-    sky: "bg-sky-50 text-sky-800 border border-sky-200/80",
+    zinc: "bg-slate-800 text-slate-300 border border-slate-700",
+    slate: "bg-slate-800 text-slate-300 border border-slate-700",
+    indigo: "bg-blue-950/70 text-blue-300 border border-blue-500/30",
+    blue: "bg-blue-950/70 text-blue-300 border border-blue-500/30",
+    amber: "bg-amber-950/70 text-amber-300 border border-amber-500/30",
+    red: "bg-rose-950/70 text-rose-300 border border-rose-500/30",
+    rose: "bg-rose-950/70 text-rose-300 border border-rose-500/30",
+    emerald: "bg-emerald-950/70 text-emerald-300 border border-emerald-500/30",
+    sky: "bg-sky-950/70 text-sky-300 border border-sky-500/30",
   };
   return (
     <span
@@ -102,7 +104,7 @@ export function Badge({
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`rounded-xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] ${className}`}
+      className={`rounded-xl border border-slate-800/90 bg-[#0F172A] p-4 text-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.04)] ${className}`}
     >
       {children}
     </div>
@@ -121,8 +123,8 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
-        {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+        <h1 className="text-lg font-bold tracking-tight text-slate-100">{title}</h1>
+        {description && <p className="mt-0.5 text-sm text-slate-400">{description}</p>}
       </div>
       {action}
     </div>
@@ -143,18 +145,18 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/50 backdrop-blur-xs p-4 pt-10 sm:pt-16"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/70 backdrop-blur-xs p-4 pt-10 sm:pt-16"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-5 shadow-xl"
+        className="w-full max-w-lg rounded-xl border border-slate-800 bg-[#0F172A] p-5 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          <h2 className="text-base font-semibold text-slate-100">{title}</h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 transition"
+            className="text-slate-400 hover:text-slate-200 transition cursor-pointer"
             aria-label="Close"
           >
             ✕
@@ -168,7 +170,7 @@ export function Modal({
 
 export function EmptyState({ text }: { text: string }) {
   return (
-    <p className="rounded-lg border border-dashed border-slate-300 py-8 text-center text-sm text-slate-400">
+    <p className="rounded-xl border border-dashed border-slate-800 bg-slate-900/40 py-8 text-center text-sm text-slate-400">
       {text}
     </p>
   );

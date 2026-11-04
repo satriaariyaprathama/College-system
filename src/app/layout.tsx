@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="h-full antialiased">
       <body
-        className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} min-h-full flex flex-col font-sans bg-[var(--background)] text-[var(--foreground)]`}
+        className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} font-sans h-full bg-[#070B14] text-slate-100 antialiased selection:bg-blue-600 selection:text-white`}
       >
         {children}
       </body>

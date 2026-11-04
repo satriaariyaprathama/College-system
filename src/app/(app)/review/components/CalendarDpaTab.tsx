@@ -597,7 +597,7 @@ export default function CalendarDpaTab() {
                   return (
                     <div key={ev.id} className="relative">
                       <span
-                        className={`absolute -left-[23px] top-3.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
+                        className={`absolute -left-[23px] top-3.5 h-2.5 w-2.5 rounded-full border-2 border-[#070B14] ${
                           past ? "bg-zinc-300" : "bg-indigo-600"
                         }`}
                       />
