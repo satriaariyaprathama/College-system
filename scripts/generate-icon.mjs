@@ -1,158 +1,146 @@
 /**
- * Generates the Kuliah Hub app icon (SVG + PNG).
+ * Generates the Kuliah Hub app icons (SVG, PNG, ICO).
  *
- * Design concept: "The Academic Cap"
- *   - Indigo rounded-square background (brand accent #4f46e5)
- *   - A clean, bold white graduation cap (mortarboard + cap base)
- *   - An amber tassel with ball (warmth, achievement, unique accent)
+ * Design concept: "Symmetric Command Apex"
+ *   - Dark Obsidian Squircle Base (#0F172A -> #070B14)
+ *   - Precision Gradient Border & Ambient Radar Top Glow
+ *   - The History Base: Lower Foundation Chevron (#2563EB -> #1E3A8A)
+ *   - The Control Wing: Primary Trajectory Command Chevron (#60A5FA -> #2563EB)
+ *   - The Portfolio Apex Gem: Top 4-Point Emerald Star (#6EE7B7 -> #10B981) + Pure Glow Core (#ECFDF5)
  *
- * The graduation cap is the universal symbol for college/academic life.
- * The indigo background matches the app's primary brand color.
- * The amber tassel adds a pop of warmth and distinguishes this icon
- * from generic education icons.
- *
- * Files follow Next.js App Router file conventions:
- *   src/app/icon.svg       → favicon (SVG, modern browsers)
- *   src/app/icon.png       → favicon (PNG, 512×512)
- *   src/app/apple-icon.png → apple touch icon (180×180)
- * Also copies to public/ for direct URL access.
+ * Targets:
+ *   - public/icon.svg, src/app/icon.svg
+ *   - public/icon.png, src/app/icon.png (512x512)
+ *   - public/icon-192.png (192x192)
+ *   - public/icon-512.png (512x512)
+ *   - public/apple-icon.png, src/app/apple-icon.png (180x180)
+ *   - src/app/favicon.ico
  */
-import sharp from 'sharp'
-import { writeFileSync, copyFileSync, mkdirSync } from 'fs'
-import { join, dirname } from 'path'
-import { fileURLToPath } from 'url'
+import sharp from 'sharp';
+import { writeFileSync, mkdirSync } from 'fs';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
 
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const rootDir = join(__dirname, '..')
-const appDir = join(rootDir, 'src', 'app')
-const publicDir = join(rootDir, 'public')
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const rootDir = join(__dirname, '..');
+const appDir = join(rootDir, 'src', 'app');
+const publicDir = join(rootDir, 'public');
 
-// ── Palette ──────────────────────────────────────────────────────────
-const C = {
-  indigo:   '#4f46e5',   // brand accent (globals.css --accent)
-  white:    '#ffffff',
-  amber:    '#f59e0b',   // tassel accent
+const SVG_CONTENT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#070B14" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#1E293B" stop-opacity="0.2" />
+    </linearGradient>
+    <linearGradient id="wingGrad" x1="256" y1="180" x2="256" y2="345" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+    <linearGradient id="baseGrad" x1="256" y1="308" x2="256" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="gemGrad" x1="256" y1="56" x2="256" y2="172" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <radialGradient id="topGlow" cx="256" cy="120" r="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Squircle Dark Obsidian Base -->
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)" />
+  <circle cx="256" cy="120" r="180" fill="url(#topGlow)" />
+  <rect x="14" y="14" width="484" height="484" rx="104" fill="none" stroke="url(#borderGrad)" stroke-width="6" />
+
+  <!-- 1. THE HISTORY BASE (Lower Foundation Chevron) -->
+  <path d="M148 392 L256 310 L364 392 L328 424 L256 368 L184 424 Z" fill="url(#baseGrad)" />
+
+  <!-- 2. THE CONTROL WING (Primary Trajectory Command Chevron) -->
+  <path d="M98 308 L256 184 L414 308 L368 346 L256 258 L144 346 Z" fill="url(#wingGrad)" />
+
+  <!-- 3. THE PORTFOLIO APEX GEM (Top 4-Point Emerald Star) -->
+  <path d="M256 54 L281 95 L322 114 L281 133 L256 174 L231 133 L190 114 L231 95 Z" fill="url(#gemGrad)" />
+  <circle cx="256" cy="114" r="10" fill="#ECFDF5" />
+</svg>`;
+
+async function buildIcons() {
+  mkdirSync(appDir, { recursive: true });
+  mkdirSync(publicDir, { recursive: true });
+
+  const svgBuffer = Buffer.from(SVG_CONTENT);
+
+  // 1. Save SVG files
+  const appSvgPath = join(appDir, 'icon.svg');
+  const publicSvgPath = join(publicDir, 'icon.svg');
+  writeFileSync(appSvgPath, SVG_CONTENT, 'utf-8');
+  writeFileSync(publicSvgPath, SVG_CONTENT, 'utf-8');
+  console.log(`✓ SVG saved: ${appSvgPath}`);
+  console.log(`✓ SVG saved: ${publicSvgPath}`);
+
+  // 2. Generate 512x512 PNGs
+  const png512Buffer = await sharp(svgBuffer).resize(512, 512).png().toBuffer();
+  writeFileSync(join(appDir, 'icon.png'), png512Buffer);
+  writeFileSync(join(publicDir, 'icon.png'), png512Buffer);
+  writeFileSync(join(publicDir, 'icon-512.png'), png512Buffer);
+  console.log(`✓ PNG 512x512 saved: src/app/icon.png, public/icon.png, public/icon-512.png`);
+
+  // 3. Generate 192x192 PNG
+  const png192Buffer = await sharp(svgBuffer).resize(192, 192).png().toBuffer();
+  writeFileSync(join(publicDir, 'icon-192.png'), png192Buffer);
+  console.log(`✓ PNG 192x192 saved: public/icon-192.png`);
+
+  // 4. Generate 180x180 Apple Touch Icons
+  const appleBuffer = await sharp(svgBuffer).resize(180, 180).png().toBuffer();
+  writeFileSync(join(appDir, 'apple-icon.png'), appleBuffer);
+  writeFileSync(join(publicDir, 'apple-icon.png'), appleBuffer);
+  console.log(`✓ Apple touch icon 180x180 saved: src/app/apple-icon.png, public/apple-icon.png`);
+
+  // 5. Generate Multi-Resolution ICO (16x16, 32x32, 48x48)
+  const icoSizes = [16, 32, 48];
+  const icoImages = [];
+  for (const size of icoSizes) {
+    const buf = await sharp(svgBuffer).resize(size, size).png().toBuffer();
+    icoImages.push({ size, buffer: buf });
+  }
+
+  const count = icoImages.length;
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // Reserved
+  header.writeUInt16LE(1, 2); // 1 = ICO
+  header.writeUInt16LE(count, 4); // Number of images
+
+  let offset = 6 + count * 16;
+  const entries = [];
+  for (const img of icoImages) {
+    const entry = Buffer.alloc(16);
+    entry.writeUInt8(img.size, 0); // Width
+    entry.writeUInt8(img.size, 1); // Height
+    entry.writeUInt8(0, 2); // Color palette
+    entry.writeUInt8(0, 3); // Reserved
+    entry.writeUInt16LE(1, 4); // Color planes
+    entry.writeUInt16LE(32, 6); // Bits per pixel
+    entry.writeUInt32LE(img.buffer.length, 8); // Size of image data
+    entry.writeUInt32LE(offset, 12); // Offset
+    entries.push(entry);
+    offset += img.buffer.length;
+  }
+
+  const icoBuffer = Buffer.concat([header, ...entries, ...icoImages.map((i) => i.buffer)]);
+  const icoAppPath = join(appDir, 'favicon.ico');
+  writeFileSync(icoAppPath, icoBuffer);
+  console.log(`✓ ICO saved: ${icoAppPath}`);
+
+  console.log('\nAll Symmetric Command Apex icons generated successfully!');
 }
 
-// ── Canvas ───────────────────────────────────────────────────────────
-const SIZE   = 512
-const RADIUS = 112
-
-// ── Graduation cap geometry ──────────────────────────────────────────
-// Mortarboard (rhombus / flat square top, viewed at angle)
-const mb = {
-  top:    { x: 256, y: 155 },
-  right:  { x: 406, y: 232 },
-  bottom: { x: 256, y: 309 },
-  left:   { x: 106, y: 232 },
-  center: { x: 256, y: 232 },
-}
-
-// Cap base (the head part, hangs below mortarboard)
-// Starts from points on the lower edges of the rhombus
-const cap = {
-  leftTop:  { x: 196, y: 278 },
-  leftBot:  { x: 196, y: 345 },
-  rightBot: { x: 316, y: 345 },
-  rightTop: { x: 316, y: 278 },
-  // Cubic bezier control points for the bottom curve
-  cp1: { x: 226, y: 380 },
-  cp2: { x: 286, y: 380 },
-}
-
-// Button (at center of mortarboard)
-const button = { cx: 256, cy: 232, r: 11 }
-
-// Tassel (cord + ball, hangs from button to lower-right)
-const tassel = {
-  // Cord: quadratic bezier from button, curving down-right
-  start:  { x: 256, y: 232 },
-  cp:     { x: 310, y: 248 },
-  end:    { x: 368, y: 318 },
-  cordWidth: 8,
-  // Ball at the end
-  ballCx: 368,
-  ballCy: 318,
-  ballR:  14,
-}
-
-// ── Build SVG ────────────────────────────────────────────────────────
-function buildSVG() {
-  const parts = []
-
-  parts.push(
-    `<svg width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" xmlns="http://www.w3.org/2000/svg">`
-  )
-
-  // Background — indigo rounded square
-  parts.push(`<rect width="${SIZE}" height="${SIZE}" rx="${RADIUS}" fill="${C.indigo}"/>`)
-
-  // Cap base (drawn first so mortarboard overlaps on top)
-  parts.push(
-    `<path d="M ${cap.leftTop.x} ${cap.leftTop.y} ` +
-    `L ${cap.leftBot.x} ${cap.leftBot.y} ` +
-    `C ${cap.cp1.x} ${cap.cp1.y}, ${cap.cp2.x} ${cap.cp2.y}, ${cap.rightBot.x} ${cap.rightBot.y} ` +
-    `L ${cap.rightTop.x} ${cap.rightTop.y} Z" ` +
-    `fill="${C.white}"/>`
-  )
-
-  // Mortarboard (rhombus, filled white)
-  parts.push(
-    `<path d="M ${mb.left.x} ${mb.left.y} ` +
-    `L ${mb.top.x} ${mb.top.y} ` +
-    `L ${mb.right.x} ${mb.right.y} ` +
-    `L ${mb.bottom.x} ${mb.bottom.y} Z" ` +
-    `fill="${C.white}"/>`
-  )
-
-  // Button (indigo circle at center of mortarboard — looks like a cutout)
-  parts.push(
-    `<circle cx="${button.cx}" cy="${button.cy}" r="${button.r}" fill="${C.indigo}"/>`
-  )
-
-  // Tassel cord (amber, curved)
-  parts.push(
-    `<path d="M ${tassel.start.x} ${tassel.start.y} ` +
-    `Q ${tassel.cp.x} ${tassel.cp.y}, ${tassel.end.x} ${tassel.end.y}" ` +
-    `stroke="${C.amber}" stroke-width="${tassel.cordWidth}" ` +
-    `stroke-linecap="round" fill="none"/>`
-  )
-
-  // Tassel ball (amber circle at end of cord)
-  parts.push(
-    `<circle cx="${tassel.ballCx}" cy="${tassel.ballCy}" r="${tassel.ballR}" fill="${C.amber}"/>`
-  )
-
-  parts.push(`</svg>`)
-  return parts.join('\n')
-}
-
-// ── Generate files ───────────────────────────────────────────────────
-const svg = buildSVG()
-const svgPath = join(appDir, 'icon.svg')
-writeFileSync(svgPath, svg, 'utf-8')
-console.log(`✓ SVG saved: ${svgPath}`)
-
-// PNG 512×512 — main favicon
-const pngPath = join(appDir, 'icon.png')
-await sharp(Buffer.from(svg))
-  .png()
-  .toFile(pngPath)
-console.log(`✓ PNG saved: ${pngPath}`)
-
-// Apple touch icon 180×180
-const applePath = join(appDir, 'apple-icon.png')
-await sharp(Buffer.from(svg))
-  .resize(180, 180)
-  .png()
-  .toFile(applePath)
-console.log(`✓ Apple touch icon saved: ${applePath}`)
-
-// Copies in public/ for direct URL access
-mkdirSync(publicDir, { recursive: true })
-copyFileSync(svgPath, join(publicDir, 'icon.svg'))
-copyFileSync(pngPath, join(publicDir, 'icon.png'))
-copyFileSync(applePath, join(publicDir, 'apple-icon.png'))
-console.log(`✓ Copies saved to public/`)
-
-console.log('\nDone!')
+buildIcons().catch((err) => {
+  console.error('Failed to generate icons:', err);
+  process.exit(1);
+});

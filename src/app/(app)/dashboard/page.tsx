@@ -358,11 +358,11 @@ export default function DashboardPage() {
         <p className="text-sm text-slate-400 py-12 text-center">Preparing academic telemetry...</p>
       ) : (
         /* HUD GRID 12-COLUMNS (8 Left + 4 Right) */
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
           {/* ============================================================== */}
           {/* LEFT COLUMN (8 COL): INTERACTIVE HEURISTICS & CRITICAL RADAR    */}
           {/* ============================================================== */}
-          <div className="space-y-6 lg:col-span-8">
+          <div className="flex flex-col gap-6 lg:col-span-8">
             {/* 1. INTERACTIVE HEURISTIC EVALUATION ENGINE */}
             <Card className="!p-5 bg-gradient-to-br from-[#0F172A] via-[#0F172A] to-[#131C31] border-slate-800 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-slate-800/80 pb-4">
@@ -484,7 +484,7 @@ export default function DashboardPage() {
             </Card>
 
             {/* 2. CRITICAL ASSIGNMENTS & LMS SUBMISSION RADAR */}
-            <Card className="!p-5 space-y-4">
+            <Card className="!p-5 space-y-4 flex-1 flex flex-col justify-between">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
@@ -509,7 +509,9 @@ export default function DashboardPage() {
               </div>
 
               {criticalTasks.length === 0 ? (
-                <EmptyState text="No critical tasks or pressing deadlines at this time. All systems optimal!" />
+                <div className="flex-1 flex items-center justify-center">
+                  <EmptyState text="No critical tasks or pressing deadlines at this time. All systems optimal!" />
+                </div>
               ) : (
                 <div className="space-y-2.5">
                   {criticalTasks.map((task) => {
@@ -616,11 +618,11 @@ export default function DashboardPage() {
           </div>
 
           {/* ============================================================== */}
-          {/* RIGHT COLUMN (4 COL): CONTEXT HUD, SIMERU & DPA RADAR           */}
+          {/* RIGHT COLUMN (4 COL): CONTEXT HUD, SIMERU & ATTENDANCE RADAR    */}
           {/* ============================================================== */}
-          <div className="space-y-6 lg:col-span-4">
+          <div className="flex flex-col gap-6 lg:col-span-4">
             {/* 1. SIMERU HUD - TODAY'S CLASSES */}
-            <Card className="!p-4 space-y-3">
+            <Card className="!p-4 space-y-3 flex-1 flex flex-col justify-between">
               <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
                 <div className="flex items-center gap-1.5">
                   <Calendar size={16} className="text-blue-400" />
@@ -637,7 +639,7 @@ export default function DashboardPage() {
               </div>
 
               {classesToday.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-4 text-center">
+                <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-4 text-center">
                   <p className="text-xs font-bold text-slate-200">No Classes Today ☕</p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
                     No scheduled lectures today. Ideal window for project progress or deep learning.
@@ -746,59 +748,81 @@ export default function DashboardPage() {
                 </div>
               )}
             </Card>
-
-            {/* 3. DPA ADVISOR MILESTONE (3X PER SEMESTER) */}
-            <Card className="!p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <div className="flex items-center gap-1.5">
-                  <GraduationCap size={16} className="text-blue-400" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                    Academic Advisor (DPA) Milestones
-                  </h3>
-                </div>
-                <span className="text-[11px] font-semibold text-slate-400 font-mono tabular-nums">
-                  {dpaGuidances.filter((d) => d.is_completed).length}/3 Completed
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {[1, 2, 3].map((num) => {
-                  const record = dpaGuidances.find((d) => d.meeting_number === num);
-                  const isDone = record?.is_completed ?? false;
-
-                  return (
-                    <div
-                      key={num}
-                      onClick={() => toggleDpaMeeting(num, isDone)}
-                      className={`flex items-start gap-2.5 rounded-lg border p-2 cursor-pointer transition ${
-                        isDone
-                          ? "border-emerald-500/30 bg-emerald-950/40 text-emerald-300"
-                          : "border-slate-800 bg-[#0B1120] text-slate-300 hover:border-slate-700"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isDone}
-                        onChange={() => {}}
-                        className="mt-0.5 rounded text-emerald-500 focus:ring-0 cursor-pointer"
-                      />
-                      <div className="min-w-0 flex-1 text-xs">
-                        <p className={`font-semibold text-[11px] ${isDone ? "line-through opacity-80" : ""}`}>
-                          {DEFAULT_DPA_TOPICS[num - 1]}
-                        </p>
-                        <p className="text-[10px] text-slate-400 font-mono tabular-nums">
-                          {record?.guidance_date
-                            ? format(new Date(record.guidance_date), "d MMM yyyy", { locale: enUS })
-                            : "Not yet scheduled"}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
           </div>
         </div>
+      )}
+
+      {/* BARIS 2: FULL-WIDTH ACADEMIC ADVISOR (DPA) MILESTONES (3 COLUMNS HORIZONTAL) */}
+      {!loading && (
+        <Card className="!p-5 space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                <GraduationCap size={16} />
+              </span>
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100">
+                  Academic Advisor (DPA) Milestones
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Mandatory 3-stage semester academic advisory checkpoints (KRS, Mid-Term, Final Evaluation)
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="text-xs font-mono tabular-nums font-semibold text-slate-300">
+                {dpaGuidances.filter((d) => d.is_completed).length} / 3 Completed
+              </span>
+              <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
+                <div
+                  className="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300"
+                  style={{ width: `${Math.round((dpaGuidances.filter((d) => d.is_completed).length / 3) * 100)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+            {[1, 2, 3].map((num) => {
+              const record = dpaGuidances.find((d) => d.meeting_number === num);
+              const isDone = record?.is_completed ?? false;
+
+              return (
+                <div
+                  key={num}
+                  onClick={() => toggleDpaMeeting(num, isDone)}
+                  className={`h-full flex flex-col justify-between rounded-xl border p-3.5 cursor-pointer transition ${
+                    isDone
+                      ? "border-emerald-500/30 bg-emerald-950/40 text-emerald-300"
+                      : "border-slate-800 bg-[#0B1120] text-slate-300 hover:border-slate-700"
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={isDone}
+                      onChange={() => {}}
+                      className="mt-0.5 rounded text-emerald-500 focus:ring-0 cursor-pointer"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className={`font-semibold text-xs leading-snug ${isDone ? "line-through opacity-80" : "text-slate-100"}`}>
+                        {DEFAULT_DPA_TOPICS[num - 1]}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400">Schedule:</span>
+                    <span className="font-mono tabular-nums text-slate-300">
+                      {record?.guidance_date
+                        ? format(new Date(record.guidance_date), "d MMM yyyy", { locale: enUS })
+                        : "Not yet scheduled"}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
       )}
 
       {/* FULL-WIDTH EXECUTIVE ACADEMIC BANNER (Deep Oxford Navy #0B1120) */}
