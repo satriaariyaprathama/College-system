@@ -33,40 +33,106 @@ Sistem ditransformasikan ke dalam 5 modul pilar mandiri yang terpadu secara holi
 ```
 
 ### 1. Command Center (`/dashboard`)
-- **Interactive Heuristic Engine**: Algoritma skor kesehatan akademik waktu nyata ($0 - 100$) berbasis bukti telemetri.
+- **Hybrid Heuristic + AI Strategist**: Mesin heuristik deterministik (`src/lib/heuristic.ts`) menghitung skor kesehatan akademik (`0–100`) secara instan (0 token) dan menyuplai `/api/pulse`, dilengkapi tombol on-demand **"Analisis Strategis AI"** untuk menyusun prioritas aksi konkret minggu ini.
 - **Snapshot Time-Travel Simulator**: Pengguna dapat melompat mundur/maju tanggal (`<`, `>`, `Hari Ini`) untuk menginspeksi kondisi masa lalu atau mensimulasikan dampak beban tugas di masa mendatang.
 - **Critical Action Radar**: Peringatan otomatis tugas E-Learning berdeadline $\le 48$ jam yang belum berstatus `submitted`.
 - **Today's Classes SIMERU HUD**: Jadwal kuliah hari ini lengkap dengan ruang lab, jam, tautan cepat Moodle, grup WhatsApp, dan pintasan absensi.
-- **Full-Width Executive Academic Banner & SKS Fallback**: Banner footer horizontal modern yang merangkum SKS aktif, mata kuliah terjadwal, retensi catatan kuliah, serta progres kelulusan sarjana ($X / 144 \text{ SKS}$) dengan progress bar bergradasi elegan serta sistem fallback cerdas anti-angka 0 pada semester baru.
+- **Full-Width Executive Academic Banner & SKS Fallback**: Banner footer horizontal modern yang merangkum SKS aktif, mata kuliah terjadwal, retensi catatan kuliah, kuota Belajar Mandiri mingguan, serta progres kelulusan sarjana ($X / 144 \text{ SKS}$).
 
 ### 2. Academics & SIMERU Operations (`/academics`)
 - **Master Jadwal & SIMERU**: Pengelolaan jadwal kuliah berulang (Senin–Minggu), bobot SKS, dosen pengampu, ruang kelas, link grup WhatsApp, dan direct link Moodle E-Learning.
 - **Radar Presensi 75% UAD**: Standar 14 pertemuan. Ambang batas maksimal 3 kali absen ($14 \times 0.25 = 3.5 \rightarrow 3$). Dilengkapi alarm otomatis *"Cekal UAS"* jika $\ge 4$ kali tidak hadir, counter cepat $\pm 1$ presensi, serta status aman/waspada/bahaya.
-- **Catatan Kuliah Terstruktur**: Dokumentasi materi per pertemuan yang terhubung langsung ke mata kuliah dan proyek terkait.
+- **Catatan Kuliah Terstruktur**: Dokumentasi materi per pertemuan yang terhubung langsung ke mata kuliah dan proyek terkait, termasuk pencatatan `unclear_points` yang masuk ke Study Deck.
 
-### 3. Task & Submission Pipeline (`/tasks`)
+### 3. Study Deck & AI Copilot (`/learning`)
+- **Weekly Self-Study Quota Tracker**: Pelacakan jam belajar mandiri mingguan per mata kuliah (`course_study_sessions`) dengan target SKS/minggu dan jendela WIB (`Asia/Jakarta`).
+- **Antrean Materi Belum Paham**: Mengumpulkan `unclear_points` dari catatan kuliah untuk diselesaikan melalui sesi belajar terstruktur.
+- **AI Study Copilot**: Tombol on-demand **"Bedah dengan AI"** yang menghasilkan (a) penjelasan konsep ramah mahasiswa S1 Sistem Informasi, (b) analogi praktis, dan (c) checklist rencana belajar mandiri 2 jam.
+
+### 4. Task & Submission Pipeline (`/tasks`)
+- **AI Smart Task Parser**: Kotak *"Tempel Info Tugas (WA / Moodle)"* di modal Tugas untuk mengekstrak teks pengumuman menjadi `title`, `course_id`, `source`, `priority`, `due_date` (format lokal WIB bebas bug geser jam), dan `description` otomatis.
 - **Multi-View Modes**: Tampilan List, Kanban (5 kolom), dan Kalender Bulanan.
 - **4-Stage Submission Pipeline**: 
   `not_started` (Belum Mulai) $\rightarrow$ `drafting` (Pengerjaan) $\rightarrow$ `ready_to_upload` (File Siap) $\rightarrow$ `submitted` (Sudah Terunggah ke LMS).
 - **Direct Link & Filter**: Pemfilteran berdasarkan semester, status pengerjaan, dan mata kuliah SIMERU.
 
-### 4. Projects, Skills & Portfolio Showcase (`/projects`)
+### 5. Projects, Skills & Portfolio Showcase (`/projects`)
 - **Project Lifecycle Tracking**: Mengelola ide, perencanaan, pengerjaan, hingga penyelesaian proyek riil.
 - **Self-Learning Matrix**: Pelacak penguasaan keahlian mandiri di luar kurikulum kelas.
 - **Portfolio Showcase**: Kurasi otomatis karya-karya terbaik mahasiswa (`portfolio_status = yes/maybe`) yang siap dipresentasikan ke industri atau klien.
 
-### 5. Plan, Review & Academic Timeline (`/review`)
+### 6. Plan, Review & Academic Timeline (`/review`)
 - **Dual-Panel Planning & Review (Berdampingan)**:
   - *Weekly Dual-Panel*: Target Awal Minggu (Senin Pagi) berdampingan langsung dengan Evaluasi Capaian Akhir Minggu (Minggu Malam).
   - *Monthly Dual-Panel*: Target Awal Bulan (Fokus, Akademik, Proyek) berdampingan langsung dengan Evaluasi Hasil Sebulan.
-- **Mind Map Kompas Semester**: Visualisasi bento/mind map interaktif penentu arah semester (Center node fokus inti + 4 cabang satelit: Akademik/IPK, Skill Belajar Mandiri, Karya Portofolio, dan Disiplin Presensi/DPA).
-- **Academic Graduation Simulator (8 Semester Sarjana S1)**: Kartu 8 semester interaktif yang dapat disesuaikan target SKS dan target IPK per semester dengan perhitungan kumulatif dinamis menuju 144 SKS kelulusan.
-- **Rich Semester Retrospective**: Evaluasi pencapaian akademik semester, pertumbuhan skill & karya portofolio, serta evaluasi solusi.
-- **3x Milestone Bimbingan DPA UAD**:
-  1. *Bimbingan 1*: Perwalian KRS & Rencana Studi Awal Semester.
-  2. *Bimbingan 2*: Evaluasi Tengah Semester (Pasca-UTS) & Capaian Belajar.
-  3. *Bimbingan 3*: Evaluasi Akhir Semester, Hasil UAS & Refleksi IPK.
-- **Kalender & Milestone Akademik**: Timeline visual jadwal UTS, UAS, KRS, pembayaran cicilan SPP, dan libur resmi universitas.
+- **Mind Map Kompas Semester**: Visualisasi bento/mind map interaktif penentu arah semester.
+- **Academic Graduation Simulator (8 Semester Sarjana S1)**: Kartu 8 semester interaktif dengan perhitungan kumulatif dinamis menuju 144 SKS kelulusan.
+- **Rich Semester Retrospective**, **3x Milestone Bimbingan DPA UAD**, & **Kalender Akademik**.
+
+---
+
+## 🤖 Arsitektur AI Multi-Provider BYOK & Bilingual (ID/EN)
+
+- **Multi-Provider BYOK (`src/lib/aiService.ts`)**: Mendukung **Google Gemini `v1beta`** (fallback otomatis `gemini-2.5-flash-lite` $\rightarrow$ `gemini-2.0-flash`), **OpenRouter**, dan **Groq**.
+- **Privasi Kunci Lokal**: API Key dikonfigurasi melalui `/settings` dan disimpan eksklusif di `localStorage` browser pengguna (tanpa disimpan di server atau dibundel ke client).
+- **Bilingual (ID/EN)**: Seluruh antarmuka dan fitur AI mendukung pergantian bahasa penuh melalui `LanguageContext` (`src/context/LanguageContext.tsx`) dan kamus `src/lib/i18n.ts`.
+
+---
+
+## 🌐 Ecosystem API & Dual-Path Auth (`src/app/api/`)
+
+Kuliah Hub menyediakan endpoint integrasi untuk **Nexus OS / Activity Tracker** dengan autentikasi *Dual-Path* (`src/lib/api-auth.ts`):
+1. `GET /api/active-courses`: Daftar mata kuliah aktif beserta kuota belajar mingguan.
+2. `GET / POST /api/study-sessions`: Mengambil atau mencatat sesi belajar mandiri (`source: "manual" | "activity_tracker"`).
+3. `GET /api/pulse`: Ringkasan telemetri kesehatan akademik deterministik (`computeAcademicHeuristic`) dan metrik kuota belajar.
+
+**Dual-Path Authentication**:
+- `Authorization: Bearer <Supabase JWT>`
+- `x-ecosystem-key` (atau `Bearer <ECOSYSTEM_API_KEY>`) dipasangkan dengan `SUPABASE_SERVICE_ROLE_KEY` + `ECOSYSTEM_USER_ID` di server
+- Browser session cookies (SSR)
+
+---
+
+## 📁 Struktur Direktori `src/` Aktual
+
+```text
+src/
+├── proxy.ts                      # Next.js 16 proxy middleware (Supabase session refresh)
+├── app/
+│   ├── globals.css               # Tailwind v4 @theme inline & palet Custom Executive Dark
+│   ├── layout.tsx                # Root layout & providers
+│   ├── login/page.tsx            # Halaman autentikasi
+│   ├── (app)/
+│   │   ├── dashboard/page.tsx    # Command Center & Hybrid AI Strategist
+│   │   ├── academics/page.tsx    # Jadwal SIMERU, Presensi 75%, Catatan Kuliah
+│   │   ├── learning/page.tsx     # Study Deck & AI Study Copilot
+│   │   ├── tasks/page.tsx        # Task Pipeline & AI Smart Parser
+│   │   ├── projects/page.tsx     # Projects, Skills & Portfolio
+│   │   ├── review/page.tsx       # Weekly/Monthly/Semester Review & DPA
+│   │   └── settings/page.tsx     # Profil, Portal Kampus, Semester & AI BYOK
+│   └── api/
+│       ├── active-courses/route.ts
+│       ├── pulse/route.ts
+│       └── study-sessions/route.ts
+├── components/
+│   ├── AppShell.tsx              # Navigasi sidebar/mobile & language toggle
+│   ├── SemesterContext.tsx       # Konteks semester aktif
+│   └── ui.tsx                    # Komponen UI modular (Button, Badge, Card, Modal, dll.)
+├── context/
+│   ├── LanguageContext.tsx       # State bilingual ID/EN
+│   └── UserPrefsContext.tsx      # Preferensi profil & portal kampus
+└── lib/
+    ├── aiService.ts              # Multi-provider BYOK AI client (Copilot, Parser, Strategist)
+    ├── api-auth.ts               # Dual-path auth & CORS helper untuk Ecosystem API
+    ├── course-colors.ts          # Palet warna mata kuliah
+    ├── date.ts                   # Helper tanggal & deadline aman zona WIB
+    ├── gpa.ts                    # Perhitungan SKS & IPK
+    ├── heuristic.ts              # Mesin evaluasi heuristik deterministik (0–100)
+    ├── i18n.ts                   # Kamus bilingual ID/EN
+    ├── types.ts                  # Definisi tipe TypeScript domain akademik
+    ├── utils.ts                  # Utilitas umum & sanitizeUrl
+    └── supabase/                 # Client, server, dan middleware Supabase SSR
+```
 
 ---
 

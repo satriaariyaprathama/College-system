@@ -29,6 +29,7 @@ import type {
 } from "@/lib/types";
 import type { I18nDictionary, Lang } from "@/lib/i18n";
 import { formatMonthLabel, isPastDeadline, parseDeadline, toDateTimeLocalInput } from "@/lib/date";
+import { AiServiceError, parseTaskFromText } from "@/lib/aiService";
 import {
   Plus,
   Pencil,
@@ -40,6 +41,8 @@ import {
   ChevronRight,
   ExternalLink,
   UploadCloud,
+  Sparkles,
+  Loader2,
 } from "lucide-react";
 
 const STATUS_IDS: TaskStatus[] = ["inbox", "planned", "in_progress", "review", "done"];
@@ -102,6 +105,8 @@ export default function TasksPage() {
   const [showDone, setShowDone] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [rawTaskText, setRawTaskText] = useState("");
+  const [parsingTask, setParsingTask] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [month, setMonth] = useState(() => {
     const d = new Date();
@@ -173,11 +178,13 @@ export default function TasksPage() {
 
   function openCreate() {
     setForm(emptyForm);
+    setRawTaskText("");
     setModalOpen(true);
   }
 
   function openEdit(taskItem: Task) {
     const matched = resolveTaskCourse(taskItem, courses);
+    setRawTaskText("");
     setForm({
       id: taskItem.id,
       title: taskItem.title,
@@ -193,6 +200,45 @@ export default function TasksPage() {
       project_id: taskItem.project_id ?? "",
     });
     setModalOpen(true);
+  }
+
+  async function handleParseTaskWithAi() {
+    if (!rawTaskText.trim()) {
+      toast.error(t.ai.parser.emptyInputToast);
+      return;
+    }
+    setParsingTask(true);
+    try {
+      const parsed = await parseTaskFromText({
+        rawText: rawTaskText,
+        courses,
+        lang,
+      });
+      const matchedCourse = parsed.course_id
+        ? courses.find((c) => c.id === parsed.course_id)
+        : undefined;
+      setForm((prev) => ({
+        ...prev,
+        title: parsed.title || prev.title,
+        course_id: matchedCourse ? matchedCourse.id : prev.course_id,
+        course: matchedCourse ? matchedCourse.name : prev.course,
+        source: parsed.source,
+        priority: parsed.priority,
+        due_date: parsed.due_date || prev.due_date,
+        description: parsed.description || prev.description,
+      }));
+      toast.success(t.ai.parser.parsedSuccessToast);
+    } catch (err) {
+      if (err instanceof AiServiceError && err.code === "NO_API_KEY") {
+        toast.error(t.ai.noKeyHint);
+      } else {
+        toast.error(
+          `${t.ai.genericError}: ${err instanceof Error ? err.message : ""}`
+        );
+      }
+    } finally {
+      setParsingTask(false);
+    }
   }
 
   async function saveTask(e: React.FormEvent) {
@@ -402,6 +448,48 @@ export default function TasksPage() {
         title={form.id ? t.tasks.modalEditTitle : t.tasks.modalCreateTitle}
       >
         <form onSubmit={saveTask} className="space-y-3">
+          {!form.id && (
+            <div className="rounded-xl border border-violet-500/30 bg-violet-950/20 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-violet-200 flex items-center gap-1.5">
+                    <Sparkles size={13} className="text-violet-400 shrink-0" />
+                    {t.ai.parser.sectionTitle}
+                  </p>
+                  <p className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                    {t.ai.parser.sectionDesc}
+                  </p>
+                </div>
+              </div>
+              <Textarea
+                rows={2}
+                value={rawTaskText}
+                onChange={(e) => setRawTaskText(e.target.value)}
+                placeholder={t.ai.parser.placeholder}
+                className="!text-xs"
+              />
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleParseTaskWithAi}
+                  disabled={parsingTask}
+                  className="!text-xs !py-1 !px-2.5 border-violet-500/40 bg-violet-900/30 text-violet-100 hover:bg-violet-800/50"
+                >
+                  {parsingTask ? (
+                    <>
+                      <Loader2 size={12} className="animate-spin" /> {t.ai.parser.parsingBtn}
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={12} className="text-violet-300" /> {t.ai.parser.parseBtn}
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+
           <Field label={t.tasks.fieldTitle}>
             <Input
               value={form.title}

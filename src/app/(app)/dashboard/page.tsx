@@ -26,6 +26,11 @@ import {
 import { getCourseColor } from "@/lib/course-colors";
 import { getWibMondayKey, getWibSundayKey, parseDeadline } from "@/lib/date";
 import { sanitizeUrl } from "@/lib/utils";
+import {
+  AiServiceError,
+  generateStrategicAnalysis,
+  type StrategicAnalysisResult,
+} from "@/lib/aiService";
 import { addDays, subDays, format } from "date-fns";
 import { enUS, id as idLocale } from "date-fns/locale";
 import {
@@ -33,6 +38,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpenCheck,
+  Bot,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -41,12 +47,14 @@ import {
   Compass,
   ExternalLink,
   GraduationCap,
+  Loader2,
   MapPin,
   MessageCircle,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  X,
 } from "lucide-react";
 
 function getDatabaseDayOfWeek(date: Date): number {
@@ -73,6 +81,9 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
   const [targetDate, setTargetDate] = useState<Date>(() => new Date());
+  const [strategistLoading, setStrategistLoading] = useState(false);
+  const [strategistResult, setStrategistResult] = useState<StrategicAnalysisResult | null>(null);
+  const [strategistError, setStrategistError] = useState<string | null>(null);
 
   const dateLocale = lang === "id" ? idLocale : enUS;
 
@@ -229,6 +240,53 @@ export default function DashboardPage() {
       pct,
     };
   }, [courses, studySessions]);
+
+  async function handleRunStrategist() {
+    setStrategistLoading(true);
+    setStrategistError(null);
+    try {
+      const attendanceRisks = attendanceAlerts.map((c) => {
+        const att = evaluateUadAttendance(c.absent_count, c.total_meetings, lang);
+        return {
+          course: c.name,
+          absentCount: att.absentCount,
+          maxAllowed: att.maxAllowedAbsent,
+          attendancePercent: att.attendancePercent,
+        };
+      });
+      const urgentTasks = criticalTasks.slice(0, 5).map((taskItem) => ({
+        title: taskItem.title,
+        course:
+          courses.find((c) => c.id === taskItem.course_id)?.name ??
+          taskItem.course ??
+          "General",
+        dueDate: taskItem.due_date,
+        source: taskItem.source,
+        submissionState: taskItem.submission_state,
+      }));
+      const res = await generateStrategicAnalysis({
+        heuristicScore: heuristic.score,
+        heuristicStatus: heuristic.status,
+        overdueCount: heuristic.metrics.overdueTasks,
+        pendingUploadsCount: heuristic.metrics.pendingUploads,
+        attendanceRisks,
+        urgentTasks,
+        studyLoggedHours: studyTelemetry.loggedHours,
+        studyTargetHours: studyTelemetry.targetHours,
+        studyPct: studyTelemetry.pct,
+        lang,
+      });
+      setStrategistResult(res);
+    } catch (err) {
+      if (err instanceof AiServiceError && err.code === "NO_API_KEY") {
+        setStrategistError(t.ai.noKeyHint);
+      } else {
+        setStrategistError(err instanceof Error ? err.message : t.ai.genericError);
+      }
+    } finally {
+      setStrategistLoading(false);
+    }
+  }
 
   async function updateSubmissionState(taskId: string, submission_state: SubmissionState) {
     const { error } = await supabase
@@ -491,18 +549,135 @@ export default function DashboardPage() {
 
                   {/* Prescriptive Action Plan */}
                   <div className="mt-4 rounded-xl border border-blue-500/30 bg-blue-950/30 p-3.5 shadow-2xs">
-                    <div className="flex items-start gap-2.5">
-                      <Compass className="text-blue-400 shrink-0 mt-0.5" size={17} />
-                      <div>
-                        <p className="text-xs font-bold text-slate-100">
-                          {t.dashboard.prescriptivePlanLabel}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-300 leading-relaxed font-medium">
-                          {heuristic.prescription}
-                        </p>
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <Compass className="text-blue-400 shrink-0 mt-0.5" size={17} />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-100">
+                            {t.dashboard.prescriptivePlanLabel}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-300 leading-relaxed font-medium">
+                            {heuristic.prescription}
+                          </p>
+                        </div>
                       </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={handleRunStrategist}
+                        disabled={strategistLoading}
+                        className="shrink-0 !text-xs !py-1.5 !px-3 border-violet-500/40 bg-violet-950/40 text-violet-200 hover:bg-violet-900/60"
+                      >
+                        {strategistLoading ? (
+                          <>
+                            <Loader2 size={13} className="animate-spin" />{" "}
+                            {t.ai.strategist.analyzingBtn}
+                          </>
+                        ) : (
+                          <>
+                            <Bot size={13} className="text-violet-400" />{" "}
+                            {strategistResult
+                              ? t.ai.strategist.refreshBtn
+                              : t.ai.strategist.analyzeBtn}
+                          </>
+                        )}
+                      </Button>
                     </div>
                   </div>
+
+                  {/* Hybrid AI Strategist Output Panel */}
+                  {strategistError && (
+                    <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-950/25 p-3 text-xs text-rose-200 flex items-center justify-between gap-2">
+                      <div>
+                        <span>{strategistError}</span>{" "}
+                        <Link href="/settings" className="underline text-blue-300 font-semibold ml-1">
+                          {t.ai.goToSettings}
+                        </Link>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setStrategistError(null)}
+                        className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                        aria-label={t.ai.strategist.dismissBtn}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  )}
+
+                  {strategistResult && (
+                    <div className="mt-3 rounded-xl border border-violet-500/35 bg-violet-950/20 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Bot size={15} className="text-violet-400 shrink-0" />
+                          <p className="text-xs font-bold text-violet-200 truncate">
+                            {t.ai.strategist.panelTitle}
+                          </p>
+                          <Badge color="indigo">{strategistResult.model}</Badge>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setStrategistResult(null)}
+                          className="text-slate-400 hover:text-slate-200 cursor-pointer shrink-0"
+                          aria-label={t.ai.strategist.dismissBtn}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+
+                      {strategistResult.headline && (
+                        <p className="text-xs font-medium text-slate-200 leading-relaxed">
+                          {strategistResult.headline}
+                        </p>
+                      )}
+
+                      {strategistResult.priorities.length > 0 && (
+                        <div className="space-y-1.5">
+                          {strategistResult.priorities.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="rounded-lg border border-slate-800 bg-[#0B1120]/80 px-2.5 py-2 text-xs flex items-start gap-2"
+                            >
+                              <Badge
+                                color={
+                                  item.urgency === "high"
+                                    ? "red"
+                                    : item.urgency === "medium"
+                                    ? "amber"
+                                    : "zinc"
+                                }
+                              >
+                                {item.urgency === "high"
+                                  ? t.ai.strategist.urgencyHigh
+                                  : item.urgency === "medium"
+                                  ? t.ai.strategist.urgencyMedium
+                                  : t.ai.strategist.urgencyLow}
+                              </Badge>
+                              <div className="min-w-0 flex-1">
+                                <p className="font-semibold text-slate-100 leading-snug">
+                                  {item.action}
+                                </p>
+                                {item.reason && (
+                                  <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                                    {item.reason}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {strategistResult.studyFocus && (
+                        <div className="rounded-lg border border-cyan-500/25 bg-cyan-950/20 px-2.5 py-2 text-[11px] text-cyan-100">
+                          <span className="font-bold text-cyan-300">
+                            {t.ai.strategist.studyFocusLabel}:{" "}
+                          </span>
+                          {strategistResult.studyFocus}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Evidence Telemetry */}
                   <div className="mt-4">

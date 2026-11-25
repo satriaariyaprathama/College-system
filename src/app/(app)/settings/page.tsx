@@ -17,9 +17,30 @@ import {
   Input,
   Modal,
   PageHeader,
+  Select,
   useToast,
 } from "@/components/ui";
-import { Plus, Pencil, Trash2, Star, User, Compass, ExternalLink } from "lucide-react";
+import {
+  DEFAULT_PROVIDER_MODELS,
+  getAiConfig,
+  saveAiConfig,
+  testAiConnection,
+  type AiConfig,
+  type AiProvider,
+} from "@/lib/aiService";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Star,
+  User,
+  Compass,
+  ExternalLink,
+  Bot,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+} from "lucide-react";
 
 const emptyForm = {
   id: "" as string | null,
@@ -54,6 +75,49 @@ export default function SettingsPage() {
   // Campus Portals Form State
   const [portalLabel, setPortalLabel] = useState("");
   const [portalUrl, setPortalUrl] = useState("");
+
+  // AI BYOK State
+  const [aiConfig, setAiConfig] = useState<AiConfig>({
+    provider: "gemini",
+    apiKeys: { gemini: "", openrouter: "", groq: "" },
+    models: {},
+  });
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [testingAi, setTestingAi] = useState(false);
+
+  useEffect(() => {
+    setAiConfig(getAiConfig());
+  }, []);
+
+  function handleSaveAiConfig(e: React.FormEvent) {
+    e.preventDefault();
+    saveAiConfig(aiConfig);
+    toast.success(t.ai.settings.savedToast);
+  }
+
+  function handleClearAiKey() {
+    const next: AiConfig = {
+      ...aiConfig,
+      apiKeys: { ...aiConfig.apiKeys, [aiConfig.provider]: "" },
+    };
+    setAiConfig(next);
+    saveAiConfig(next);
+    toast.info(t.ai.settings.clearedToast);
+  }
+
+  async function handleTestAi() {
+    saveAiConfig(aiConfig);
+    setTestingAi(true);
+    try {
+      const res = await testAiConnection();
+      toast.success(t.ai.settings.testSuccess(res.provider, res.model));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t.ai.genericError;
+      toast.error(`${t.ai.settings.testError}: ${msg}`);
+    } finally {
+      setTestingAi(false);
+    }
+  }
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
@@ -332,6 +396,116 @@ export default function SettingsPage() {
             ))}
           </div>
         )}
+      </Card>
+
+      {/* AI Assistant (BYOK — Multi-Provider) */}
+      <Card className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-800/80 pb-3">
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400 border border-violet-500/30">
+              <Bot size={15} />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-slate-100">{t.ai.settings.cardTitle}</h2>
+              <p className="text-xs text-slate-400">{t.ai.settings.cardDesc}</p>
+            </div>
+          </div>
+          <Badge color={aiConfig.apiKeys[aiConfig.provider]?.trim() ? "emerald" : "zinc"}>
+            {aiConfig.apiKeys[aiConfig.provider]?.trim()
+              ? t.ai.settings.statusConfigured
+              : t.ai.settings.statusNotSet}
+          </Badge>
+        </div>
+
+        <form onSubmit={handleSaveAiConfig} className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t.ai.settings.providerLabel}>
+              <Select
+                value={aiConfig.provider}
+                onChange={(e) =>
+                  setAiConfig({
+                    ...aiConfig,
+                    provider: e.target.value as AiProvider,
+                  })
+                }
+              >
+                <option value="gemini">Google Gemini (v1beta · 2.5-flash-lite → 2.0-flash)</option>
+                <option value="openrouter">OpenRouter (Multi-Model)</option>
+                <option value="groq">Groq (Llama 3.3 Fast Inference)</option>
+              </Select>
+            </Field>
+
+            <Field label={t.ai.settings.modelLabel}>
+              <Input
+                value={aiConfig.models[aiConfig.provider] ?? ""}
+                onChange={(e) =>
+                  setAiConfig({
+                    ...aiConfig,
+                    models: {
+                      ...aiConfig.models,
+                      [aiConfig.provider]: e.target.value,
+                    },
+                  })
+                }
+                placeholder={`${t.ai.settings.modelPlaceholder} (${DEFAULT_PROVIDER_MODELS[aiConfig.provider]})`}
+              />
+            </Field>
+          </div>
+
+          <Field label={t.ai.settings.apiKeyLabel}>
+            <div className="relative">
+              <Input
+                type={showApiKey ? "text" : "password"}
+                value={aiConfig.apiKeys[aiConfig.provider] ?? ""}
+                onChange={(e) =>
+                  setAiConfig({
+                    ...aiConfig,
+                    apiKeys: {
+                      ...aiConfig.apiKeys,
+                      [aiConfig.provider]: e.target.value,
+                    },
+                  })
+                }
+                placeholder={t.ai.settings.apiKeyPlaceholder}
+                className="pr-10 font-mono text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => setShowApiKey((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                aria-label="Toggle API Key visibility"
+              >
+                {showApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </Field>
+
+          <div className="flex items-start gap-2 rounded-lg border border-emerald-500/20 bg-emerald-950/20 px-3 py-2 text-[11px] text-emerald-200/90">
+            <ShieldCheck size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+            <span>{t.ai.settings.byokNotice}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleTestAi}
+                disabled={testingAi || !aiConfig.apiKeys[aiConfig.provider]?.trim()}
+              >
+                {testingAi ? t.ai.settings.testingBtn : t.ai.settings.testBtn}
+              </Button>
+              {aiConfig.apiKeys[aiConfig.provider]?.trim() && (
+                <Button type="button" variant="danger" onClick={handleClearAiKey}>
+                  {t.ai.settings.clearBtn}
+                </Button>
+              )}
+            </div>
+            <Button type="submit" className="w-full sm:w-auto">
+              {t.ai.settings.saveBtn}
+            </Button>
+          </div>
+        </form>
       </Card>
 
       {/* Semester Catalog */}

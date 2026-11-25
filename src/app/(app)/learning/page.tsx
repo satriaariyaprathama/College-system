@@ -21,15 +21,22 @@ import {
 } from "@/components/ui";
 import { getCourseColor } from "@/lib/course-colors";
 import { getWibDateKey, getWibDayOfWeek, getWibMondayKey, getWibSundayKey } from "@/lib/date";
+import {
+  analyzeUnclearPoint,
+  AiServiceError,
+  type StudyCopilotResult,
+} from "@/lib/aiService";
 import type { Course, CourseStudySession, LectureNote } from "@/lib/types";
 import {
   AlertTriangle,
   ArrowRight,
   BookOpenCheck,
+  Bot,
   CheckCircle2,
   Clock,
   Flame,
   HelpCircle,
+  Loader2,
   Plus,
   Sparkles,
   Trash2,
@@ -66,6 +73,42 @@ export default function StudyFlightDeckPage() {
   const [form, setForm] = useState(emptySessionForm);
   const [saving, setSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // AI Study Copilot state
+  const { lang } = useLanguage();
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotNote, setCopilotNote] = useState<LectureNote | null>(null);
+  const [copilotCourseName, setCopilotCourseName] = useState("");
+  const [copilotResult, setCopilotResult] = useState<StudyCopilotResult | null>(null);
+  const [copilotError, setCopilotError] = useState<string | null>(null);
+
+  async function handleAnalyzeWithAi(note: LectureNote, courseName: string) {
+    if (!note.unclear_points?.trim()) return;
+    setCopilotNote(note);
+    setCopilotCourseName(courseName);
+    setCopilotResult(null);
+    setCopilotError(null);
+    setCopilotOpen(true);
+    setCopilotLoading(true);
+    try {
+      const res = await analyzeUnclearPoint({
+        courseName,
+        topic: note.topic,
+        unclearPoints: note.unclear_points,
+        lang,
+      });
+      setCopilotResult(res);
+    } catch (err) {
+      if (err instanceof AiServiceError && err.code === "NO_API_KEY") {
+        setCopilotError(t.ai.noKeyHint);
+      } else {
+        setCopilotError(err instanceof Error ? err.message : t.ai.genericError);
+      }
+    } finally {
+      setCopilotLoading(false);
+    }
+  }
 
   const weekStart = useMemo(() => getWibMondayKey(), []);
   const weekEnd = useMemo(() => getWibSundayKey(), []);
@@ -680,7 +723,16 @@ export default function StudyFlightDeckPage() {
                     <p className="text-xs text-amber-100/90 leading-relaxed">
                       {note.unclear_points}
                     </p>
-                    <div className="flex justify-end pt-1">
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                      <Button
+                        variant="ghost"
+                        onClick={() =>
+                          handleAnalyzeWithAi(note, courseObj?.name ?? note.course)
+                        }
+                        className="!text-[11px] !py-1 !px-2.5 border border-violet-500/30 bg-violet-950/30 text-violet-200 hover:bg-violet-900/50"
+                      >
+                        <Bot size={12} className="text-violet-400" /> {t.ai.copilot.analyzeBtn}
+                      </Button>
                       <Button
                         variant="secondary"
                         onClick={() => openLogModal({ courseId: courseObj?.id, note })}
@@ -907,6 +959,107 @@ export default function StudyFlightDeckPage() {
           if (confirmDeleteId) await deleteSession(confirmDeleteId);
         }}
       />
+
+      {/* AI Study Copilot Modal (Opsi A) */}
+      <Modal
+        open={copilotOpen}
+        onClose={() => setCopilotOpen(false)}
+        title={t.ai.copilot.modalTitle}
+      >
+        <div className="space-y-3.5">
+          {copilotNote && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 space-y-1">
+              <p className="text-[11px] font-bold text-amber-300">
+                {copilotCourseName}
+                {copilotNote.topic ? ` · ${copilotNote.topic}` : ""}
+              </p>
+              <p className="text-xs text-amber-100/90 leading-relaxed">
+                {copilotNote.unclear_points}
+              </p>
+            </div>
+          )}
+
+          {copilotLoading && (
+            <div className="flex flex-col items-center justify-center gap-2.5 py-8 text-xs text-slate-300">
+              <Loader2 size={22} className="animate-spin text-violet-400" />
+              <span>{t.ai.copilot.loadingText}</span>
+            </div>
+          )}
+
+          {copilotError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-950/25 p-3.5 text-xs text-rose-200 space-y-2">
+              <p>{copilotError}</p>
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-1 text-blue-300 font-semibold hover:underline"
+              >
+                {t.ai.goToSettings} <ArrowRight size={12} />
+              </Link>
+            </div>
+          )}
+
+          {copilotResult && (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-3 space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-blue-300">
+                  {t.ai.copilot.conceptTitle}
+                </p>
+                <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">
+                  {copilotResult.conceptExplanation}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-3 space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                  {t.ai.copilot.analogyTitle}
+                </p>
+                <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">
+                  {copilotResult.practicalAnalogy}
+                </p>
+              </div>
+
+              {copilotResult.twoHourChecklist.length > 0 && (
+                <div className="rounded-xl border border-violet-500/30 bg-violet-950/15 p-3 space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
+                    {t.ai.copilot.checklistTitle}
+                  </p>
+                  <ul className="space-y-1.5 text-xs text-slate-200">
+                    {copilotResult.twoHourChecklist.map((step, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle2 size={13} className="text-violet-400 shrink-0 mt-0.5" />
+                        <span className="leading-snug">{step}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {t.ai.copilot.poweredBy(copilotResult.provider, copilotResult.model)}
+                </span>
+                <div className="flex items-center justify-end gap-2">
+                  <Button type="button" variant="secondary" onClick={() => setCopilotOpen(false)}>
+                    {t.common.cancel}
+                  </Button>
+                  {copilotNote && (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        const targetNote = copilotNote;
+                        setCopilotOpen(false);
+                        openLogModal({ courseId: targetNote.course_id ?? undefined, note: targetNote });
+                      }}
+                    >
+                      <Sparkles size={13} /> {t.ai.copilot.applyToSessionBtn}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

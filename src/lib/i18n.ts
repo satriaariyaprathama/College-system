@@ -461,6 +461,62 @@ export interface I18nDictionary {
     deleteSemesterDesc: string;
     deleteSemesterBtn: string;
   };
+  ai: {
+    noKeyTitle: string;
+    noKeyHint: string;
+    goToSettings: string;
+    genericError: string;
+    settings: {
+      cardTitle: string;
+      cardDesc: string;
+      providerLabel: string;
+      apiKeyLabel: string;
+      apiKeyPlaceholder: string;
+      modelLabel: string;
+      modelPlaceholder: string;
+      byokNotice: string;
+      saveBtn: string;
+      testBtn: string;
+      testingBtn: string;
+      clearBtn: string;
+      savedToast: string;
+      clearedToast: string;
+      testSuccess: (provider: string, model: string) => string;
+      testError: string;
+      statusConfigured: string;
+      statusNotSet: string;
+    };
+    copilot: {
+      analyzeBtn: string;
+      modalTitle: string;
+      loadingText: string;
+      conceptTitle: string;
+      analogyTitle: string;
+      checklistTitle: string;
+      applyToSessionBtn: string;
+      poweredBy: (provider: string, model: string) => string;
+    };
+    parser: {
+      sectionTitle: string;
+      sectionDesc: string;
+      placeholder: string;
+      parseBtn: string;
+      parsingBtn: string;
+      emptyInputToast: string;
+      parsedSuccessToast: string;
+    };
+    strategist: {
+      analyzeBtn: string;
+      analyzingBtn: string;
+      panelTitle: string;
+      studyFocusLabel: string;
+      dismissBtn: string;
+      refreshBtn: string;
+      urgencyHigh: string;
+      urgencyMedium: string;
+      urgencyLow: string;
+    };
+  };
 }
 
 export const DICTIONARY: Record<Lang, I18nDictionary> = {
@@ -972,6 +1028,62 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       deleteSemesterDesc: "Hapus semester ini? Data terkait (tugas, catatan, mata kuliah) akan dilepaskan tautannya dari semester ini.",
       deleteSemesterBtn: "Ya, Hapus Semester",
     },
+    ai: {
+      noKeyTitle: "API Key AI Belum Diatur",
+      noKeyHint: "Atur API Key (Gemini / OpenRouter / Groq) di halaman Pengaturan untuk menggunakan fitur AI.",
+      goToSettings: "Buka Pengaturan AI",
+      genericError: "Gagal memproses permintaan AI",
+      settings: {
+        cardTitle: "Asisten AI (BYOK — Multi-Provider)",
+        cardDesc: "Simpan API Key Anda secara lokal di browser untuk mengaktifkan Study Copilot, Smart Task Parser, dan Hybrid Strategist.",
+        providerLabel: "Provider AI",
+        apiKeyLabel: "API Key",
+        apiKeyPlaceholder: "Tempel API Key Anda di sini...",
+        modelLabel: "Model Kustom (Opsional)",
+        modelPlaceholder: "Kosongkan untuk model default terbaik",
+        byokNotice: "Keamanan BYOK: Key hanya disimpan di localStorage browser Anda dan dikirim langsung ke endpoint provider pilihan, tidak pernah disimpan di server Kuliah Hub.",
+        saveBtn: "Simpan Konfigurasi AI",
+        testBtn: "Uji Koneksi",
+        testingBtn: "Menguji...",
+        clearBtn: "Hapus Key",
+        savedToast: "Konfigurasi AI berhasil disimpan di browser.",
+        clearedToast: "API Key untuk provider ini dihapus.",
+        testSuccess: (provider, model) => `Koneksi ${provider} aktif (${model}).`,
+        testError: "Koneksi AI gagal",
+        statusConfigured: "Aktif",
+        statusNotSet: "Belum Diatur",
+      },
+      copilot: {
+        analyzeBtn: "Bedah dengan AI",
+        modalTitle: "AI Study Copilot — Bedah Materi",
+        loadingText: "Menyusun penjelasan konsep, analogi, & rencana belajar 2 jam...",
+        conceptTitle: "Penjelasan Konsep",
+        analogyTitle: "Analogi Praktis",
+        checklistTitle: "Checklist Belajar Mandiri (2 Jam)",
+        applyToSessionBtn: "Catat ke Sesi Belajar",
+        poweredBy: (provider, model) => `Ditenagai ${provider} (${model})`,
+      },
+      parser: {
+        sectionTitle: "Tempel Info Tugas (WA / Moodle)",
+        sectionDesc: "AI mengekstrak teks pengumuman menjadi judul, matkul, tenggat WIB, prioritas, dan deskripsi otomatis.",
+        placeholder: "Contoh: [PBO] Tugas 3 buat class diagram dikumpulkan Jumat jam 23.59 di Moodle ya...",
+        parseBtn: "Ekstrak dengan AI",
+        parsingBtn: "Mengekstrak...",
+        emptyInputToast: "Tempel teks pengumuman tugas terlebih dahulu.",
+        parsedSuccessToast: "Info tugas berhasil diekstrak ke formulir!",
+      },
+      strategist: {
+        analyzeBtn: "Analisis Strategis AI",
+        analyzingBtn: "Menganalisis...",
+        panelTitle: "Rekomendasi Strategis AI Minggu Ini",
+        studyFocusLabel: "Fokus Belajar Mandiri",
+        dismissBtn: "Tutup",
+        refreshBtn: "Analisis Ulang",
+        urgencyHigh: "Tinggi",
+        urgencyMedium: "Sedang",
+        urgencyLow: "Rendah",
+      },
+    },
   },
   en: {
     common: {
@@ -1478,6 +1590,62 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       deleteSemesterTitle: "Delete Semester",
       deleteSemesterDesc: "Delete this semester? Linked tasks, notes, and courses will be unlinked from this term.",
       deleteSemesterBtn: "Yes, Delete Semester",
+    },
+    ai: {
+      noKeyTitle: "AI API Key Not Configured",
+      noKeyHint: "Set your API Key (Gemini / OpenRouter / Groq) in Settings to unlock AI features.",
+      goToSettings: "Open AI Settings",
+      genericError: "Failed to process AI request",
+      settings: {
+        cardTitle: "AI Assistant (BYOK — Multi-Provider)",
+        cardDesc: "Store your API Key locally in your browser to power Study Copilot, Smart Task Parser, and Hybrid Strategist.",
+        providerLabel: "AI Provider",
+        apiKeyLabel: "API Key",
+        apiKeyPlaceholder: "Paste your API Key here...",
+        modelLabel: "Custom Model (Optional)",
+        modelPlaceholder: "Leave blank for recommended default",
+        byokNotice: "BYOK Security: Keys are stored strictly in your browser localStorage and sent directly to your chosen provider endpoint — never stored on Kuliah Hub servers.",
+        saveBtn: "Save AI Config",
+        testBtn: "Test Connection",
+        testingBtn: "Testing...",
+        clearBtn: "Clear Key",
+        savedToast: "AI configuration saved locally in browser.",
+        clearedToast: "API Key cleared for this provider.",
+        testSuccess: (provider, model) => `${provider} connection active (${model}).`,
+        testError: "AI connection failed",
+        statusConfigured: "Configured",
+        statusNotSet: "Not Set",
+      },
+      copilot: {
+        analyzeBtn: "Analyze with AI",
+        modalTitle: "AI Study Copilot — Concept Breakdown",
+        loadingText: "Generating concept breakdown, analogy, & 2-hour study checklist...",
+        conceptTitle: "Concept Explanation",
+        analogyTitle: "Practical Analogy",
+        checklistTitle: "2-Hour Self-Study Checklist",
+        applyToSessionBtn: "Log as Study Session",
+        poweredBy: (provider, model) => `Powered by ${provider} (${model})`,
+      },
+      parser: {
+        sectionTitle: "Paste Assignment Info (WA / Moodle)",
+        sectionDesc: "AI extracts messy announcements into title, course, WIB deadline, priority, and description.",
+        placeholder: "Example: [OOP] Assignment 3 class diagram due Friday 23:59 on Moodle...",
+        parseBtn: "Extract with AI",
+        parsingBtn: "Extracting...",
+        emptyInputToast: "Paste assignment announcement text first.",
+        parsedSuccessToast: "Assignment details extracted into form!",
+      },
+      strategist: {
+        analyzeBtn: "AI Strategic Analysis",
+        analyzingBtn: "Analyzing...",
+        panelTitle: "Weekly AI Strategic Priorities",
+        studyFocusLabel: "Self-Study Focus",
+        dismissBtn: "Dismiss",
+        refreshBtn: "Re-analyze",
+        urgencyHigh: "High",
+        urgencyMedium: "Medium",
+        urgencyLow: "Low",
+      },
     },
   },
 };
