@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useUserPrefs } from "@/context/UserPrefsContext";
 import { Badge, Button, Card, Field, Modal, Textarea, Input, useToast } from "@/components/ui";
 import type { SemesterReview, SemesterPlan, Course } from "@/lib/types";
 import {
@@ -81,6 +82,8 @@ export default function SemesterReviewTab() {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId, currentSemester } = useSemesters();
+  const { prefs } = useUserPrefs();
+  const targetGraduationSks = prefs.targetGraduationSks || 144;
 
   const [reviews, setReviews] = useState<SemesterReview[]>([]);
   const [semesterPlan, setSemesterPlan] = useState<SemesterPlan | null>(null);
@@ -254,7 +257,7 @@ export default function SemesterReviewTab() {
         total += customSks[i] || DEFAULT_SEMESTER_SKS[i] || 20;
       }
     }
-    return Math.min(144, total);
+    return Math.min(targetGraduationSks, total);
   }
 
   const grandTotalSks = Object.keys(DEFAULT_SEMESTER_SKS).reduce((sum, key) => {
@@ -726,7 +729,7 @@ export default function SemesterReviewTab() {
               </span>
             </span>
             <span className="text-xs font-semibold text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-md">
-              Target: {grandTotalSks}/144 SKS
+              Target: {grandTotalSks}/{targetGraduationSks} SKS
             </span>
           </div>
         </div>
@@ -785,7 +788,7 @@ export default function SemesterReviewTab() {
                       </span>
                     </p>
                     <p className="mt-1 text-[10px] text-slate-400 truncate">
-                      Cumul: {cumulative}/144
+                      Cumul: {cumulative}/{targetGraduationSks}
                     </p>
                   </div>
 
@@ -1127,7 +1130,7 @@ export default function SemesterReviewTab() {
         <form onSubmit={saveSimulator} className="space-y-4">
           <p className="text-xs text-slate-400">
             Adjust the planned SKS credit allocation and targeted GPA for Semester {selectedSimSemester}.
-            The system dynamically updates your 144-SKS bachelor graduation projection.
+            The system dynamically updates your {targetGraduationSks}-SKS graduation projection.
           </p>
 
           <Field label="Targeted Credit Load (SKS)">

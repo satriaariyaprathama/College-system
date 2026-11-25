@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { useUserPrefs } from "@/context/UserPrefsContext";
 import { Badge, Button, Card, EmptyState, useToast } from "@/components/ui";
 import type {
   Task,
@@ -58,6 +59,7 @@ export default function DashboardPage() {
   const toast = useToast();
   const { currentSemesterId, currentSemester } = useSemesters();
   const { lang, t } = useLanguage();
+  const { prefs } = useUserPrefs();
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -350,7 +352,19 @@ export default function DashboardPage() {
     roadmapSks,
     true
   );
-  const gradProgressPct = Math.min(100, Math.round((cumulativeSks / 144) * 100));
+  const targetSksGoal = prefs.targetGraduationSks || 144;
+  const gradProgressPct = Math.min(100, Math.round((cumulativeSks / targetSksGoal) * 100));
+
+  const institutionParts = [prefs.program, prefs.university].filter(Boolean);
+  const semesterSummary = currentSemester
+    ? `${currentSemester.academic_year} · ${t.common.semesterLabel} ${currentSemester.semester_number}`
+    : t.common.allSemesters;
+  const headerMetaText = [...institutionParts, semesterSummary].join(" · ");
+  const displayFirstName = prefs.fullName ? prefs.fullName.split(" ")[0] : name;
+  const degreeSubtitleText =
+    institutionParts.length > 0
+      ? t.dashboard.degreeSubtitleWithInfo(institutionParts.join(" · "))
+      : t.dashboard.degreeSubtitleDefault;
 
   const isToday =
     format(targetDate, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd");
@@ -365,15 +379,12 @@ export default function DashboardPage() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
               {t.dashboard.liveBadge}
             </span>
-            <span className="text-xs text-slate-400">
-              {t.dashboard.institutionLine} ·{" "}
-              {currentSemester
-                ? `${currentSemester.academic_year} · ${t.common.semesterLabel} ${currentSemester.semester_number}`
-                : t.common.allSemesters}
-            </span>
+            <span className="text-xs text-slate-400">{headerMetaText}</span>
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-100 mt-1">
-            {name ? t.dashboard.welcomeBack(name) : t.dashboard.commandCenterTitle}
+            {displayFirstName
+              ? t.dashboard.welcomeBack(displayFirstName)
+              : t.dashboard.commandCenterTitle}
           </h1>
         </div>
 
@@ -631,8 +642,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="space-y-2.5">
                     {classesToday.map((c) => {
-                      const safeElearning =
-                        sanitizeUrl(c.elearning_url) || "https://elearning.uad.ac.id";
+                      const safeElearning = sanitizeUrl(c.elearning_url);
                       const safeWa = sanitizeUrl(c.whatsapp_group_url);
                       const color = getCourseColor(c.color);
                       return (
@@ -667,26 +677,32 @@ export default function DashboardPage() {
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
-                            <a
-                              href={safeElearning}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="flex-1 rounded-md bg-slate-800/80 py-1 text-center text-[11px] font-semibold text-blue-400 hover:bg-slate-700 flex items-center justify-center gap-1 transition"
-                            >
-                              <ExternalLink size={11} /> {t.dashboard.elearningBtn}
-                            </a>
-                            {safeWa && (
-                              <a
-                                href={safeWa}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="rounded-md bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/60 flex items-center gap-1 transition"
-                              >
-                                <MessageCircle size={11} /> {t.dashboard.waBtn}
-                              </a>
-                            )}
-                          </div>
+                          {(safeElearning || safeWa) && (
+                            <div className="flex items-center gap-1.5">
+                              {safeElearning && (
+                                <a
+                                  href={safeElearning}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="flex-1 rounded-md bg-slate-800/80 py-1 text-center text-[11px] font-semibold text-blue-400 hover:bg-slate-700 flex items-center justify-center gap-1 transition"
+                                >
+                                  <ExternalLink size={11} /> {t.dashboard.elearningBtn}
+                                </a>
+                              )}
+                              {safeWa && (
+                                <a
+                                  href={safeWa}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className={`rounded-md bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/60 flex items-center justify-center gap-1 transition ${
+                                    !safeElearning ? "flex-1" : ""
+                                  }`}
+                                >
+                                  <MessageCircle size={11} /> {t.dashboard.waBtn}
+                                </a>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -886,9 +902,9 @@ export default function DashboardPage() {
                           ))}
                         </select>
 
-                        {courseObj?.elearning_url && (
+                        {courseObj?.elearning_url && sanitizeUrl(courseObj.elearning_url) && (
                           <a
-                            href={sanitizeUrl(courseObj.elearning_url) || "https://elearning.uad.ac.id"}
+                            href={sanitizeUrl(courseObj.elearning_url)!}
                             target="_blank"
                             rel="noreferrer"
                             className="rounded-lg bg-blue-950/60 border border-blue-500/30 p-1.5 text-blue-400 hover:bg-blue-900/60 transition"
@@ -996,9 +1012,9 @@ export default function DashboardPage() {
                 </span>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-white tracking-tight">
-                    {t.dashboard.degreeTitle}
+                    {t.dashboard.degreeTitle(targetSksGoal)}
                   </h3>
-                  <p className="text-[11px] text-slate-400">{t.dashboard.degreeSubtitle}</p>
+                  <p className="text-[11px] text-slate-400">{degreeSubtitleText}</p>
                 </div>
               </div>
 
@@ -1077,7 +1093,7 @@ export default function DashboardPage() {
                 </div>
                 {hasActiveCourses ? (
                   <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug sm:line-clamp-2">
-                    {t.dashboard.scheduledInSimeru}
+                    {t.dashboard.scheduledInCatalog}
                   </p>
                 ) : (
                   <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug flex items-center gap-1">
@@ -1119,11 +1135,11 @@ export default function DashboardPage() {
               <div className="col-span-2 sm:col-span-2 lg:col-span-1 rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
                 <div>
                   <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 leading-tight">
-                    {t.dashboard.bachelorProgressLabel}
+                    {t.dashboard.bachelorProgressLabel(targetSksGoal)}
                   </span>
                   <div className="flex items-baseline justify-between font-mono tabular-nums">
                     <span className="text-[11px] sm:text-xs font-semibold text-slate-300">
-                      {Math.min(144, cumulativeSks)} / 144 {t.common.sks}
+                      {Math.min(targetSksGoal, cumulativeSks)} / {targetSksGoal} {t.common.sks}
                     </span>
                     <span
                       className={`text-[11px] sm:text-xs font-bold ${

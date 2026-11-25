@@ -124,10 +124,8 @@ export async function GET(request: NextRequest) {
     status: "online",
     timestamp: now.toISOString(),
     student: {
-      university: profile?.university || "Universitas Ahmad Dahlan",
-      program: "S1 Sistem Informasi",
+      university: profile?.university || null,
       semester: activeSemester?.semester_number ?? 1,
-      phase: "Bulan ke-3 (Pasca-UTS / Persiapan UAS)",
     },
     vitals: {
       heuristic_score: heuristic.score,

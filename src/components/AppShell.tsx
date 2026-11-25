@@ -22,12 +22,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
-
-const PORTAL_LINKS = [
-  { href: "https://portal.uad.ac.id", label: "Portal UAD" },
-  { href: "https://simeru.uad.ac.id", label: "SIMERU UAD" },
-  { href: "https://elearning.uad.ac.id", label: "E-Learning UAD" },
-];
+import { useUserPrefs } from "@/context/UserPrefsContext";
 
 function BrandLogo({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
@@ -126,6 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { semesters, currentSemesterId, setCurrentSemesterId } = useSemesters();
   const { t } = useLanguage();
+  const { prefs } = useUserPrefs();
 
   // 6 Core Navigation Pillars
   const mainNav = [
@@ -219,27 +215,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        {/* University Portals (Grouped naturally below navigation) */}
-        <div className="mt-4 border-t border-slate-800/70 pt-3.5">
-          <div className="mb-1.5 flex items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            <Compass size={11} />
-            <span>{t.common.universityPortals}</span>
+        {/* Campus Portals (Optional — rendered only when user configured portals in Settings) */}
+        {prefs.portals.length > 0 && (
+          <div className="mt-4 border-t border-slate-800/70 pt-3.5">
+            <div className="mb-1.5 flex items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <Compass size={11} />
+              <span>{t.common.universityPortals}</span>
+            </div>
+            <div className="space-y-0.5">
+              {prefs.portals.map((link) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
+                >
+                  <span className="truncate">{link.label}</span>
+                  <ExternalLink size={11} className="text-slate-600 shrink-0" />
+                </a>
+              ))}
+            </div>
           </div>
-          <div className="space-y-0.5">
-            {PORTAL_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
-              >
-                <span>{link.label}</span>
-                <ExternalLink size={11} className="text-slate-600" />
-              </a>
-            ))}
-          </div>
-        </div>
+        )}
 
         {/* Flexible Spacer */}
         <div className="flex-1 min-h-4" />
@@ -382,26 +380,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </nav>
               </div>
 
-              {/* University Portals */}
-              <div className="border-t border-slate-800/70 pt-3">
-                <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1.5">
-                  <Compass size={11} /> {t.common.universityPortals}
-                </p>
-                <div className="space-y-0.5">
-                  {PORTAL_LINKS.map((link) => (
-                    <a
-                      key={link.href}
-                      href={link.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none"
-                    >
-                      <span>{link.label}</span>
-                      <ExternalLink size={12} className="text-slate-600" />
-                    </a>
-                  ))}
+              {/* Campus Portals (Optional) */}
+              {prefs.portals.length > 0 && (
+                <div className="border-t border-slate-800/70 pt-3">
+                  <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1.5">
+                    <Compass size={11} /> {t.common.universityPortals}
+                  </p>
+                  <div className="space-y-0.5">
+                    {prefs.portals.map((link) => (
+                      <a
+                        key={link.id}
+                        href={link.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none"
+                      >
+                        <span className="truncate">{link.label}</span>
+                        <ExternalLink size={12} className="text-slate-600 shrink-0" />
+                      </a>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="border-t border-slate-800/80 pt-2.5 mt-3 space-y-0.5 shrink-0">

@@ -72,7 +72,6 @@ export interface I18nDictionary {
   weekdaysShort: string[];
   dashboard: {
     liveBadge: string;
-    institutionLine: string;
     welcomeBack: (name: string) => string;
     commandCenterTitle: string;
     prevDay: string;
@@ -123,21 +122,22 @@ export interface I18nDictionary {
     dpaScheduleLabel: string;
     dpaUnscheduled: string;
     dpaTopics: [string, string, string];
-    degreeTitle: string;
-    degreeSubtitle: string;
+    degreeTitle: (targetSks: number) => string;
+    degreeSubtitleDefault: string;
+    degreeSubtitleWithInfo: (info: string) => string;
     targetIpkLabel: string;
     targetIpkSublabel: string;
     actualSksLabel: string;
     plannedSksNote: (planned: number) => string;
     activeCoursesLabel: string;
     coursesUnit: string;
-    scheduledInSimeru: string;
+    scheduledInCatalog: string;
     zeroCourses: string;
     registerCourseLink: string;
     weeklyStudyLabel: string;
     studyTargetUnit: (target: string) => string;
     notesToStudyDeck: (count: number) => string;
-    bachelorProgressLabel: string;
+    bachelorProgressLabel: (targetSks: number) => string;
     toastTaskLoadErr: string;
     toastCourseLoadErr: string;
     toastNoteLoadErr: string;
@@ -172,11 +172,11 @@ export interface I18nDictionary {
     radarDesc: (count: number, courseName: string, deficitHours: string) => string;
     catchUpBtn: (code: string) => string;
     courseQuotaSectionTitle: string;
-    manageSimeruLink: string;
+    manageCatalogLink: string;
     loadingDeck: string;
     noCoursesTitle: string;
     noCoursesDesc: string;
-    openSimeruCatalogBtn: string;
+    openCatalogBtn: string;
     courseTargetMet: string;
     courseDeficit: (hours: string) => string;
     lecturerUnset: string;
@@ -417,6 +417,49 @@ export interface I18nDictionary {
   settingsPage: {
     title: string;
     desc: string;
+    profileTitle: string;
+    profileDesc: string;
+    fieldFullName: string;
+    fullNamePlaceholder: string;
+    fieldProgram: string;
+    programPlaceholder: string;
+    fieldUniversity: string;
+    universityPlaceholder: string;
+    fieldTargetSks: string;
+    saveProfileBtn: string;
+    profileSaved: string;
+    profileSaveErr: string;
+    portalsTitle: string;
+    portalsDesc: string;
+    portalLabelPlaceholder: string;
+    portalUrlPlaceholder: string;
+    addPortalBtn: string;
+    emptyPortals: string;
+    portalInvalid: string;
+    portalAdded: string;
+    portalRemoved: string;
+    accountTitle: string;
+    accountFallback: string;
+    semesterCatalogTitle: string;
+    semesterCatalogDesc: string;
+    addSemesterBtn: string;
+    activeBadge: string;
+    setActiveBtn: string;
+    switchedSemester: (label: string) => string;
+    emptySemesters: string;
+    modalEditSemester: string;
+    modalNewSemester: string;
+    fieldAcademicYear: string;
+    fieldSemesterNumber: string;
+    fieldSemesterLabel: string;
+    semesterLabelPlaceholder: string;
+    fieldStartDate: string;
+    fieldEndDate: string;
+    isCurrentCheckbox: string;
+    saveSemesterBtn: string;
+    deleteSemesterTitle: string;
+    deleteSemesterDesc: string;
+    deleteSemesterBtn: string;
   };
 }
 
@@ -443,16 +486,16 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       navSectionLabel: "Menu Utama",
       settings: "Pengaturan",
       logout: "Keluar",
-      menuAndPortals: "Menu & Portal UAD",
-      universityPortals: "Portal Akademik UAD",
+      menuAndPortals: "Menu & Navigasi",
+      universityPortals: "Portal Kampus",
       semesterLabel: "Semester",
       sessionExpired: "Sesi login berakhir. Silakan masuk kembali.",
     },
     nav: {
-      brandSubtitle: "SI UAD · Pusat Kendali Akademik",
-      mobileSubtitle: "SI UAD Flight Deck",
+      brandSubtitle: "Pusat Kendali Akademik",
+      mobileSubtitle: "Academic Flight Deck",
       dashboard: "Dashboard",
-      academics: "Akademik & SIMERU",
+      academics: "Akademik & Jadwal",
       learning: "Study Deck (Belajar Mandiri)",
       tasks: "Tugas Kuliah",
       projects: "Proyek & Portofolio",
@@ -501,7 +544,6 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     weekdaysShort: ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"],
     dashboard: {
       liveBadge: "Flight Deck Aktif",
-      institutionLine: "S1 Sistem Informasi · Universitas Ahmad Dahlan",
       welcomeBack: (name) => `Selamat datang kembali, ${name}`,
       commandCenterTitle: "Pusat Kendali Akademik",
       prevDay: "Hari Sebelumnya",
@@ -513,7 +555,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       loadingTelemetry: "Menyiapkan telemetri akademik...",
       healthTitle: "Telemetri Kesehatan Akademik (Mesin Heuristik)",
       healthSubtitle:
-        "Analisis real-time ambang batas presensi 75% UAD, presisi tenggat E-Learning, dan ritme belajar.",
+        "Analisis real-time ambang batas presensi 75%, presisi tenggat E-Learning, dan ritme belajar.",
       healthScoreLabel: "Skor Akademik",
       zoneOptimal: "Zona Optimal",
       zoneAttention: "Perlu Perhatian",
@@ -525,7 +567,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       metricAttendanceAlert: "Alert Presensi",
       metricPendingLms: "Tunda LMS",
       metricStudyQuota: "Kuota Belajar",
-      todayScheduleTitle: "Jadwal Kuliah Hari Ini (SIMERU)",
+      todayScheduleTitle: "Jadwal Kuliah Hari Ini",
       allCoursesLink: "Semua Matkul",
       noClassTodayTitle: "Tidak Ada Jadwal Kuliah Hari Ini",
       noClassTodayDesc:
@@ -534,10 +576,10 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       roomUnassigned: "Ruang belum ditentukan",
       elearningBtn: "E-Learning",
       waBtn: "WA",
-      attendanceRadarTitle: "Radar Presensi Kuliah (SIMERU)",
+      attendanceRadarTitle: "Radar Presensi Kuliah (75%)",
       manageLink: "Kelola",
       attendanceAllSafe:
-        "Seluruh mata kuliah aman di atas batas minimal presensi 75% UAD.",
+        "Seluruh mata kuliah aman di atas batas minimal presensi 75%.",
       absentSummary: (absent, max, pct) =>
         `${absent}/${max} absen (${pct}% hadir)`,
       criticalAssignmentsTitle: "Radar Tugas Kritis & Unggahan LMS",
@@ -563,22 +605,22 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         "Sesi 2: Evaluasi Tengah Semester (Pasca-UTS)",
         "Sesi 3: Evaluasi Akhir Semester & Persiapan UAS/KRS",
       ],
-      degreeTitle: "Beban Studi & Target Kelulusan 144 SKS",
-      degreeSubtitle:
-        "Peta akumulasi SKS menuju gelar Sarjana S1 Sistem Informasi — Universitas Ahmad Dahlan (UAD)",
+      degreeTitle: (targetSks) => `Beban Studi & Target Kelulusan ${targetSks} SKS`,
+      degreeSubtitleDefault: "Peta akumulasi SKS dan target IPK menuju kelulusan",
+      degreeSubtitleWithInfo: (info) => `Peta akumulasi SKS menuju kelulusan — ${info}`,
       targetIpkLabel: "Target IPK",
-      targetIpkSublabel: "Skala 4.00 (UAD)",
+      targetIpkSublabel: "Skala 4.00",
       actualSksLabel: "SKS Terdaftar Aktual",
       plannedSksNote: (planned) => `(Rencana: ${planned})`,
       activeCoursesLabel: "Mata Kuliah Aktif",
       coursesUnit: "Matkul",
-      scheduledInSimeru: "Terjadwal di katalog SIMERU",
+      scheduledInCatalog: "Terjadwal di katalog kuliah",
       zeroCourses: "0 Matkul",
       registerCourseLink: "+ Daftar",
       weeklyStudyLabel: "Belajar Mandiri Minggu Ini",
       studyTargetUnit: (target) => `/ ${target} Jam`,
       notesToStudyDeck: (count) => `${count} catatan kuliah · Buka Study Deck →`,
-      bachelorProgressLabel: "Progres Sarjana (144 SKS)",
+      bachelorProgressLabel: (targetSks) => `Progres Kelulusan (${targetSks} SKS)`,
       toastTaskLoadErr: "Gagal memuat tugas",
       toastCourseLoadErr: "Gagal memuat matkul",
       toastNoteLoadErr: "Gagal memuat catatan",
@@ -595,7 +637,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     learning: {
       pageTitle: "Study Deck — Belajar Mandiri",
       pageDesc: (weekStart, weekEnd) =>
-        `Ritme pendalaman materi mingguan per mata kuliah S1 Sistem Informasi UAD (${weekStart} s.d. ${weekEnd} WIB).`,
+        `Ritme pendalaman materi mingguan per mata kuliah (${weekStart} s.d. ${weekEnd} WIB).`,
       logSessionBtn: "Catat Sesi Belajar Mandiri",
       schemaMissingTitle: "Migrasi Database Belajar Mandiri Belum Diterapkan",
       schemaMissingDescPrefix: "Tabel",
@@ -619,12 +661,12 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         `${count} mata kuliah belum memenuhi target mingguan. Prioritas utama: ${courseName} (defisit ${deficitHours} jam).`,
       catchUpBtn: (code) => `Kejar Target ${code}`,
       courseQuotaSectionTitle: "Kuota Belajar Mandiri Per Mata Kuliah",
-      manageSimeruLink: "Kelola Matkul SIMERU →",
+      manageCatalogLink: "Kelola Mata Kuliah →",
       loadingDeck: "Memuat Study Deck belajar mandiri...",
       noCoursesTitle: "Belum Ada Mata Kuliah Terdaftar",
       noCoursesDesc:
         "Daftarkan mata kuliah KRS semester aktif Anda terlebih dahulu agar sistem dapat melacak target belajar mandiri 2 jam/minggu secara otomatis.",
-      openSimeruCatalogBtn: "Buka Katalog SIMERU",
+      openCatalogBtn: "Buka Katalog Matkul",
       courseTargetMet: "100% Tuntas",
       courseDeficit: (hours) => `Defisit ${hours} Jam`,
       lecturerUnset: "Dosen belum diisi",
@@ -693,34 +735,34 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     },
     academics: {
       loadingPage: "Memuat Katalog Akademik...",
-      pageTitle: "Akademik & Katalog SIMERU",
+      pageTitle: "Akademik & Mata Kuliah",
       pageDesc:
-        "Katalog mata kuliah S1 Sistem Informasi UAD, radar presensi 75%, kuota belajar mandiri, dan catatan kuliah.",
+        "Katalog mata kuliah, radar presensi 75%, kuota belajar mandiri, dan catatan kuliah.",
       activeSksLabel: "SKS Aktif",
       addCourseBtn: "Tambah Matkul",
       tabCoursesShort: "Matkul",
       tabCoursesFull: "Daftar Mata Kuliah",
       tabAttendanceShort: "Presensi",
-      tabAttendanceFull: "Radar Presensi Kuliah (SIMERU)",
+      tabAttendanceFull: "Radar Presensi Kuliah (75%)",
       tabNotesShort: "Catatan",
       tabNotesFull: "Catatan Kuliah",
       loadingDeck: "Memuat Daftar Mata Kuliah...",
-      emptyCoursesTitle: "Katalog SIMERU Masih Kosong",
+      emptyCoursesTitle: "Katalog Mata Kuliah Masih Kosong",
       emptyCoursesDesc:
-        "Belum ada mata kuliah terdaftar di semester ini. Masukkan matkul KRS Anda (mis. Dasar Pemrograman, Logika Informatika, Pengantar Teknologi Informasi) untuk mengaktifkan radar presensi 75% dan target belajar mandiri.",
+        "Belum ada mata kuliah terdaftar di semester ini. Daftarkan mata kuliah KRS Anda untuk mengaktifkan radar presensi 75% dan target belajar mandiri.",
       registerFirstCourseBtn: "Daftarkan Matkul Pertama",
       targetGradeBadge: (grade) => `Target ${grade}`,
       editCourseTitle: "Ubah Mata Kuliah",
       deleteCourseTitle: "Hapus Mata Kuliah",
       lecturerUnset: "Dosen belum diisi",
       scheduleUnset: "Jadwal belum diatur",
-      attendanceLabel: "Presensi 75% UAD:",
+      attendanceLabel: "Presensi 75%:",
       studyLabel: "Belajar Mandiri:",
       elearningBtn: "E-Learning",
       waTitle: "Grup WhatsApp Kelas",
       logStudyTitle: "Catat Sesi Belajar Mandiri",
       attendanceRuleTitle:
-        "Batas Minimal Presensi 75% (Peraturan Akademik UAD)",
+        "Batas Minimal Presensi 75% (Standar Akademik)",
       attendanceRuleDesc:
         "Untuk 14 pertemuan standar per semester, toleransi maksimal ketidakhadiran adalah 3 kali (25%). Mencapai 4 kali absen atau lebih memicu status Cekal UAS (Kehadiran < 75%).",
       absentSummary: (absent, max, total) =>
@@ -730,10 +772,10 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       modalEditTitle: "Ubah Mata Kuliah",
       modalCreateTitle: "Daftarkan Mata Kuliah Baru",
       fieldCourseName: "Nama Mata Kuliah",
-      courseNamePlaceholder: "mis. Dasar Pemrograman",
+      courseNamePlaceholder: "mis. Algoritma & Pemrograman",
       fieldCourseCode: "Kode Matkul",
       fieldCredits: "Bobot SKS",
-      fieldTargetGrade: "Target Nilai (UAD)",
+      fieldTargetGrade: "Target Nilai",
       fieldColor: "Warna Identitas",
       fieldLecturer: "Dosen Pengampu",
       lecturerPlaceholder: "Nama dosen beserta gelar",
@@ -741,11 +783,11 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       fieldStartTime: "Jam Mulai",
       fieldEndTime: "Jam Selesai",
       fieldRoom: "Ruang / Lab",
-      roomPlaceholder: "Kampus 4, Lab 3.02",
+      roomPlaceholder: "Gedung A, Ruang 3.02",
       fieldTotalMeetings: "Total Pertemuan",
       fieldAbsentCount: "Jumlah Absen",
       fieldWeeklyStudyTarget: "Target Belajar Mandiri (Jam / Minggu)",
-      fieldElearningUrl: "URL E-Learning (Moodle)",
+      fieldElearningUrl: "URL E-Learning / LMS",
       fieldWaUrl: "URL Grup WhatsApp Kelas",
       saveCourseBtn: "Simpan Perubahan",
       deleteModalTitle: "Hapus Mata Kuliah",
@@ -754,7 +796,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       deleteModalBtn: "Ya, Hapus Matkul",
       toastSelectSemester: "Pilih semester aktif di sidebar terlebih dahulu.",
       toastCourseLoadErr: "Gagal memuat mata kuliah",
-      toastCourseUpdated: "Data mata kuliah SIMERU diperbarui.",
+      toastCourseUpdated: "Data mata kuliah diperbarui.",
       toastCourseUpdateErr: "Gagal memperbarui matkul",
       toastCourseAdded: "Mata kuliah baru berhasil didaftarkan.",
       toastCourseAddErr: "Gagal menambah matkul",
@@ -835,7 +877,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       titlePlaceholder: "mis. Tugas 3 - Perancangan Skema Relasional",
       fieldSource: "Sumber Tugas",
       fieldSubmissionState: "Status Unggahan LMS",
-      fieldCourse: "Mata Kuliah (Katalog SIMERU)",
+      fieldCourse: "Mata Kuliah",
       generalCourseOption: "Umum / Non-Mata Kuliah",
       fieldProject: "Proyek Terkait (Opsional)",
       noProjectOption: "Tidak tertaut ke proyek",
@@ -877,15 +919,58 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     },
     projectsPage: {
       title: "Proyek & Portofolio",
-      desc: "Kelola proyek praktikum, riset mandiri, dan karya portofolio Sistem Informasi.",
+      desc: "Kelola proyek kuliah, riset mandiri, dan karya portofolio Anda.",
     },
     reviewPage: {
       title: "Rencana & Evaluasi",
       desc: "Perencanaan target strategis, evaluasi berkala (mingguan, bulanan, semester), bimbingan DPA, dan kalender akademik.",
     },
     settingsPage: {
-      title: "Pengaturan Sistem & Semester",
-      desc: "Kelola daftar semester akademik, tahun ajaran aktif, dan preferensi akun Kuliah Hub.",
+      title: "Pengaturan & Profil Akademik",
+      desc: "Sesuaikan profil mahasiswa, institusi kampus, target SKS, portal tautan cepat, dan katalog semester aktif.",
+      profileTitle: "Profil Akademik & Kampus",
+      profileDesc: "Data opsional ini ditampilkan pada header Dashboard & peta kelulusan Anda.",
+      fieldFullName: "Nama Lengkap",
+      fullNamePlaceholder: "Nama panggilan atau lengkap Anda",
+      fieldProgram: "Program Studi / Jurusan (Opsional)",
+      programPlaceholder: "mis. S1 Sistem Informasi / Teknik Informatika",
+      fieldUniversity: "Universitas / Kampus (Opsional)",
+      universityPlaceholder: "mis. Universitas Anda (kosongkan jika tidak perlu)",
+      fieldTargetSks: "Target SKS Kelulusan",
+      saveProfileBtn: "Simpan Profil",
+      profileSaved: "Profil & preferensi akademik diperbarui.",
+      profileSaveErr: "Gagal memperbarui profil",
+      portalsTitle: "Portal Akademik Kampus (Opsional)",
+      portalsDesc: "Tambahkan tautan cepat SIAKAD, LMS, atau portal kampus Anda agar muncul di sidebar.",
+      portalLabelPlaceholder: "Nama Portal (mis. SIAKAD / LMS)",
+      portalUrlPlaceholder: "https://lms.kampus.ac.id",
+      addPortalBtn: "Tambah Portal",
+      emptyPortals: "Belum ada portal kampus ditambahkan. Bagian portal di sidebar disembunyikan sampai Anda menambahkannya di sini.",
+      portalInvalid: "Masukkan nama portal dan URL http/https yang valid.",
+      portalAdded: "Portal kampus ditambahkan ke sidebar.",
+      portalRemoved: "Portal kampus dihapus.",
+      accountTitle: "Akun Pengguna",
+      accountFallback: "Mahasiswa Terautentikasi",
+      semesterCatalogTitle: "Katalog Semester",
+      semesterCatalogDesc: "Konfigurasi daftar semester akademik dan rentang tanggal perkuliahan.",
+      addSemesterBtn: "Tambah Semester",
+      activeBadge: "Aktif",
+      setActiveBtn: "Jadikan Aktif",
+      switchedSemester: (label) => `Beralih ke ${label}.`,
+      emptySemesters: 'Belum ada semester tercatat. Tambahkan semester awal Anda, mis. "2026/2027 — Semester 1".',
+      modalEditSemester: "Ubah Semester",
+      modalNewSemester: "Semester Baru",
+      fieldAcademicYear: "Tahun Akademik",
+      fieldSemesterNumber: "Nomor Semester",
+      fieldSemesterLabel: "Label Semester (Opsional)",
+      semesterLabelPlaceholder: "mis. Semester 1 - Ganjil",
+      fieldStartDate: "Tanggal Mulai",
+      fieldEndDate: "Tanggal Selesai",
+      isCurrentCheckbox: "Tetapkan sebagai semester aktif saat ini",
+      saveSemesterBtn: "Simpan Semester",
+      deleteSemesterTitle: "Hapus Semester",
+      deleteSemesterDesc: "Hapus semester ini? Data terkait (tugas, catatan, mata kuliah) akan dilepaskan tautannya dari semester ini.",
+      deleteSemesterBtn: "Ya, Hapus Semester",
     },
   },
   en: {
@@ -910,16 +995,16 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       navSectionLabel: "Navigation",
       settings: "Settings",
       logout: "Logout",
-      menuAndPortals: "Menu & Portals",
-      universityPortals: "University Portals",
+      menuAndPortals: "Menu & Navigation",
+      universityPortals: "Campus Portals",
       semesterLabel: "Semester",
       sessionExpired: "Session expired. Please sign in again.",
     },
     nav: {
-      brandSubtitle: "SI UAD · Academic Flight Deck",
-      mobileSubtitle: "SI UAD Flight Deck",
+      brandSubtitle: "Academic Flight Deck",
+      mobileSubtitle: "Academic Flight Deck",
       dashboard: "Dashboard",
-      academics: "Academics & SIMERU",
+      academics: "Academics & Schedule",
       learning: "Study Deck",
       tasks: "Tasks & Assignments",
       projects: "Projects & Portfolio",
@@ -968,7 +1053,6 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     weekdaysShort: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     dashboard: {
       liveBadge: "Live Flight Deck",
-      institutionLine: "Information Systems · Universitas Ahmad Dahlan",
       welcomeBack: (name) => `Welcome back, ${name}`,
       commandCenterTitle: "Academic Command Center",
       prevDay: "Previous Day",
@@ -980,7 +1064,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       loadingTelemetry: "Loading academic telemetry...",
       healthTitle: "Academic Health Telemetry (Heuristic Engine)",
       healthSubtitle:
-        "Real-time evaluation of UAD 75% attendance rule, LMS submission deadlines, and study pacing.",
+        "Real-time evaluation of 75% attendance threshold, LMS submission deadlines, and study pacing.",
       healthScoreLabel: "Health Score",
       zoneOptimal: "Optimal Zone",
       zoneAttention: "Needs Attention",
@@ -992,7 +1076,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       metricAttendanceAlert: "Attendance Alert",
       metricPendingLms: "Pending LMS",
       metricStudyQuota: "Study Quota",
-      todayScheduleTitle: "Today's Schedule (SIMERU)",
+      todayScheduleTitle: "Today's Schedule",
       allCoursesLink: "All Courses",
       noClassTodayTitle: "No Scheduled Classes Today",
       noClassTodayDesc:
@@ -1001,10 +1085,10 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       roomUnassigned: "Room unassigned",
       elearningBtn: "E-Learning",
       waBtn: "WA",
-      attendanceRadarTitle: "SIMERU Attendance Radar (75%)",
+      attendanceRadarTitle: "Attendance Radar (75%)",
       manageLink: "Manage",
       attendanceAllSafe:
-        "All enrolled courses are safely above UAD's 75% minimum attendance requirement.",
+        "All enrolled courses are safely above the 75% minimum attendance threshold.",
       absentSummary: (absent, max, pct) =>
         `${absent}/${max} absent (${pct}% present)`,
       criticalAssignmentsTitle: "Critical Assignments & LMS Submission Radar",
@@ -1030,22 +1114,22 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         "Session 2: Mid-Semester Evaluation (Post-UTS)",
         "Session 3: Final Semester Review & Exam Prep",
       ],
-      degreeTitle: "Degree Workload & 144 SKS Roadmap",
-      degreeSubtitle:
-        "Cumulative credit roadmap toward B.Sc. in Information Systems — Universitas Ahmad Dahlan (UAD)",
+      degreeTitle: (targetSks) => `Degree Workload & ${targetSks} SKS Roadmap`,
+      degreeSubtitleDefault: "Cumulative credit roadmap and GPA target toward graduation",
+      degreeSubtitleWithInfo: (info) => `Cumulative credit roadmap toward graduation — ${info}`,
       targetIpkLabel: "Target GPA",
-      targetIpkSublabel: "4.00 Scale (UAD)",
+      targetIpkSublabel: "4.00 Scale",
       actualSksLabel: "Enrolled Credits",
       plannedSksNote: (planned) => `(Planned: ${planned})`,
       activeCoursesLabel: "Active Courses",
       coursesUnit: "Courses",
-      scheduledInSimeru: "Scheduled in SIMERU catalog",
+      scheduledInCatalog: "Scheduled in course catalog",
       zeroCourses: "0 Courses",
       registerCourseLink: "+ Enroll",
       weeklyStudyLabel: "Weekly Independent Study",
       studyTargetUnit: (target) => `/ ${target} hrs`,
       notesToStudyDeck: (count) => `${count} lecture notes · Open Study Deck →`,
-      bachelorProgressLabel: "Degree Progress (144 SKS)",
+      bachelorProgressLabel: (targetSks) => `Degree Progress (${targetSks} SKS)`,
       toastTaskLoadErr: "Failed to load tasks",
       toastCourseLoadErr: "Failed to load courses",
       toastNoteLoadErr: "Failed to load notes",
@@ -1062,7 +1146,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     learning: {
       pageTitle: "Study Deck",
       pageDesc: (weekStart, weekEnd) =>
-        `Weekly independent study pacing per Information Systems course (${weekStart} to ${weekEnd} WIB).`,
+        `Weekly independent study pacing per course (${weekStart} to ${weekEnd} WIB).`,
       logSessionBtn: "Log Independent Study",
       schemaMissingTitle: "Study Sessions Database Migration Missing",
       schemaMissingDescPrefix: "Table",
@@ -1085,12 +1169,12 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         `${count} course(s) have not met their weekly quota yet. Top priority: ${courseName} (${deficitHours} hrs remaining).`,
       catchUpBtn: (code) => `Catch Up ${code}`,
       courseQuotaSectionTitle: "Independent Study Quota by Course",
-      manageSimeruLink: "Manage SIMERU Courses →",
+      manageCatalogLink: "Manage Courses →",
       loadingDeck: "Loading Study Deck...",
       noCoursesTitle: "No Courses Enrolled Yet",
       noCoursesDesc:
         "Register your active semester courses first so the deck can track your 2 hrs/week independent study target automatically.",
-      openSimeruCatalogBtn: "Open SIMERU Catalog",
+      openCatalogBtn: "Open Course Catalog",
       courseTargetMet: "100% Met",
       courseDeficit: (hours) => `${hours} hrs left`,
       lecturerUnset: "Lecturer unassigned",
@@ -1157,19 +1241,19 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     },
     academics: {
       loadingPage: "Loading Academic Catalog...",
-      pageTitle: "Academics & SIMERU",
+      pageTitle: "Academics & Schedule",
       pageDesc:
-        "UAD Information Systems course catalog, 75% attendance radar, independent study targets, and lecture notes.",
+        "Course catalog, 75% attendance radar, independent study targets, and lecture notes.",
       activeSksLabel: "Active SKS",
       addCourseBtn: "Add Course",
       tabCoursesShort: "Courses",
-      tabCoursesFull: "Tactical Course Deck",
+      tabCoursesFull: "Course Catalog",
       tabAttendanceShort: "Attendance",
-      tabAttendanceFull: "SIMERU Attendance Radar (75%)",
+      tabAttendanceFull: "Attendance Radar (75%)",
       tabNotesShort: "Notes",
       tabNotesFull: "Lecture Notes",
-      loadingDeck: "Loading Tactical Course Deck...",
-      emptyCoursesTitle: "SIMERU Catalog Is Empty",
+      loadingDeck: "Loading Course Catalog...",
+      emptyCoursesTitle: "Course Catalog Is Empty",
       emptyCoursesDesc:
         "No courses registered for this semester yet. Add your enrolled courses to activate the 75% attendance radar and weekly study targets.",
       registerFirstCourseBtn: "Register First Course",
@@ -1178,13 +1262,13 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       deleteCourseTitle: "Delete Course",
       lecturerUnset: "Lecturer unassigned",
       scheduleUnset: "Schedule not set",
-      attendanceLabel: "UAD 75% Attendance:",
+      attendanceLabel: "75% Attendance:",
       studyLabel: "Independent Study:",
       elearningBtn: "E-Learning",
       waTitle: "Class WhatsApp Group",
       logStudyTitle: "Log Independent Study",
       attendanceRuleTitle:
-        "75% Minimum Attendance Threshold (UAD Academic Policy)",
+        "75% Minimum Attendance Threshold",
       attendanceRuleDesc:
         "For a standard 14-meeting semester, maximum permitted absences are 3 sessions (25%). Reaching 4 or more absences triggers Exam Barred (Attendance < 75%) status.",
       absentSummary: (absent, max, total) =>
@@ -1194,10 +1278,10 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       modalEditTitle: "Edit Course",
       modalCreateTitle: "Register New Course",
       fieldCourseName: "Course Name",
-      courseNamePlaceholder: "e.g. Programming Fundamentals",
+      courseNamePlaceholder: "e.g. Algorithms & Programming",
       fieldCourseCode: "Course Code",
       fieldCredits: "Credits (SKS)",
-      fieldTargetGrade: "Target Grade (UAD)",
+      fieldTargetGrade: "Target Grade",
       fieldColor: "Accent Color",
       fieldLecturer: "Lecturer",
       lecturerPlaceholder: "Lecturer name & title",
@@ -1205,7 +1289,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       fieldStartTime: "Start Time",
       fieldEndTime: "End Time",
       fieldRoom: "Room / Lab",
-      roomPlaceholder: "Campus 4, Lab 3.02",
+      roomPlaceholder: "Building A, Room 3.02",
       fieldTotalMeetings: "Total Meetings",
       fieldAbsentCount: "Absences",
       fieldWeeklyStudyTarget: "Independent Study Target (hrs / week)",
@@ -1342,15 +1426,58 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     },
     projectsPage: {
       title: "Projects & Portfolio",
-      desc: "Manage coursework projects, self-learning builds, and Information Systems portfolio highlights.",
+      desc: "Manage coursework projects, self-learning builds, and your portfolio showcase.",
     },
     reviewPage: {
       title: "Plan & Review",
       desc: "Strategic goal planning, periodic retrospectives (weekly, monthly, semester), academic advisor (DPA) guidance, and academic calendar timeline.",
     },
     settingsPage: {
-      title: "System & Semester Settings",
-      desc: "Manage academic semesters, active term selection, and Kuliah Hub account preferences.",
+      title: "Settings & Academic Profile",
+      desc: "Customize your student profile, campus details, credit target, quick portal links, and active semester catalog.",
+      profileTitle: "Academic & Campus Profile",
+      profileDesc: "These optional details appear in your Dashboard header and graduation roadmap.",
+      fieldFullName: "Full Name",
+      fullNamePlaceholder: "Your full or preferred name",
+      fieldProgram: "Major / Study Program (Optional)",
+      programPlaceholder: "e.g. Computer Science / Information Systems",
+      fieldUniversity: "University / Institution (Optional)",
+      universityPlaceholder: "e.g. Your University (leave blank to hide)",
+      fieldTargetSks: "Graduation Credit Target (SKS)",
+      saveProfileBtn: "Save Profile",
+      profileSaved: "Profile & academic preferences updated.",
+      profileSaveErr: "Failed to update profile",
+      portalsTitle: "Campus Quick Portals (Optional)",
+      portalsDesc: "Add quick links to your university LMS, student portal, or schedule system to display in the sidebar.",
+      portalLabelPlaceholder: "Portal Name (e.g. LMS / Student Portal)",
+      portalUrlPlaceholder: "https://lms.university.edu",
+      addPortalBtn: "Add Portal",
+      emptyPortals: "No campus portals added yet. The sidebar portals section stays hidden until you add links here.",
+      portalInvalid: "Please enter a valid portal name and http/https URL.",
+      portalAdded: "Campus portal added to sidebar.",
+      portalRemoved: "Campus portal removed.",
+      accountTitle: "User Account",
+      accountFallback: "Authenticated Student",
+      semesterCatalogTitle: "Semester Catalog",
+      semesterCatalogDesc: "Configure academic semesters and term date ranges.",
+      addSemesterBtn: "Add Semester",
+      activeBadge: "Active",
+      setActiveBtn: "Set Active",
+      switchedSemester: (label) => `Switched to ${label}.`,
+      emptySemesters: 'No semesters recorded yet. Add your initial term, e.g. "2026/2027 — Semester 1".',
+      modalEditSemester: "Edit Semester",
+      modalNewSemester: "New Semester",
+      fieldAcademicYear: "Academic Year",
+      fieldSemesterNumber: "Semester Number",
+      fieldSemesterLabel: "Semester Label (Optional)",
+      semesterLabelPlaceholder: "e.g. Semester 1 - Fall",
+      fieldStartDate: "Start Date",
+      fieldEndDate: "End Date",
+      isCurrentCheckbox: "Set as currently active semester",
+      saveSemesterBtn: "Save Semester",
+      deleteSemesterTitle: "Delete Semester",
+      deleteSemesterDesc: "Delete this semester? Linked tasks, notes, and courses will be unlinked from this term.",
+      deleteSemesterBtn: "Yes, Delete Semester",
     },
   },
 };

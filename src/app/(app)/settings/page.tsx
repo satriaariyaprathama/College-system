@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { useUserPrefs, type CampusPortalLink } from "@/context/UserPrefsContext";
+import { sanitizeUrl } from "@/lib/utils";
 import {
   Badge,
   Button,
@@ -17,7 +19,7 @@ import {
   PageHeader,
   useToast,
 } from "@/components/ui";
-import { Plus, Pencil, Trash2, Star } from "lucide-react";
+import { Plus, Pencil, Trash2, Star, User, Compass, ExternalLink } from "lucide-react";
 
 const emptyForm = {
   id: "" as string | null,
@@ -35,15 +37,79 @@ export default function SettingsPage() {
   const toast = useToast();
   const { semesters, refresh, setCurrentSemesterId } = useSemesters();
   const { t } = useLanguage();
+  const { prefs, loaded: prefsLoaded, saveProfilePrefs, savePortals } = useUserPrefs();
+
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [email, setEmail] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Profile & Academic Preferences State
+  const [fullName, setFullName] = useState("");
+  const [program, setProgram] = useState("");
+  const [university, setUniversity] = useState("");
+  const [targetSks, setTargetSks] = useState("144");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Campus Portals Form State
+  const [portalLabel, setPortalLabel] = useState("");
+  const [portalUrl, setPortalUrl] = useState("");
+
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    setFullName(prefs.fullName);
+    setProgram(prefs.program);
+    setUniversity(prefs.university);
+    setTargetSks(String(prefs.targetGraduationSks || 144));
+  }, [prefsLoaded, prefs.fullName, prefs.program, prefs.university, prefs.targetGraduationSks]);
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    const res = await saveProfilePrefs({
+      fullName,
+      university,
+      program,
+      targetGraduationSks: Number(targetSks) || 144,
+    });
+    setSavingProfile(false);
+    if (!res.ok) {
+      toast.error(`${t.settingsPage.profileSaveErr}: ${res.error}`);
+      return;
+    }
+    toast.success(t.settingsPage.profileSaved);
+  }
+
+  function handleAddPortal(e: React.FormEvent) {
+    e.preventDefault();
+    const safe = sanitizeUrl(portalUrl);
+    if (!portalLabel.trim() || !safe) {
+      toast.error(t.settingsPage.portalInvalid);
+      return;
+    }
+    const next: CampusPortalLink[] = [
+      ...prefs.portals,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        label: portalLabel.trim(),
+        url: safe,
+      },
+    ];
+    savePortals(next);
+    setPortalLabel("");
+    setPortalUrl("");
+    toast.success(t.settingsPage.portalAdded);
+  }
+
+  function handleRemovePortal(id: string) {
+    savePortals(prefs.portals.filter((p) => p.id !== id));
+    toast.info(t.settingsPage.portalRemoved);
+  }
 
   function openCreate() {
     setForm(emptyForm);
@@ -80,7 +146,7 @@ export default function SettingsPage() {
         .update({ is_current: false })
         .neq("id", form.id || "00000000-0000-0000-0000-000000000000");
       if (resetCurrentError) {
-        toast.error(`Gagal mereset status semester aktif: ${resetCurrentError.message}`);
+        toast.error(`Failed to reset active semester: ${resetCurrentError.message}`);
         return;
       }
     }
@@ -88,22 +154,24 @@ export default function SettingsPage() {
     if (form.id) {
       const { error } = await supabase.from("semesters").update(payload).eq("id", form.id);
       if (error) {
-        toast.error(`Gagal memperbarui semester: ${error.message}`);
+        toast.error(`Failed to update semester: ${error.message}`);
         return;
       }
-      toast.success("Data semester diperbarui.");
+      toast.success("Semester updated.");
     } else {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
-        toast.error("Sesi berakhir. Silakan masuk kembali.");
+        toast.error(t.common.sessionExpired);
         return;
       }
       const { error } = await supabase.from("semesters").insert({ ...payload, user_id: user.id });
       if (error) {
-        toast.error(`Gagal menambah semester: ${error.message}`);
+        toast.error(`Failed to add semester: ${error.message}`);
         return;
       }
-      toast.success("Semester baru ditambahkan.");
+      toast.success("Semester added.");
     }
     setModalOpen(false);
     refresh();
@@ -112,10 +180,10 @@ export default function SettingsPage() {
   async function remove(id: string) {
     const { error } = await supabase.from("semesters").delete().eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus semester: ${error.message}`);
+      toast.error(`Failed to delete semester: ${error.message}`);
       return;
     }
-    toast.success("Semester dihapus.");
+    toast.success("Semester deleted.");
     refresh();
   }
 
@@ -131,75 +199,233 @@ export default function SettingsPage() {
         description={t.settingsPage.desc}
       />
 
-      <Card className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">User Account</p>
-        <p className="mt-1 text-sm font-medium text-slate-100">{email || "Authenticated Student"}</p>
-        <Button variant="secondary" className="mt-3" onClick={handleLogout}>
-          Logout
+      {/* Profile & Campus Preferences */}
+      <Card className="space-y-4">
+        <div className="flex items-start gap-2.5 border-b border-slate-800/80 pb-3">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/30">
+            <User size={15} />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-slate-100">{t.settingsPage.profileTitle}</h2>
+            <p className="text-xs text-slate-400">{t.settingsPage.profileDesc}</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSaveProfile} className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t.settingsPage.fieldFullName}>
+              <Input
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder={t.settingsPage.fullNamePlaceholder}
+              />
+            </Field>
+            <Field label={t.settingsPage.fieldProgram}>
+              <Input
+                value={program}
+                onChange={(e) => setProgram(e.target.value)}
+                placeholder={t.settingsPage.programPlaceholder}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <Field label={t.settingsPage.fieldUniversity}>
+                <Input
+                  value={university}
+                  onChange={(e) => setUniversity(e.target.value)}
+                  placeholder={t.settingsPage.universityPlaceholder}
+                />
+              </Field>
+            </div>
+            <div>
+              <Field label={t.settingsPage.fieldTargetSks}>
+                <Input
+                  type="number"
+                  min={20}
+                  max={300}
+                  value={targetSks}
+                  onChange={(e) => setTargetSks(e.target.value)}
+                  required
+                />
+              </Field>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <Button type="submit" disabled={savingProfile} className="w-full sm:w-auto">
+              {savingProfile ? t.common.saving : t.settingsPage.saveProfileBtn}
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* Custom Campus Quick Portals */}
+      <Card className="space-y-4">
+        <div className="flex items-start gap-2.5 border-b border-slate-800/80 pb-3">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+            <Compass size={15} />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-slate-100">{t.settingsPage.portalsTitle}</h2>
+            <p className="text-xs text-slate-400">{t.settingsPage.portalsDesc}</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleAddPortal} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <div className="sm:col-span-4">
+            <Input
+              value={portalLabel}
+              onChange={(e) => setPortalLabel(e.target.value)}
+              placeholder={t.settingsPage.portalLabelPlaceholder}
+              required
+            />
+          </div>
+          <div className="sm:col-span-6">
+            <Input
+              value={portalUrl}
+              onChange={(e) => setPortalUrl(e.target.value)}
+              placeholder={t.settingsPage.portalUrlPlaceholder}
+              required
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Button type="submit" variant="secondary" className="w-full h-full">
+              <Plus size={14} /> {t.settingsPage.addPortalBtn}
+            </Button>
+          </div>
+        </form>
+
+        {prefs.portals.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-800 bg-slate-900/40 px-3 py-3 text-xs text-slate-400">
+            {t.settingsPage.emptyPortals}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {prefs.portals.map((portal) => (
+              <div
+                key={portal.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-100 truncate">{portal.label}</p>
+                  <a
+                    href={portal.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-blue-400 hover:underline inline-flex items-center gap-1 truncate max-w-full"
+                  >
+                    <span className="truncate">{portal.url}</span>
+                    <ExternalLink size={10} className="shrink-0" />
+                  </a>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemovePortal(portal.id)}
+                  className="rounded p-1.5 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer shrink-0"
+                  aria-label={t.common.delete}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Semester Catalog */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <h2 className="text-sm font-bold text-slate-100">
+              {t.settingsPage.semesterCatalogTitle}
+            </h2>
+            <p className="text-xs text-slate-400">{t.settingsPage.semesterCatalogDesc}</p>
+          </div>
+          <Button onClick={openCreate} className="w-full sm:w-auto shrink-0">
+            <Plus size={15} /> {t.settingsPage.addSemesterBtn}
+          </Button>
+        </div>
+
+        <div className="space-y-2">
+          {semesters.map((s) => (
+            <Card
+              key={s.id}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 min-w-0"
+            >
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                {s.is_current && (
+                  <Star size={15} className="text-amber-400 fill-amber-400 shrink-0" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-100 truncate">
+                    {s.label || `${s.academic_year} · ${t.common.semesterLabel} ${s.semester_number}`}
+                  </p>
+                  <p className="text-xs text-slate-400 font-mono tabular-nums truncate">
+                    {s.start_date ?? "TBD"} — {s.end_date ?? "TBD"}
+                  </p>
+                </div>
+                {s.is_current && <Badge color="blue">{t.settingsPage.activeBadge}</Badge>}
+              </div>
+              <div className="flex items-center justify-end gap-2 border-t border-slate-800/80 pt-2 sm:border-0 sm:pt-0 shrink-0">
+                <button
+                  onClick={() => {
+                    setCurrentSemesterId(s.id);
+                    toast.info(
+                      t.settingsPage.switchedSemester(
+                        s.label || `${t.common.semesterLabel} ${s.semester_number}`
+                      )
+                    );
+                  }}
+                  className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition cursor-pointer px-2 py-1"
+                >
+                  {t.settingsPage.setActiveBtn}
+                </button>
+                <button
+                  onClick={() => openEdit(s)}
+                  className="p-1 text-slate-400 hover:text-slate-200 transition cursor-pointer"
+                  title={t.common.edit}
+                >
+                  <Pencil size={15} />
+                </button>
+                <button
+                  onClick={() => setConfirmDeleteId(s.id)}
+                  className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
+                  title={t.common.delete}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            </Card>
+          ))}
+          {semesters.length === 0 && <EmptyState text={t.settingsPage.emptySemesters} />}
+        </div>
+      </div>
+
+      {/* User Account */}
+      <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t.settingsPage.accountTitle}
+          </p>
+          <p className="mt-1 text-sm font-medium text-slate-100">
+            {email || t.settingsPage.accountFallback}
+          </p>
+        </div>
+        <Button variant="secondary" onClick={handleLogout} className="w-full sm:w-auto">
+          {t.common.logout}
         </Button>
       </Card>
 
-      <div className="mb-3 flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-bold text-slate-100">Semester Catalog</h2>
-          <p className="text-xs text-slate-400">Konfigurasi semester akademik dan rentang tanggal perkuliahan.</p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus size={15} /> Add Semester
-        </Button>
-      </div>
-
-      <div className="space-y-2">
-        {semesters.map((s) => (
-          <Card key={s.id} className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 min-w-0">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              {s.is_current && <Star size={15} className="text-amber-400 fill-amber-400 shrink-0" />}
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-100 truncate">
-                  {s.label || `${s.academic_year} · Semester ${s.semester_number}`}
-                </p>
-                <p className="text-xs text-slate-400 font-mono tabular-nums truncate">
-                  {s.start_date ?? "TBD"} — {s.end_date ?? "TBD"}
-                </p>
-              </div>
-              {s.is_current && <Badge color="blue">Active</Badge>}
-            </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-800/80 pt-2 sm:border-0 sm:pt-0 shrink-0">
-              <button
-                onClick={() => {
-                  setCurrentSemesterId(s.id);
-                  toast.info(`Beralih ke ${s.label || `Semester ${s.semester_number}`}.`);
-                }}
-                className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition cursor-pointer px-2 py-1"
-              >
-                Set Active
-              </button>
-              <button
-                onClick={() => openEdit(s)}
-                className="p-1 text-slate-400 hover:text-slate-200 transition cursor-pointer"
-                title="Edit Semester"
-              >
-                <Pencil size={15} />
-              </button>
-              <button
-                onClick={() => setConfirmDeleteId(s.id)}
-                className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
-                title="Delete Semester"
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          </Card>
-        ))}
-        {semesters.length === 0 && (
-          <EmptyState text='Belum ada semester tercatat. Tambahkan semester awal Anda, mis. "2026/2027 — Semester 1".' />
-        )}
-      </div>
-
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={form.id ? "Edit Semester" : "New Semester"}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={form.id ? t.settingsPage.modalEditSemester : t.settingsPage.modalNewSemester}
+      >
         <form onSubmit={save} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Academic Year">
+            <Field label={t.settingsPage.fieldAcademicYear}>
               <Input
                 value={form.academic_year}
                 onChange={(e) => setForm({ ...form, academic_year: e.target.value })}
@@ -207,7 +433,7 @@ export default function SettingsPage() {
                 required
               />
             </Field>
-            <Field label="Semester Number">
+            <Field label={t.settingsPage.fieldSemesterNumber}>
               <Input
                 type="number"
                 min={1}
@@ -218,19 +444,27 @@ export default function SettingsPage() {
               />
             </Field>
           </div>
-          <Field label="Semester Label (Optional)">
+          <Field label={t.settingsPage.fieldSemesterLabel}>
             <Input
               value={form.label}
               onChange={(e) => setForm({ ...form, label: e.target.value })}
-              placeholder="e.g. Semester 1 - Ganjil"
+              placeholder={t.settingsPage.semesterLabelPlaceholder}
             />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Start Date">
-              <Input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+            <Field label={t.settingsPage.fieldStartDate}>
+              <Input
+                type="date"
+                value={form.start_date}
+                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              />
             </Field>
-            <Field label="End Date">
-              <Input type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+            <Field label={t.settingsPage.fieldEndDate}>
+              <Input
+                type="date"
+                value={form.end_date}
+                onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+              />
             </Field>
           </div>
           <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer pt-1">
@@ -240,13 +474,13 @@ export default function SettingsPage() {
               onChange={(e) => setForm({ ...form, is_current: e.target.checked })}
               className="rounded border-slate-700 bg-[#0B1120] text-blue-600 focus:ring-blue-500"
             />
-            Set as currently active semester
+            {t.settingsPage.isCurrentCheckbox}
           </label>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
-            <Button type="submit">Save Semester</Button>
+            <Button type="submit">{t.settingsPage.saveSemesterBtn}</Button>
           </div>
         </form>
       </Modal>
@@ -254,9 +488,9 @@ export default function SettingsPage() {
       <ConfirmModal
         open={Boolean(confirmDeleteId)}
         onClose={() => setConfirmDeleteId(null)}
-        title="Hapus Semester"
-        description="Hapus semester ini? Data terkait (tugas, catatan, mata kuliah) akan dilepaskan tautannya dari semester ini."
-        confirmLabel="Ya, Hapus Semester"
+        title={t.settingsPage.deleteSemesterTitle}
+        description={t.settingsPage.deleteSemesterDesc}
+        confirmLabel={t.settingsPage.deleteSemesterBtn}
         onConfirm={async () => {
           if (confirmDeleteId) await remove(confirmDeleteId);
         }}

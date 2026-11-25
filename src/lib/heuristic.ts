@@ -194,8 +194,8 @@ export function computeAcademicHeuristic({
           ? `Cekal UAS (Kehadiran < 75%): ${c.name}`
           : `Exam Barred (Attendance < 75%): ${c.name}`,
         description: isId
-          ? `Absen ${att.absentCount}/${att.maxAllowedAbsent} melebihi batas kuota (${att.attendancePercent}% hadir, di bawah syarat 75% UAD).`
-          : `Absences ${att.absentCount}/${att.maxAllowedAbsent} exceed permitted quota (${att.attendancePercent}% present, below UAD 75% threshold).`,
+          ? `Absen ${att.absentCount}/${att.maxAllowedAbsent} melebihi batas kuota (${att.attendancePercent}% hadir, di bawah syarat minimal 75%).`
+          : `Absences ${att.absentCount}/${att.maxAllowedAbsent} exceed permitted quota (${att.attendancePercent}% present, below 75% minimum threshold).`,
       });
     } else if (att.tier === "limit") {
       attendanceAlerts++;

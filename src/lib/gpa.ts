@@ -121,8 +121,8 @@ export function evaluateSksWorkload(
       label: isId ? "Beban Studi Ideal" : "Optimal Workload",
       badgeColor: "emerald",
       description: isId
-        ? `${activeSks} SKS berada dalam rentang beban studi ideal Sistem Informasi.`
-        : `${activeSks} SKS falls within the ideal Information Systems study load.`,
+        ? `${activeSks} SKS berada dalam rentang beban studi ideal.`
+        : `${activeSks} SKS falls within the ideal semester credit load.`,
     };
   }
 

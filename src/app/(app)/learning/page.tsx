@@ -479,7 +479,7 @@ export default function StudyFlightDeckPage() {
             {t.learning.courseQuotaSectionTitle}
           </h3>
           <Link href="/academics" className="text-xs font-semibold text-blue-400 hover:underline">
-            {t.learning.manageSimeruLink}
+            {t.learning.manageCatalogLink}
           </Link>
         </div>
 
@@ -492,7 +492,7 @@ export default function StudyFlightDeckPage() {
             text={t.learning.noCoursesDesc}
             action={
               <Link href="/academics">
-                <Button>{t.learning.openSimeruCatalogBtn}</Button>
+                <Button>{t.learning.openCatalogBtn}</Button>
               </Link>
             }
           />

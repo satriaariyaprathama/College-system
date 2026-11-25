@@ -347,7 +347,7 @@ function AcademicsContent() {
               {courses.map((course) => {
                 const dayLabel = course.day_of_week ? t.days[course.day_of_week] : null;
                 const color = getCourseColor(course.color);
-                const safeElearning = sanitizeUrl(course.elearning_url) || "https://elearning.uad.ac.id";
+                const safeElearning = sanitizeUrl(course.elearning_url);
                 const safeWa = sanitizeUrl(course.whatsapp_group_url);
                 const att = evaluateUadAttendance(course.absent_count, course.total_meetings, lang);
 
@@ -476,14 +476,16 @@ function AcademicsContent() {
                       </div>
 
                       <div className="flex items-center gap-2 pt-1 min-w-0">
-                        <a
-                          href={safeElearning}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex-1 rounded-md bg-blue-950/60 border border-blue-500/30 px-2.5 py-1.5 text-center text-xs font-semibold text-blue-300 hover:bg-blue-900/60 transition inline-flex items-center justify-center gap-1 min-w-0 truncate"
-                        >
-                          <ExternalLink size={12} className="shrink-0" /> <span className="truncate">{t.academics.elearningBtn}</span>
-                        </a>
+                        {safeElearning && (
+                          <a
+                            href={safeElearning}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex-1 rounded-md bg-blue-950/60 border border-blue-500/30 px-2.5 py-1.5 text-center text-xs font-semibold text-blue-300 hover:bg-blue-900/60 transition inline-flex items-center justify-center gap-1 min-w-0 truncate"
+                          >
+                            <ExternalLink size={12} className="shrink-0" /> <span className="truncate">{t.academics.elearningBtn}</span>
+                          </a>
+                        )}
                         {safeWa && (
                           <a
                             href={safeWa}
@@ -497,10 +499,13 @@ function AcademicsContent() {
                         )}
                         <Link
                           href="/learning"
-                          className="rounded-md bg-slate-800/90 border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition inline-flex items-center gap-1 shrink-0"
+                          className={`rounded-md bg-slate-800/90 border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition inline-flex items-center justify-center gap-1 ${
+                            !safeElearning && !safeWa ? "flex-1" : "shrink-0"
+                          }`}
                           title={t.academics.logStudyTitle}
                         >
                           <BookOpenCheck size={13} className="text-blue-400" />
+                          {!safeElearning && !safeWa && <span>{t.academics.logStudyTitle}</span>}
                         </Link>
                       </div>
                     </div>
@@ -639,7 +644,7 @@ function AcademicsContent() {
                 <Input
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}
-                  placeholder="SIF101"
+                  placeholder="CS101"
                 />
               </Field>
             </div>
@@ -773,7 +778,7 @@ function AcademicsContent() {
             <Input
               value={form.elearning_url}
               onChange={(e) => setForm({ ...form, elearning_url: e.target.value })}
-              placeholder="https://elearning.uad.ac.id/course/view.php?id=..."
+              placeholder="https://lms.university.edu/course/view.php?id=..."
             />
           </Field>
 

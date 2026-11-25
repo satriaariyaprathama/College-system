@@ -534,7 +534,7 @@ export default function TasksPage() {
             <Input
               value={form.link}
               onChange={(e) => setForm({ ...form, link: e.target.value })}
-              placeholder="https://elearning.uad.ac.id/mod/assign/view.php?id=..."
+              placeholder="https://lms.university.edu/mod/assign/view.php?id=..."
             />
           </Field>
 
