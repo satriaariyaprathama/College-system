@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   Badge,
   Button,
@@ -26,6 +27,7 @@ import type {
   Course,
   SubmissionState,
 } from "@/lib/types";
+import type { I18nDictionary, Lang } from "@/lib/i18n";
 import { formatMonthLabel, isPastDeadline, parseDeadline, toDateTimeLocalInput } from "@/lib/date";
 import {
   Plus,
@@ -40,19 +42,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 
-const STATUSES: { id: TaskStatus; label: string }[] = [
-  { id: "inbox", label: "Inbox" },
-  { id: "planned", label: "Planned" },
-  { id: "in_progress", label: "In Progress" },
-  { id: "review", label: "Review" },
-  { id: "done", label: "Done" },
-];
-
-const SOURCE_LABEL: Record<TaskSource, string> = {
-  elearning: "E-Learning LMS",
-  dosen: "Lecturer",
-  personal: "Personal",
-};
+const STATUS_IDS: TaskStatus[] = ["inbox", "planned", "in_progress", "review", "done"];
 
 const PRIORITY_COLOR: Record<Priority, "zinc" | "amber" | "red"> = {
   low: "zinc",
@@ -60,14 +50,11 @@ const PRIORITY_COLOR: Record<Priority, "zinc" | "amber" | "red"> = {
   high: "red",
 };
 
-const SUBMISSION_CONFIG: Record<
-  SubmissionState,
-  { label: string; color: "zinc" | "amber" | "indigo" | "emerald" }
-> = {
-  not_started: { label: "Not Started", color: "zinc" },
-  drafting: { label: "Drafting", color: "amber" },
-  ready_to_upload: { label: "Ready to Upload", color: "indigo" },
-  submitted: { label: "Submitted", color: "emerald" },
+const SUBMISSION_COLOR: Record<SubmissionState, "zinc" | "amber" | "indigo" | "emerald"> = {
+  not_started: "zinc",
+  drafting: "amber",
+  ready_to_upload: "indigo",
+  submitted: "emerald",
 };
 
 const emptyForm = {
@@ -104,6 +91,7 @@ export default function TasksPage() {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId } = useSemesters();
+  const { lang, t } = useLanguage();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -166,13 +154,13 @@ export default function TasksPage() {
   }, [currentSemesterId]);
 
   const filtered = useMemo(() => {
-    return tasks.filter((t) => {
-      if (t.status === "done" && !showDone) return false;
-      if (statusFilter && t.status !== statusFilter) return false;
+    return tasks.filter((tItem) => {
+      if (tItem.status === "done" && !showDone) return false;
+      if (statusFilter && tItem.status !== statusFilter) return false;
       if (courseFilter) {
-        const matched = resolveTaskCourse(t, courses);
-        const resolvedId = matched?.id ?? t.course_id;
-        const resolvedName = matched?.name ?? t.course;
+        const matched = resolveTaskCourse(tItem, courses);
+        const resolvedId = matched?.id ?? tItem.course_id;
+        const resolvedName = matched?.name ?? tItem.course;
         if (resolvedId !== courseFilter && resolvedName !== courseFilter) {
           return false;
         }
@@ -181,42 +169,28 @@ export default function TasksPage() {
     });
   }, [tasks, statusFilter, courseFilter, showDone, courses]);
 
-  const calendarTasks = useMemo(() => {
-    return tasks.filter((t) => {
-      if (t.status === "done" && !showDone) return false;
-      if (statusFilter && t.status !== statusFilter) return false;
-      if (courseFilter) {
-        const matched = resolveTaskCourse(t, courses);
-        const resolvedId = matched?.id ?? t.course_id;
-        const resolvedName = matched?.name ?? t.course;
-        if (resolvedId !== courseFilter && resolvedName !== courseFilter) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [tasks, statusFilter, courseFilter, showDone, courses]);
+  const calendarTasks = filtered;
 
   function openCreate() {
     setForm(emptyForm);
     setModalOpen(true);
   }
 
-  function openEdit(t: Task) {
-    const matched = resolveTaskCourse(t, courses);
+  function openEdit(taskItem: Task) {
+    const matched = resolveTaskCourse(taskItem, courses);
     setForm({
-      id: t.id,
-      title: t.title,
-      source: t.source,
-      course: matched ? matched.name : (t.course ?? ""),
-      course_id: matched ? matched.id : (t.course_id ?? ""),
-      submission_state: t.submission_state ?? "not_started",
-      due_date: toDateTimeLocalInput(t.due_date),
-      status: t.status,
-      priority: t.priority,
-      description: t.description ?? "",
-      link: t.link ?? "",
-      project_id: t.project_id ?? "",
+      id: taskItem.id,
+      title: taskItem.title,
+      source: taskItem.source,
+      course: matched ? matched.name : (taskItem.course ?? ""),
+      course_id: matched ? matched.id : (taskItem.course_id ?? ""),
+      submission_state: taskItem.submission_state ?? "not_started",
+      due_date: toDateTimeLocalInput(taskItem.due_date),
+      status: taskItem.status,
+      priority: taskItem.priority,
+      description: taskItem.description ?? "",
+      link: taskItem.link ?? "",
+      project_id: taskItem.project_id ?? "",
     });
     setModalOpen(true);
   }
@@ -247,26 +221,26 @@ export default function TasksPage() {
         .update(payload)
         .eq("id", form.id);
       if (error) {
-        toast.error(`Gagal memperbarui tugas: ${error.message}`);
+        toast.error(`${t.tasks.toastUpdateErr}: ${error.message}`);
         return;
       }
-      toast.success("Tugas berhasil diperbarui.");
+      toast.success(t.tasks.toastUpdated);
     } else {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        toast.error("Sesi berakhir. Silakan login kembali.");
+        toast.error(t.common.sessionExpired);
         return;
       }
       const { error } = await supabase
         .from("tasks")
         .insert({ ...payload, user_id: user.id });
       if (error) {
-        toast.error(`Gagal menambah tugas: ${error.message}`);
+        toast.error(`${t.tasks.toastAddErr}: ${error.message}`);
         return;
       }
-      toast.success("Tugas baru ditambahkan.");
+      toast.success(t.tasks.toastAdded);
     }
     setModalOpen(false);
     load();
@@ -275,10 +249,10 @@ export default function TasksPage() {
   async function deleteTask(id: string) {
     const { error } = await supabase.from("tasks").delete().eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus tugas: ${error.message}`);
+      toast.error(`${t.tasks.toastDeleteErr}: ${error.message}`);
       return;
     }
-    toast.success("Tugas dihapus.");
+    toast.success(t.tasks.toastDeleted);
     load();
   }
 
@@ -291,7 +265,7 @@ export default function TasksPage() {
       })
       .eq("id", id);
     if (error) {
-      toast.error(`Gagal mengubah status: ${error.message}`);
+      toast.error(`${t.tasks.toastStatusErr}: ${error.message}`);
       return;
     }
     load();
@@ -303,7 +277,7 @@ export default function TasksPage() {
       .update({ submission_state })
       .eq("id", id);
     if (error) {
-      toast.error(`Gagal mengubah status pengumpulan: ${error.message}`);
+      toast.error(`${t.tasks.toastSubErr}: ${error.message}`);
       return;
     }
     load();
@@ -312,11 +286,11 @@ export default function TasksPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Tasks & Assignment Command Deck"
-        description="Integrated assignment tracking, LMS upload workflow radar, and course deliverables."
+        title={t.tasks.pageTitle}
+        description={t.tasks.pageDesc}
         action={
           <Button onClick={openCreate}>
-            <Plus size={15} /> New Task
+            <Plus size={15} /> {t.tasks.newTaskBtn}
           </Button>
         }
       />
@@ -325,21 +299,23 @@ export default function TasksPage() {
         {/* Row 1 (Mobile): View Switcher (List | Kanban | Calendar) + Show Completed checkbox */}
         <div className="flex items-center justify-between gap-2 sm:justify-start">
           <div className="flex rounded-lg bg-slate-900 border border-slate-800 p-1 text-xs">
-            {[
-              { id: "list", icon: List },
-              { id: "kanban", icon: Kanban },
-              { id: "calendar", icon: CalendarDays },
-            ].map((v) => (
+            {(
+              [
+                { id: "list", label: t.tasks.views.list, icon: List },
+                { id: "kanban", label: t.tasks.views.kanban, icon: Kanban },
+                { id: "calendar", label: t.tasks.views.calendar, icon: CalendarDays },
+              ] as const
+            ).map((v) => (
               <button
                 key={v.id}
-                onClick={() => setView(v.id as typeof view)}
-                className={`flex items-center gap-1 rounded-md px-3 py-1.5 font-medium capitalize transition cursor-pointer ${
+                onClick={() => setView(v.id)}
+                className={`flex items-center gap-1 rounded-md px-3 py-1.5 font-medium transition cursor-pointer ${
                   view === v.id
                     ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                <v.icon size={14} /> {v.id}
+                <v.icon size={14} /> {v.label}
               </button>
             ))}
           </div>
@@ -351,7 +327,7 @@ export default function TasksPage() {
               onChange={(e) => setShowDone(e.target.checked)}
               className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-blue-500"
             />
-            Show Completed
+            {t.tasks.showCompleted}
           </label>
         </div>
 
@@ -362,10 +338,10 @@ export default function TasksPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="!w-full sm:!w-auto !text-xs"
           >
-            <option value="">All Statuses</option>
-            {STATUSES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
+            <option value="">{t.tasks.allStatuses}</option>
+            {STATUS_IDS.map((id) => (
+              <option key={id} value={id}>
+                {t.taskStatuses[id]}
               </option>
             ))}
           </Select>
@@ -375,7 +351,7 @@ export default function TasksPage() {
             onChange={(e) => setCourseFilter(e.target.value)}
             className="!w-full sm:!w-auto !text-xs"
           >
-            <option value="">All Courses</option>
+            <option value="">{t.tasks.allCourses}</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.code ? `[${c.code}] ` : ""}{c.name}
@@ -391,17 +367,19 @@ export default function TasksPage() {
             onChange={(e) => setShowDone(e.target.checked)}
             className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-blue-500"
           />
-          Show Completed
+          {t.tasks.showCompleted}
         </label>
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-400 py-6">Loading tasks...</p>
+        <p className="text-sm text-slate-400 py-6">{t.tasks.loadingTasks}</p>
       ) : view === "list" ? (
         <ListView
           tasks={filtered}
           projects={projects}
           courses={courses}
+          lang={lang}
+          t={t}
           onEdit={openEdit}
           onDelete={(id) => setConfirmDeleteId(id)}
           onStatus={quickStatus}
@@ -412,6 +390,8 @@ export default function TasksPage() {
           tasks={filtered}
           projects={projects}
           courses={courses}
+          lang={lang}
+          t={t}
           onEdit={openEdit}
           onStatus={quickStatus}
           onSubmission={quickSubmission}
@@ -421,6 +401,7 @@ export default function TasksPage() {
           tasks={calendarTasks}
           month={month}
           setMonth={setMonth}
+          t={t}
           onEdit={openEdit}
         />
       )}
@@ -428,33 +409,33 @@ export default function TasksPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={form.id ? "Edit Task" : "New Task"}
+        title={form.id ? t.tasks.modalEditTitle : t.tasks.modalCreateTitle}
       >
         <form onSubmit={saveTask} className="space-y-3">
-          <Field label="Task Title / Name">
+          <Field label={t.tasks.fieldTitle}>
             <Input
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="e.g. Assignment 3 - Relational Schema Design"
+              placeholder={t.tasks.titlePlaceholder}
               required
             />
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Task Source">
+            <Field label={t.tasks.fieldSource}>
               <Select
                 value={form.source}
                 onChange={(e) =>
                   setForm({ ...form, source: e.target.value as TaskSource })
                 }
               >
-                <option value="elearning">E-Learning LMS</option>
-                <option value="dosen">Direct Lecturer / In-Class</option>
-                <option value="personal">Personal / Independent</option>
+                <option value="elearning">{t.taskSources.elearning}</option>
+                <option value="dosen">{t.taskSources.dosenFull}</option>
+                <option value="personal">{t.taskSources.personalFull}</option>
               </Select>
             </Field>
 
-            <Field label="Submission State">
+            <Field label={t.tasks.fieldSubmissionState}>
               <Select
                 value={form.submission_state}
                 onChange={(e) =>
@@ -464,15 +445,15 @@ export default function TasksPage() {
                   })
                 }
               >
-                <option value="not_started">Not Started</option>
-                <option value="drafting">Drafting (In Progress)</option>
-                <option value="ready_to_upload">Ready to Upload</option>
-                <option value="submitted">Submitted (Uploaded)</option>
+                <option value="not_started">{t.submissionStates.not_started}</option>
+                <option value="drafting">{t.submissionStates.drafting}</option>
+                <option value="ready_to_upload">{t.submissionStates.ready_to_upload}</option>
+                <option value="submitted">{t.submissionStates.submitted}</option>
               </Select>
             </Field>
           </div>
 
-          <Field label="Course (Academic Catalog)">
+          <Field label={t.tasks.fieldCourse}>
             <Select
               value={form.course_id ?? ""}
               onChange={(e) => {
@@ -485,23 +466,23 @@ export default function TasksPage() {
                 });
               }}
             >
-              <option value="">General / Non-Course Task</option>
+              <option value="">{t.tasks.generalCourseOption}</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.code ? `[${c.code}] ` : ""}{c.name} ({c.credits} SKS)
+                  {c.code ? `[${c.code}] ` : ""}{c.name} ({c.credits} {t.common.sks})
                 </option>
               ))}
             </Select>
           </Field>
 
-          <Field label="Project (Optional)">
+          <Field label={t.tasks.fieldProject}>
             <Select
               value={form.project_id}
               onChange={(e) =>
                 setForm({ ...form, project_id: e.target.value })
               }
             >
-              <option value="">Not linked to a project</option>
+              <option value="">{t.tasks.noProjectOption}</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -511,7 +492,7 @@ export default function TasksPage() {
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Due Date / Deadline">
+            <Field label={t.tasks.fieldDueDate}>
               <Input
                 type="datetime-local"
                 value={form.due_date}
@@ -519,47 +500,47 @@ export default function TasksPage() {
               />
             </Field>
 
-            <Field label="Priority">
+            <Field label={t.tasks.fieldPriority}>
               <Select
                 value={form.priority}
                 onChange={(e) =>
                   setForm({ ...form, priority: e.target.value as Priority })
                 }
               >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
+                <option value="low">{t.priorities.low}</option>
+                <option value="medium">{t.priorities.medium}</option>
+                <option value="high">{t.priorities.high}</option>
               </Select>
             </Field>
           </div>
 
-          <Field label="Task Status">
+          <Field label={t.tasks.fieldStatus}>
             <Select
               value={form.status}
               onChange={(e) =>
                 setForm({ ...form, status: e.target.value as TaskStatus })
               }
             >
-              {STATUSES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
+              {STATUS_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {t.taskStatuses[id]}
                 </option>
               ))}
             </Select>
           </Field>
 
-          <Field label="Description / Assignment Prompt">
+          <Field label={t.tasks.fieldDescription}>
             <Textarea
               rows={3}
               value={form.description}
               onChange={(e) =>
                 setForm({ ...form, description: e.target.value })
               }
-              placeholder="Assignment instructions, submission format (PDF/ZIP)..."
+              placeholder={t.tasks.descriptionPlaceholder}
             />
           </Field>
 
-          <Field label="E-Learning / Resource Link">
+          <Field label={t.tasks.fieldLink}>
             <Input
               value={form.link}
               onChange={(e) => setForm({ ...form, link: e.target.value })}
@@ -578,12 +559,12 @@ export default function TasksPage() {
                   setConfirmDeleteId(idToDelete);
                 }}
               >
-                <Trash2 size={14} /> Delete
+                <Trash2 size={14} /> {t.common.delete}
               </Button>
             ) : (
               <span />
             )}
-            <Button type="submit">Save Task</Button>
+            <Button type="submit">{t.tasks.saveTaskBtn}</Button>
           </div>
         </form>
       </Modal>
@@ -591,9 +572,9 @@ export default function TasksPage() {
       <ConfirmModal
         open={Boolean(confirmDeleteId)}
         onClose={() => setConfirmDeleteId(null)}
-        title="Hapus Tugas"
-        description="Tugas yang dihapus tidak dapat dikembalikan."
-        confirmLabel="Ya, Hapus Tugas"
+        title={t.tasks.deleteTitle}
+        description={t.tasks.deleteDesc}
+        confirmLabel={t.tasks.deleteBtn}
         onConfirm={async () => {
           if (confirmDeleteId) await deleteTask(confirmDeleteId);
         }}
@@ -602,9 +583,9 @@ export default function TasksPage() {
   );
 }
 
-function fmtDate(d: string | null) {
-  if (!d) return "No deadline";
-  return new Date(d).toLocaleString("en-US", {
+function fmtDate(d: string | null, lang: Lang, noDeadlineLabel: string) {
+  if (!d) return noDeadlineLabel;
+  return new Date(d).toLocaleString(lang === "id" ? "id-ID" : "en-US", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -613,14 +594,16 @@ function fmtDate(d: string | null) {
   });
 }
 
-function isOverdue(t: Task) {
-  return t.status !== "done" && isPastDeadline(t.due_date);
+function isOverdue(taskItem: Task) {
+  return taskItem.status !== "done" && isPastDeadline(taskItem.due_date);
 }
 
 function ListView({
   tasks,
   projects,
   courses,
+  lang,
+  t,
   onEdit,
   onDelete,
   onStatus,
@@ -629,30 +612,33 @@ function ListView({
   tasks: Task[];
   projects: Project[];
   courses: Course[];
-  onEdit: (t: Task) => void;
+  lang: Lang;
+  t: I18nDictionary;
+  onEdit: (taskItem: Task) => void;
   onDelete: (id: string) => void;
   onStatus: (id: string, s: TaskStatus) => void;
   onSubmission: (id: string, s: SubmissionState) => void;
 }) {
-  if (tasks.length === 0) return <EmptyState text="No tasks found." />;
+  if (tasks.length === 0) return <EmptyState text={t.tasks.emptyTasks} />;
 
   return (
     <div className="space-y-2">
-      {tasks.map((t) => {
-        const courseObj = resolveTaskCourse(t, courses);
-        const courseName = courseObj?.name ?? t.course;
-        const subConfig =
-          SUBMISSION_CONFIG[t.submission_state ?? "not_started"];
+      {tasks.map((taskItem) => {
+        const courseObj = resolveTaskCourse(taskItem, courses);
+        const courseName = courseObj?.name ?? taskItem.course;
+        const subState = taskItem.submission_state ?? "not_started";
+        const subLabel = t.submissionStates[subState];
+        const subColor = SUBMISSION_COLOR[subState];
 
         return (
           <Card
-            key={t.id}
+            key={taskItem.id}
             className={`flex flex-wrap items-center justify-between gap-3 border-l-4 min-w-0 max-w-full overflow-hidden ${
-              t.status === "done"
+              taskItem.status === "done"
                 ? "border-l-slate-700 opacity-60"
-                : isOverdue(t)
+                : isOverdue(taskItem)
                 ? "border-l-rose-500 bg-rose-950/20"
-                : t.priority === "high"
+                : taskItem.priority === "high"
                 ? "border-l-amber-500"
                 : "border-l-blue-600"
             }`}
@@ -661,28 +647,32 @@ function ListView({
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <p
                   className={`truncate text-sm font-semibold ${
-                    t.status === "done"
+                    taskItem.status === "done"
                       ? "text-slate-400 line-through"
                       : "text-slate-100"
                   }`}
                 >
-                  {t.title}
+                  {taskItem.title}
                 </p>
-                <Badge color={PRIORITY_COLOR[t.priority]}>{t.priority}</Badge>
-                {isOverdue(t) && <Badge color="red">Overdue</Badge>}
-                <Badge color={subConfig.color}>{subConfig.label}</Badge>
+                <Badge color={PRIORITY_COLOR[taskItem.priority]}>
+                  {t.priorities[taskItem.priority]}
+                </Badge>
+                {isOverdue(taskItem) && <Badge color="red">{t.tasks.overdueBadge}</Badge>}
+                <Badge color={subColor}>{subLabel}</Badge>
               </div>
 
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400 min-w-0">
                 <span className="font-medium text-slate-300">
-                  {SOURCE_LABEL[t.source]}
+                  {t.taskSources[taskItem.source]}
                 </span>
                 {courseName && (
                   <span className="font-medium text-slate-200 truncate">
                     • {courseObj?.code ? `[${courseObj.code}] ` : ""}{courseName}
                   </span>
                 )}
-                <span className="font-mono tabular-nums">• Deadline: {fmtDate(t.due_date)}</span>
+                <span className="font-mono tabular-nums">
+                  • {t.tasks.deadlinePrefix}: {fmtDate(taskItem.due_date, lang, t.common.noDeadline)}
+                </span>
                 {courseObj?.elearning_url && (
                   <a
                     href={courseObj.elearning_url}
@@ -690,79 +680,77 @@ function ListView({
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline"
                   >
-                    <ExternalLink size={11} /> LMS Moodle
+                    <ExternalLink size={11} /> {t.tasks.lmsMoodle}
                   </a>
                 )}
-                {t.link && (
+                {taskItem.link && (
                   <a
-                    href={t.link}
+                    href={taskItem.link}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] text-slate-600 hover:underline"
                   >
-                    <UploadCloud size={11} /> Task Link
+                    <UploadCloud size={11} /> {t.tasks.taskLink}
                   </a>
                 )}
               </div>
 
-              {t.project_id && (
+              {taskItem.project_id && (
                 <p className="mt-0.5 text-xs text-blue-600 font-medium">
-                  Project:{" "}
-                  {projects.find((p) => p.id === t.project_id)?.name ??
-                    "Associated Project"}
+                  {t.tasks.projectPrefix}:{" "}
+                  {projects.find((p) => p.id === taskItem.project_id)?.name ??
+                    t.tasks.associatedProject}
                 </p>
               )}
 
-              {t.description && (
+              {taskItem.description && (
                 <p className="mt-1 text-xs text-slate-500 line-clamp-2">
-                  {t.description}
+                  {taskItem.description}
                 </p>
               )}
             </div>
 
             <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 border-t border-slate-800/80 pt-2.5 mt-1 sm:border-0 sm:pt-0 sm:mt-0">
-              {/* Submission switcher quick button */}
               <Select
-                value={t.submission_state ?? "not_started"}
+                value={subState}
                 onChange={(e) =>
-                  onSubmission(t.id, e.target.value as SubmissionState)
+                  onSubmission(taskItem.id, e.target.value as SubmissionState)
                 }
                 className="!w-auto !text-xs !py-1 font-medium"
-                title="Submission Workflow State"
+                title={t.tasks.submissionTooltip}
               >
-                <option value="not_started">Not Started</option>
-                <option value="drafting">Drafting</option>
-                <option value="ready_to_upload">Ready to Upload</option>
-                <option value="submitted">Submitted</option>
+                <option value="not_started">{t.submissionStates.not_started}</option>
+                <option value="drafting">{t.submissionStates.drafting}</option>
+                <option value="ready_to_upload">{t.submissionStates.ready_to_upload}</option>
+                <option value="submitted">{t.submissionStates.submitted}</option>
               </Select>
 
-              {/* Status task */}
               <Select
-                value={t.status}
+                value={taskItem.status}
                 onChange={(e) =>
-                  onStatus(t.id, e.target.value as TaskStatus)
+                  onStatus(taskItem.id, e.target.value as TaskStatus)
                 }
                 className="!w-auto !text-xs !py-1 font-medium"
               >
-                {STATUSES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
+                {STATUS_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {t.taskStatuses[id]}
                   </option>
                 ))}
               </Select>
 
               <button
-                onClick={() => onEdit(t)}
+                onClick={() => onEdit(taskItem)}
                 className="p-1 text-slate-400 hover:text-slate-200 transition cursor-pointer"
-                title="Edit Task"
+                title={t.tasks.editTaskTitle}
               >
                 <Pencil size={15} />
               </button>
 
               <button
-                onClick={() => onDelete(t.id)}
+                onClick={() => onDelete(taskItem.id)}
                 className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
-                title="Delete Task"
+                title={t.tasks.deleteTaskTitle}
               >
                 <Trash2 size={15} />
               </button>
@@ -777,6 +765,8 @@ function ListView({
 function KanbanView({
   tasks,
   courses,
+  lang,
+  t,
   onEdit,
   onStatus,
   onSubmission,
@@ -784,68 +774,71 @@ function KanbanView({
   tasks: Task[];
   projects: Project[];
   courses: Course[];
-  onEdit: (t: Task) => void;
+  lang: Lang;
+  t: I18nDictionary;
+  onEdit: (taskItem: Task) => void;
   onStatus: (id: string, s: TaskStatus) => void;
   onSubmission: (id: string, s: SubmissionState) => void;
 }) {
   return (
     <div className="space-y-2.5">
-      {/* Mobile Swipe Guide Banner */}
       <div className="flex sm:hidden items-center justify-between px-3 py-1.5 rounded-lg bg-blue-950/50 border border-blue-500/20 text-[11px] text-blue-300">
         <span className="flex items-center gap-1.5 font-medium">
-          Swipe left/right to navigate status columns →
+          {t.tasks.kanbanSwipeGuide}
         </span>
         <span className="font-mono text-[10px] text-blue-400 font-bold shrink-0">
-          5 Columns
+          {t.tasks.kanbanColumnsCount}
         </span>
       </div>
 
       <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-3 -mx-3.5 px-3.5 no-scrollbar sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-5">
-        {STATUSES.map((col) => {
-          const items = tasks.filter((t) => t.status === col.id);
+        {STATUS_IDS.map((colId) => {
+          const items = tasks.filter((taskItem) => taskItem.status === colId);
           return (
-            <div key={col.id} className="min-w-[82vw] sm:min-w-0 shrink-0 snap-center">
+            <div key={colId} className="min-w-[82vw] sm:min-w-0 shrink-0 snap-center">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                {col.label}{" "}
+                {t.taskStatuses[colId]}{" "}
                 <span className="text-slate-500 font-mono tabular-nums">({items.length})</span>
               </p>
               <div className="space-y-2">
-                {items.map((t) => {
-                  const courseObj = resolveTaskCourse(t, courses);
-                  const courseName = courseObj?.name ?? t.course;
-                  const subConfig =
-                    SUBMISSION_CONFIG[t.submission_state ?? "not_started"];
+                {items.map((taskItem) => {
+                  const courseObj = resolveTaskCourse(taskItem, courses);
+                  const courseName = courseObj?.name ?? taskItem.course;
+                  const subState = taskItem.submission_state ?? "not_started";
+                  const subLabel = t.submissionStates[subState];
+                  const subColor = SUBMISSION_COLOR[subState];
 
                   return (
-                    <Card key={t.id} className="cursor-pointer !p-3 hover:border-slate-700 transition">
-                      <div onClick={() => onEdit(t)}>
+                    <Card key={taskItem.id} className="cursor-pointer !p-3 hover:border-slate-700 transition">
+                      <div onClick={() => onEdit(taskItem)}>
                         <div className="flex items-start justify-between gap-1">
                           <p className="text-sm font-semibold text-slate-100 leading-snug break-words">
-                            {t.title}
+                            {taskItem.title}
                           </p>
-                          <Badge color={PRIORITY_COLOR[t.priority]}>
-                            {t.priority}
+                          <Badge color={PRIORITY_COLOR[taskItem.priority]}>
+                            {t.priorities[taskItem.priority]}
                           </Badge>
                         </div>
 
                         <p className="mt-1 text-xs text-slate-400 font-medium truncate">
-                          {courseObj?.code ? `[${courseObj.code}] ` : ""}{courseName || SOURCE_LABEL[t.source]}
+                          {courseObj?.code ? `[${courseObj.code}] ` : ""}
+                          {courseName || t.taskSources[taskItem.source]}
                         </p>
 
                         <div className="mt-2 flex flex-wrap items-center gap-1">
-                          <Badge color={subConfig.color}>
-                            {subConfig.label}
-                          </Badge>
-                          {isOverdue(t) && <Badge color="red">Overdue</Badge>}
+                          <Badge color={subColor}>{subLabel}</Badge>
+                          {isOverdue(taskItem) && (
+                            <Badge color="red">{t.tasks.overdueBadge}</Badge>
+                          )}
                         </div>
 
                         <p className="mt-1.5 text-[11px] text-slate-400 font-mono tabular-nums">
-                          {fmtDate(t.due_date)}
+                          {fmtDate(taskItem.due_date, lang, t.common.noDeadline)}
                         </p>
 
-                        {t.description && (
+                        {taskItem.description && (
                           <p className="mt-1 text-xs text-slate-400 line-clamp-2">
-                            {t.description}
+                            {taskItem.description}
                           </p>
                         )}
                       </div>
@@ -856,32 +849,29 @@ function KanbanView({
                           onClick={(e) => {
                             e.stopPropagation();
                             const nextSub: SubmissionState =
-                              t.submission_state === "submitted"
+                              taskItem.submission_state === "submitted"
                                 ? "not_started"
-                                : t.submission_state === "ready_to_upload"
+                                : taskItem.submission_state === "ready_to_upload"
                                 ? "submitted"
-                                : t.submission_state === "drafting"
+                                : taskItem.submission_state === "drafting"
                                 ? "ready_to_upload"
                                 : "drafting";
-                            onSubmission(t.id, nextSub);
+                            onSubmission(taskItem.id, nextSub);
                           }}
                         >
-                          Cycle Submission
+                          {t.tasks.cycleSubmission}
                         </button>
 
-                        {col.id !== "done" && (
+                        {colId !== "done" && (
                           <button
                             className="text-[11px] font-semibold text-slate-300 hover:text-white hover:underline cursor-pointer"
                             onClick={(e) => {
                               e.stopPropagation();
-                              const next =
-                                STATUSES[
-                                  STATUSES.findIndex((s) => s.id === col.id) + 1
-                                ];
-                              if (next) onStatus(t.id, next.id);
+                              const nextId = STATUS_IDS[STATUS_IDS.indexOf(colId) + 1];
+                              if (nextId) onStatus(taskItem.id, nextId);
                             }}
                           >
-                            Advance →
+                            {t.tasks.advanceBtn}
                           </button>
                         )}
                       </div>
@@ -890,7 +880,7 @@ function KanbanView({
                 })}
                 {items.length === 0 && (
                   <p className="rounded-lg border border-dashed border-slate-800 py-4 text-center text-xs text-slate-500">
-                    Empty
+                    {t.tasks.emptyColumn}
                   </p>
                 )}
               </div>
@@ -906,12 +896,14 @@ function CalendarView({
   tasks,
   month,
   setMonth,
+  t,
   onEdit,
 }: {
   tasks: Task[];
   month: Date;
   setMonth: (d: Date) => void;
-  onEdit: (t: Task) => void;
+  t: I18nDictionary;
+  onEdit: (taskItem: Task) => void;
 }) {
   const year = month.getFullYear();
   const m = month.getMonth();
@@ -924,12 +916,12 @@ function CalendarView({
   ];
 
   const byDay: Record<number, Task[]> = {};
-  tasks.forEach((t) => {
-    if (!t.due_date) return;
-    const d = new Date(t.due_date);
+  tasks.forEach((taskItem) => {
+    if (!taskItem.due_date) return;
+    const d = new Date(taskItem.due_date);
     if (d.getFullYear() === year && d.getMonth() === m) {
       byDay[d.getDate()] = byDay[d.getDate()] || [];
-      byDay[d.getDate()].push(t);
+      byDay[d.getDate()].push(taskItem);
     }
   });
 
@@ -939,7 +931,7 @@ function CalendarView({
         <button
           onClick={() => setMonth(new Date(year, m - 1, 1))}
           className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-          aria-label="Previous Month"
+          aria-label={t.tasks.prevMonthAria}
         >
           <ChevronLeft size={16} />
         </button>
@@ -947,13 +939,13 @@ function CalendarView({
         <button
           onClick={() => setMonth(new Date(year, m + 1, 1))}
           className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-          aria-label="Next Month"
+          aria-label={t.tasks.nextMonthAria}
         >
           <ChevronRight size={16} />
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+        {t.weekdaysShort.map((d) => (
           <div key={d}>{d}</div>
         ))}
       </div>
@@ -969,23 +961,23 @@ function CalendarView({
               <>
                 <p className="mb-0.5 font-bold text-slate-400 font-mono tabular-nums">{day}</p>
                 <div className="space-y-0.5">
-                  {(byDay[day] ?? []).slice(0, 3).map((t) => (
+                  {(byDay[day] ?? []).slice(0, 3).map((taskItem) => (
                     <button
-                      key={t.id}
-                      onClick={() => onEdit(t)}
+                      key={taskItem.id}
+                      onClick={() => onEdit(taskItem)}
                       className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] transition cursor-pointer ${
-                        t.status === "done"
+                        taskItem.status === "done"
                           ? "bg-slate-800/70 text-slate-500 line-through"
                           : "bg-blue-950/70 text-blue-300 border border-blue-500/20 font-medium hover:bg-blue-900/60"
                       }`}
                     >
-                      {t.status === "done" ? "✓ " : ""}
-                      {t.title}
+                      {taskItem.status === "done" ? "✓ " : ""}
+                      {taskItem.title}
                     </button>
                   ))}
                   {(byDay[day]?.length ?? 0) > 3 && (
                     <p className="text-[10px] text-slate-400 font-mono tabular-nums">
-                      +{byDay[day].length - 3} more
+                      {t.tasks.moreTasks((byDay[day]?.length ?? 0) - 3)}
                     </p>
                   )}
                 </div>

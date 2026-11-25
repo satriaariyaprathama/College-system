@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   Button,
   Card,
@@ -50,6 +51,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId } = useSemesters();
+  const { t } = useLanguage();
   const [items, setItems] = useState<LectureNote[]>([]);
   const [resolvedNoteIds, setResolvedNoteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -80,7 +82,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
     ]);
 
     if (error) {
-      toast.error(`Gagal memuat catatan kuliah: ${error.message}`);
+      toast.error(`${t.academics.notes.toastLoadErr}: ${error.message}`);
       setItems([]);
     } else {
       setItems((data as LectureNote[]) ?? []);
@@ -151,7 +153,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
     e.preventDefault();
     const matchedCourse = courses.find((c) => c.id === form.course_id);
     if (!matchedCourse && courses.length > 0) {
-      toast.error("Pilih mata kuliah yang valid dari katalog.");
+      toast.error(t.academics.notes.toastValidCourse);
       return;
     }
 
@@ -172,22 +174,22 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
     if (form.id) {
       const { error } = await supabase.from("lecture_notes").update(payload).eq("id", form.id);
       if (error) {
-        toast.error(`Gagal memperbarui catatan: ${error.message}`);
+        toast.error(`${t.academics.notes.toastUpdateErr}: ${error.message}`);
         return;
       }
-      toast.success("Catatan kuliah diperbarui.");
+      toast.success(t.academics.notes.toastUpdated);
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        toast.error("Sesi login berakhir. Silakan masuk kembali.");
+        toast.error(t.common.sessionExpired);
         return;
       }
       const { error } = await supabase.from("lecture_notes").insert({ ...payload, user_id: user.id });
       if (error) {
-        toast.error(`Gagal menyimpan catatan: ${error.message}`);
+        toast.error(`${t.academics.notes.toastSaveErr}: ${error.message}`);
         return;
       }
-      toast.success("Catatan kuliah berhasil disimpan.");
+      toast.success(t.academics.notes.toastSaved);
     }
     setModalOpen(false);
     load();
@@ -196,10 +198,10 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
   async function remove(id: string) {
     const { error } = await supabase.from("lecture_notes").delete().eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus catatan: ${error.message}`);
+      toast.error(`${t.academics.notes.toastDeleteErr}: ${error.message}`);
       return;
     }
-    toast.success("Catatan kuliah dihapus.");
+    toast.success(t.academics.notes.toastDeleted);
     load();
   }
 
@@ -211,7 +213,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Cari konsep, topik, atau materi kuliah..."
+              placeholder={t.academics.notes.searchPlaceholder}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="w-full rounded-lg border border-slate-700/90 bg-[#0B1120] pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
@@ -224,7 +226,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
               onChange={(e) => setSelectedCourseFilter(e.target.value)}
               className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-blue-500 cursor-pointer"
             >
-              <option value="">All Courses</option>
+              <option value="">{t.academics.notes.allCourses}</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} {c.code ? `(${c.code})` : ""}
@@ -235,16 +237,16 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
         </div>
 
         <Button onClick={openCreate} className="w-full sm:w-auto shrink-0 whitespace-nowrap">
-          <Plus size={15} /> Catatan Baru
+          <Plus size={15} /> {t.academics.notes.newNoteBtn}
         </Button>
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-400 py-6 text-center">Memuat catatan kuliah...</p>
+        <p className="text-sm text-slate-400 py-6 text-center">{t.academics.notes.loadingNotes}</p>
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<BookOpen size={22} />}
-          text="Belum ada ringkasan kuliah semester ini. Catat konsep kunci dan poin 'belum paham' selepas kelas agar mudah diselesaikan di Study Flight Deck."
+          text={t.academics.notes.emptyNotes}
         />
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -264,7 +266,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                       </span>
                       {n.meeting_number && (
                         <span className="text-xs font-medium text-slate-400 font-mono tabular-nums shrink-0">
-                          Pertemuan {n.meeting_number}
+                          {t.academics.notes.meetingLabel(n.meeting_number)}
                         </span>
                       )}
                     </div>
@@ -272,14 +274,14 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                       <button
                         onClick={() => openEdit(n)}
                         className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
-                        title="Edit Catatan"
+                        title={t.academics.notes.editNoteTitle}
                       >
                         <Pencil size={14} />
                       </button>
                       <button
                         onClick={() => setConfirmDeleteId(n.id)}
                         className="rounded p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
-                        title="Hapus Catatan"
+                        title={t.academics.notes.deleteNoteTitle}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -294,7 +296,9 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
 
                   {n.key_concepts && (
                     <div className="mb-2 rounded-md bg-slate-900/80 p-2 text-xs text-slate-300 border border-slate-800">
-                      <p className="font-semibold text-blue-400 text-[11px] mb-0.5">Konsep Kunci:</p>
+                      <p className="font-semibold text-blue-400 text-[11px] mb-0.5">
+                        {t.academics.notes.keyConceptsLabel}
+                      </p>
                       <p className="line-clamp-3 whitespace-pre-wrap">{n.key_concepts}</p>
                     </div>
                   )}
@@ -317,15 +321,16 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                         <span className="font-semibold text-[11px] flex items-center gap-1">
                           {isDoubtResolved ? (
                             <>
-                              <CheckCircle2 size={12} className="text-emerald-400" /> Poin Belum Paham (Tuntas)
+                              <CheckCircle2 size={12} className="text-emerald-400" />{" "}
+                              {t.academics.notes.unclearResolvedLabel}
                             </>
                           ) : (
-                            "Poin Belum Paham:"
+                            t.academics.notes.unclearLabel
                           )}
                         </span>
                         {!isDoubtResolved && (
                           <Link href="/learning" className="text-[10px] font-semibold text-amber-300 hover:underline">
-                            Selesaikan di Study Deck →
+                            {t.academics.notes.resolveInStudyDeck}
                           </Link>
                         )}
                       </div>
@@ -335,7 +340,9 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                 </div>
 
                 <div className="mt-3 flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
-                  <span className="font-mono tabular-nums">{n.note_date ?? "Tanpa tanggal"}</span>
+                  <span className="font-mono tabular-nums">
+                    {n.note_date ?? t.academics.notes.noDate}
+                  </span>
                   {safeLink && (
                     <a
                       href={safeLink}
@@ -343,7 +350,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 font-medium text-blue-400 hover:underline"
                     >
-                      <ExternalLink size={12} /> Materi / Slide
+                      <ExternalLink size={12} /> {t.academics.notes.materialSlide}
                     </a>
                   )}
                 </div>
@@ -357,18 +364,18 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={form.id ? "Edit Catatan Kuliah" : "Catatan Kuliah Baru"}
+        title={form.id ? t.academics.notes.modalEditTitle : t.academics.notes.modalCreateTitle}
       >
         <form onSubmit={save} className="max-h-[75vh] space-y-3.5 overflow-y-auto pr-1">
           {courses.length === 0 && (
             <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200 flex items-start gap-2">
               <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />
-              <span>Silakan daftarkan mata kuliah pada tab Tactical Course Deck terlebih dahulu sebelum membuat catatan.</span>
+              <span>{t.academics.notes.noCourseWarning}</span>
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Mata Kuliah">
+            <Field label={t.academics.notes.fieldCourse}>
               <Select
                 value={form.course_id ?? ""}
                 onChange={(e) => {
@@ -383,16 +390,16 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                 required
                 disabled={courses.length === 0}
               >
-                <option value="">Pilih Mata Kuliah...</option>
+                <option value="">{t.academics.notes.selectCourse}</option>
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.code ? `[${c.code}] ` : ""}{c.name} ({c.credits} SKS)
+                    {c.code ? `[${c.code}] ` : ""}{c.name} ({c.credits} {t.common.sks})
                   </option>
                 ))}
               </Select>
             </Field>
 
-            <Field label="Pertemuan Ke-">
+            <Field label={t.academics.notes.fieldMeetingNumber}>
               <Input
                 type="number"
                 min="1"
@@ -405,57 +412,57 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Tanggal Kuliah">
+            <Field label={t.academics.notes.fieldNoteDate}>
               <Input
                 type="date"
                 value={form.note_date}
                 onChange={(e) => setForm({ ...form, note_date: e.target.value })}
               />
             </Field>
-            <Field label="Topik / Materi">
+            <Field label={t.academics.notes.fieldTopic}>
               <Input
                 value={form.topic}
                 onChange={(e) => setForm({ ...form, topic: e.target.value })}
-                placeholder="Topik pertemuan hari ini"
+                placeholder={t.academics.notes.topicPlaceholder}
               />
             </Field>
           </div>
 
-          <Field label="Konsep Kunci / Intisari">
+          <Field label={t.academics.notes.fieldKeyConcepts}>
             <Textarea
               rows={3}
               value={form.key_concepts}
               onChange={(e) => setForm({ ...form, key_concepts: e.target.value })}
-              placeholder="Poin inti atau definisi penting..."
+              placeholder={t.academics.notes.keyConceptsPlaceholder}
             />
           </Field>
 
-          <Field label="Ringkasan Terstruktur">
+          <Field label={t.academics.notes.fieldNotes}>
             <Textarea
               rows={4}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="Penjelasan detail atau contoh kode..."
+              placeholder={t.academics.notes.notesPlaceholder}
             />
           </Field>
 
-          <Field label="Materi Belum Paham (Actionable Doubts)">
+          <Field label={t.academics.notes.fieldUnclearPoints}>
             <Input
               value={form.unclear_points}
               onChange={(e) => setForm({ ...form, unclear_points: e.target.value })}
-              placeholder="Akan otomatis masuk ke antrean Study Flight Deck..."
+              placeholder={t.academics.notes.unclearPlaceholder}
             />
           </Field>
 
-          <Field label="Kesimpulan">
+          <Field label={t.academics.notes.fieldConclusion}>
             <Input
               value={form.conclusion}
               onChange={(e) => setForm({ ...form, conclusion: e.target.value })}
-              placeholder="Kesimpulan utama sesi ini"
+              placeholder={t.academics.notes.conclusionPlaceholder}
             />
           </Field>
 
-          <Field label="Link Materi / Slide / LMS">
+          <Field label={t.academics.notes.fieldLink}>
             <Input
               value={form.link}
               onChange={(e) => setForm({ ...form, link: e.target.value })}
@@ -465,10 +472,10 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Batal
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={courses.length === 0}>
-              Simpan Catatan
+              {t.academics.notes.saveNoteBtn}
             </Button>
           </div>
         </form>
@@ -477,9 +484,9 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
       <ConfirmModal
         open={Boolean(confirmDeleteId)}
         onClose={() => setConfirmDeleteId(null)}
-        title="Hapus Catatan Kuliah"
-        description="Catatan kuliah yang dihapus tidak dapat dikembalikan."
-        confirmLabel="Ya, Hapus Catatan"
+        title={t.academics.notes.deleteTitle}
+        description={t.academics.notes.deleteDesc}
+        confirmLabel={t.academics.notes.deleteBtn}
         onConfirm={async () => {
           if (confirmDeleteId) await remove(confirmDeleteId);
         }}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   Badge,
   Button,
@@ -41,15 +42,7 @@ import {
 } from "lucide-react";
 import AcademicNotesTab from "./components/AcademicNotesTab";
 
-const DAYS: { id: number; label: string }[] = [
-  { id: 1, label: "Senin" },
-  { id: 2, label: "Selasa" },
-  { id: 3, label: "Rabu" },
-  { id: 4, label: "Kamis" },
-  { id: 5, label: "Jumat" },
-  { id: 6, label: "Sabtu" },
-  { id: 7, label: "Minggu" },
-];
+const DAY_IDS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 const emptyCourseForm = {
   id: "" as string | null,
@@ -71,8 +64,9 @@ const emptyCourseForm = {
 };
 
 export default function AcademicsPage() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<p className="text-sm text-slate-400 py-6">Memuat Katalog Akademik...</p>}>
+    <Suspense fallback={<p className="text-sm text-slate-400 py-6">{t.academics.loadingPage}</p>}>
       <AcademicsContent />
     </Suspense>
   );
@@ -85,6 +79,7 @@ function AcademicsContent() {
   const initialTab = (searchParams.get("tab") as "courses" | "attendance" | "notes") || "courses";
 
   const { currentSemesterId } = useSemesters();
+  const { lang, t } = useLanguage();
   const [tab, setTab] = useState<"courses" | "attendance" | "notes">(initialTab);
   const [courses, setCourses] = useState<Course[]>([]);
   const [studyMinutesByCourse, setStudyMinutesByCourse] = useState<Record<string, number>>({});
@@ -125,7 +120,7 @@ function AcademicsContent() {
     ]);
 
     if (error) {
-      toast.error(`Gagal memuat mata kuliah: ${error.message}`);
+      toast.error(`${t.academics.toastCourseLoadErr}: ${error.message}`);
       setCourses([]);
     } else {
       setCourses((data as Course[]) ?? []);
@@ -184,7 +179,7 @@ function AcademicsContent() {
   async function saveCourse(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif di sidebar terlebih dahulu.");
+      toast.error(t.academics.toastSelectSemester);
       return;
     }
 
@@ -213,22 +208,24 @@ function AcademicsContent() {
     if (form.id) {
       const { error } = await supabase.from("courses").update(payload).eq("id", form.id);
       if (error) {
-        toast.error(`Gagal memperbarui matkul: ${error.message}`);
+        toast.error(`${t.academics.toastCourseUpdateErr}: ${error.message}`);
         return;
       }
-      toast.success("Data mata kuliah SIMERU diperbarui.");
+      toast.success(t.academics.toastCourseUpdated);
     } else {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
-        toast.error("Sesi login berakhir. Silakan masuk kembali.");
+        toast.error(t.common.sessionExpired);
         return;
       }
       const { error } = await supabase.from("courses").insert({ ...payload, user_id: user.id });
       if (error) {
-        toast.error(`Gagal menambah matkul: ${error.message}`);
+        toast.error(`${t.academics.toastCourseAddErr}: ${error.message}`);
         return;
       }
-      toast.success("Mata kuliah baru berhasil didaftarkan.");
+      toast.success(t.academics.toastCourseAdded);
     }
 
     setModalOpen(false);
@@ -238,10 +235,10 @@ function AcademicsContent() {
   async function removeCourse(id: string) {
     const { error } = await supabase.from("courses").delete().eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus matkul: ${error.message}`);
+      toast.error(`${t.academics.toastCourseDeleteErr}: ${error.message}`);
       return;
     }
-    toast.success("Mata kuliah dihapus dari katalog.");
+    toast.success(t.academics.toastCourseDeleted);
     loadCourses();
   }
 
@@ -256,7 +253,7 @@ function AcademicsContent() {
       .eq("id", course.id);
 
     if (error) {
-      toast.error(`Gagal memperbarui presensi: ${error.message}`);
+      toast.error(`${t.academics.toastAbsentErr}: ${error.message}`);
       return;
     }
 
@@ -264,11 +261,11 @@ function AcademicsContent() {
       prev.map((c) => (c.id === course.id ? { ...c, absent_count: nextCount } : c))
     );
 
-    const status = evaluateUadAttendance(nextCount, total);
+    const status = evaluateUadAttendance(nextCount, total, lang);
     if (status.tier === "cekal") {
-      toast.error(`Alarm Cekal UAS: ${course.name} mencapai ${nextCount} ketidakhadiran!`);
+      toast.error(t.academics.toastCekalAlert(course.name, nextCount));
     } else if (status.tier === "limit") {
-      toast.info(`Batas Akhir 75%: Kuota absen ${course.name} habis (0 sisa).`);
+      toast.info(t.academics.toastLimitAlert(course.name));
     }
   }
 
@@ -277,8 +274,8 @@ function AcademicsContent() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-4">
         <div>
           <PageHeader
-            title="Academic Catalog & Tactical SIMERU"
-            description="Katalog mata kuliah S1 Sistem Informasi UAD, radar presensi 75%, kuota belajar mandiri, dan catatan kuliah."
+            title={t.academics.pageTitle}
+            description={t.academics.pageDesc}
           />
         </div>
 
@@ -286,11 +283,11 @@ function AcademicsContent() {
           <div className="rounded-lg bg-blue-950/70 px-3 py-1.5 text-xs font-semibold text-blue-300 border border-blue-500/30 flex items-center gap-1.5 shrink-0">
             <GraduationCap size={15} />
             <span className="font-mono tabular-nums">{totalSks}</span>
-            <span>Active SKS</span>
+            <span>{t.academics.activeSksLabel}</span>
           </div>
           {tab === "courses" && (
             <Button onClick={openCreateCourse}>
-              <Plus size={15} /> Tambah Matkul
+              <Plus size={15} /> {t.academics.addCourseBtn}
             </Button>
           )}
         </div>
@@ -304,8 +301,8 @@ function AcademicsContent() {
             tab === "courses" ? "bg-blue-600 text-white font-semibold shadow-xs" : "text-slate-400 hover:text-slate-100"
           }`}
         >
-          <span className="sm:hidden">Courses</span>
-          <span className="hidden sm:inline">Tactical Course Deck</span>
+          <span className="sm:hidden">{t.academics.tabCoursesShort}</span>
+          <span className="hidden sm:inline">{t.academics.tabCoursesFull}</span>
         </button>
         <button
           onClick={() => setTab("attendance")}
@@ -314,8 +311,8 @@ function AcademicsContent() {
           }`}
         >
           <ShieldAlert size={13} className={tab === "attendance" ? "text-amber-300 shrink-0" : "text-amber-400 shrink-0"} />
-          <span className="sm:hidden">Attendance</span>
-          <span className="hidden sm:inline">75% Attendance Radar</span>
+          <span className="sm:hidden">{t.academics.tabAttendanceShort}</span>
+          <span className="hidden sm:inline">{t.academics.tabAttendanceFull}</span>
         </button>
         <button
           onClick={() => setTab("notes")}
@@ -324,8 +321,8 @@ function AcademicsContent() {
           }`}
         >
           <BookOpen size={13} className="shrink-0" />
-          <span className="sm:hidden">Notes</span>
-          <span className="hidden sm:inline">Lecture Notes</span>
+          <span className="sm:hidden">{t.academics.tabNotesShort}</span>
+          <span className="hidden sm:inline">{t.academics.tabNotesFull}</span>
         </button>
       </div>
 
@@ -333,26 +330,26 @@ function AcademicsContent() {
       {tab === "courses" && (
         <div className="space-y-4">
           {loading ? (
-            <p className="text-sm text-slate-400 py-8 text-center">Memuat Tactical Course Deck...</p>
+            <p className="text-sm text-slate-400 py-8 text-center">{t.academics.loadingDeck}</p>
           ) : courses.length === 0 ? (
             <EmptyState
               icon={<GraduationCap size={26} />}
-              title="Katalog SIMERU Masih Kosong"
-              text="Belum ada mata kuliah terdaftar di semester ini. Masukkan matkul KRS Anda (mis. Dasar Pemrograman, Logika Informatika, Pengantar Teknologi Informasi) untuk mengaktifkan radar presensi 75% dan target belajar mandiri."
+              title={t.academics.emptyCoursesTitle}
+              text={t.academics.emptyCoursesDesc}
               action={
                 <Button onClick={openCreateCourse}>
-                  <Plus size={14} /> Daftarkan Matkul Pertama
+                  <Plus size={14} /> {t.academics.registerFirstCourseBtn}
                 </Button>
               }
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {courses.map((course) => {
-                const dayObj = DAYS.find((d) => d.id === course.day_of_week);
+                const dayLabel = course.day_of_week ? t.days[course.day_of_week] : null;
                 const color = getCourseColor(course.color);
                 const safeElearning = sanitizeUrl(course.elearning_url) || "https://elearning.uad.ac.id";
                 const safeWa = sanitizeUrl(course.whatsapp_group_url);
-                const att = evaluateUadAttendance(course.absent_count, course.total_meetings);
+                const att = evaluateUadAttendance(course.absent_count, course.total_meetings, lang);
 
                 const targetHours = course.weekly_study_target_hours ?? 2;
                 const loggedMins = studyMinutesByCourse[course.id] ?? 0;
@@ -373,7 +370,7 @@ function AcademicsContent() {
                           <span
                             className={`rounded px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums shrink-0 border ${color.badgeBg} ${color.badgeText} ${color.badgeBorder}`}
                           >
-                            {course.credits} SKS
+                            {course.credits} {t.common.sks}
                           </span>
                           {course.code && (
                             <span className="text-[11px] font-mono tabular-nums text-slate-400 uppercase tracking-wide truncate">
@@ -382,7 +379,7 @@ function AcademicsContent() {
                           )}
                           {course.target_grade && (
                             <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-300">
-                              Target {course.target_grade}
+                              {t.academics.targetGradeBadge(course.target_grade)}
                             </span>
                           )}
                         </div>
@@ -391,16 +388,16 @@ function AcademicsContent() {
                           <button
                             onClick={() => openEditCourse(course)}
                             className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
-                            title="Edit Mata Kuliah"
-                            aria-label="Edit Mata Kuliah"
+                            title={t.academics.editCourseTitle}
+                            aria-label={t.academics.editCourseTitle}
                           >
                             <Pencil size={14} />
                           </button>
                           <button
                             onClick={() => setConfirmDeleteCourseId(course.id)}
                             className="rounded p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
-                            title="Hapus Mata Kuliah"
-                            aria-label="Hapus Mata Kuliah"
+                            title={t.academics.deleteCourseTitle}
+                            aria-label={t.academics.deleteCourseTitle}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -414,12 +411,14 @@ function AcademicsContent() {
                       <div className="space-y-1.5 text-xs text-slate-400 mb-3 min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <User size={13} className="text-slate-400 shrink-0" />
-                          <span className="truncate block min-w-0">{course.lecturer || "Dosen belum diisi"}</span>
+                          <span className="truncate block min-w-0">
+                            {course.lecturer || t.academics.lecturerUnset}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                           <Calendar size={13} className="text-slate-400 shrink-0" />
                           <span className="shrink-0 text-slate-200 font-medium">
-                            {dayObj ? dayObj.label : "Jadwal belum diatur"}
+                            {dayLabel || t.academics.scheduleUnset}
                           </span>
                           {course.start_time && (
                             <span className="inline-flex items-center gap-1 rounded bg-[#0B1120] border border-slate-800 px-1.5 py-0.5 text-[11px] text-slate-300 font-mono tabular-nums shrink-0">
@@ -438,10 +437,9 @@ function AcademicsContent() {
                     </div>
 
                     <div className="border-t border-slate-800/80 pt-3 mt-1 space-y-2.5 min-w-0">
-                      {/* Dual Micro-Telemetry: Presensi 75% & Belajar Mandiri */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[11px] min-w-0">
-                          <span className="text-slate-400 truncate">Presensi 75% UAD:</span>
+                          <span className="text-slate-400 truncate">{t.academics.attendanceLabel}</span>
                           <span
                             className={`font-semibold font-mono tabular-nums shrink-0 ${
                               att.tier === "cekal"
@@ -458,10 +456,10 @@ function AcademicsContent() {
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="text-slate-400 flex items-center gap-1">
-                              <BookOpenCheck size={11} className="text-blue-400" /> Belajar Mandiri:
+                              <BookOpenCheck size={11} className="text-blue-400" /> {t.academics.studyLabel}
                             </span>
                             <span className={`font-mono tabular-nums font-semibold ${studyPct >= 100 ? "text-emerald-400" : "text-slate-200"}`}>
-                              {loggedHours} / {targetHours} Jam ({studyPct}%)
+                              {loggedHours} / {targetHours} {t.common.hours} ({studyPct}%)
                             </span>
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
@@ -484,7 +482,7 @@ function AcademicsContent() {
                           rel="noreferrer"
                           className="flex-1 rounded-md bg-blue-950/60 border border-blue-500/30 px-2.5 py-1.5 text-center text-xs font-semibold text-blue-300 hover:bg-blue-900/60 transition inline-flex items-center justify-center gap-1 min-w-0 truncate"
                         >
-                          <ExternalLink size={12} className="shrink-0" /> <span className="truncate">E-Learning</span>
+                          <ExternalLink size={12} className="shrink-0" /> <span className="truncate">{t.academics.elearningBtn}</span>
                         </a>
                         {safeWa && (
                           <a
@@ -492,7 +490,7 @@ function AcademicsContent() {
                             target="_blank"
                             rel="noreferrer"
                             className="rounded-md bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-1.5 text-center text-xs font-semibold text-emerald-300 hover:bg-emerald-900/60 transition inline-flex items-center justify-center gap-1 shrink-0"
-                            title="Grup WhatsApp Kelas"
+                            title={t.academics.waTitle}
                           >
                             <MessageCircle size={13} /> <span className="hidden sm:inline">WA</span>
                           </a>
@@ -500,7 +498,7 @@ function AcademicsContent() {
                         <Link
                           href="/learning"
                           className="rounded-md bg-slate-800/90 border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition inline-flex items-center gap-1 shrink-0"
-                          title="Catat Belajar Mandiri"
+                          title={t.academics.logStudyTitle}
                         >
                           <BookOpenCheck size={13} className="text-blue-400" />
                         </Link>
@@ -522,10 +520,10 @@ function AcademicsContent() {
               <ShieldAlert className="text-amber-400 shrink-0 mt-0.5" size={20} />
               <div>
                 <h3 className="text-sm font-bold text-amber-300">
-                  Batas Minimal Presensi 75% (Peraturan Akademik UAD)
+                  {t.academics.attendanceRuleTitle}
                 </h3>
                 <p className="mt-0.5 text-xs text-amber-200/80 leading-relaxed">
-                  Untuk 14 pertemuan standar per semester, toleransi maksimal ketidakhadiran adalah <strong>3 kali</strong> (25%). Mencapai <strong>4 kali absen atau lebih</strong> memicu status <strong>Cekal UAS</strong> (tidak diperkenankan mengikuti Ujian Akhir Semester).
+                  {t.academics.attendanceRuleDesc}
                 </p>
               </div>
             </div>
@@ -533,7 +531,7 @@ function AcademicsContent() {
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {courses.map((c) => {
-              const att = evaluateUadAttendance(c.absent_count, c.total_meetings);
+              const att = evaluateUadAttendance(c.absent_count, c.total_meetings, lang);
               const badgeColor =
                 att.tier === "cekal"
                   ? "red"
@@ -552,7 +550,7 @@ function AcademicsContent() {
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-slate-100 truncate">{c.name}</p>
                       <p className="text-[11px] text-slate-400 font-mono tabular-nums truncate">
-                        {c.credits} SKS · {c.lecturer || "Dosen"}
+                        {c.credits} {t.common.sks} · {c.lecturer || t.academics.lecturerUnset}
                       </p>
                     </div>
 
@@ -561,14 +559,13 @@ function AcademicsContent() {
                     </Badge>
                   </div>
 
-                  {/* Progress bar */}
                   <div>
                     <div className="flex justify-between text-[11px] mb-1 font-medium font-mono tabular-nums">
                       <span className="text-slate-400">
-                        Absen: {att.absentCount} / {att.maxAllowedAbsent} maks ({att.totalMeetings}x)
+                        {t.academics.absentSummary(att.absentCount, att.maxAllowedAbsent, att.totalMeetings)}
                       </span>
                       <span className={att.tier === "cekal" ? "text-rose-400 font-bold" : "text-slate-300"}>
-                        {att.attendancePercent}% Hadir
+                        {t.academics.presentPct(att.attendancePercent)}
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
@@ -588,7 +585,7 @@ function AcademicsContent() {
                   </div>
 
                   <div className="flex items-center justify-between border-t border-slate-800/80 pt-2 text-xs">
-                    <span className="text-slate-400 text-[11px]">Counter Absen Cepat:</span>
+                    <span className="text-slate-400 text-[11px]">{t.academics.quickAbsentCounter}</span>
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => changeAbsent(c, -1)}
@@ -623,22 +620,22 @@ function AcademicsContent() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={form.id ? "Edit Mata Kuliah" : "Daftarkan Mata Kuliah Baru"}
+        title={form.id ? t.academics.modalEditTitle : t.academics.modalCreateTitle}
       >
         <form onSubmit={saveCourse} className="max-h-[75vh] space-y-3.5 overflow-y-auto pr-1">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <Field label="Nama Mata Kuliah">
+              <Field label={t.academics.fieldCourseName}>
                 <Input
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="mis. Dasar Pemrograman"
+                  placeholder={t.academics.courseNamePlaceholder}
                 />
               </Field>
             </div>
             <div>
-              <Field label="Kode Matkul">
+              <Field label={t.academics.fieldCourseCode}>
                 <Input
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}
@@ -650,7 +647,7 @@ function AcademicsContent() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <Field label="Bobot SKS">
+              <Field label={t.academics.fieldCredits}>
                 <Input
                   type="number"
                   min="1"
@@ -662,7 +659,7 @@ function AcademicsContent() {
               </Field>
             </div>
             <div>
-              <Field label="Target Nilai (UAD)">
+              <Field label={t.academics.fieldTargetGrade}>
                 <Select
                   value={form.target_grade}
                   onChange={(e) => setForm({ ...form, target_grade: e.target.value })}
@@ -676,7 +673,7 @@ function AcademicsContent() {
               </Field>
             </div>
             <div>
-              <Field label="Warna Identitas">
+              <Field label={t.academics.fieldColor}>
                 <Select
                   value={form.color}
                   onChange={(e) => setForm({ ...form, color: e.target.value })}
@@ -691,31 +688,31 @@ function AcademicsContent() {
             </div>
           </div>
 
-          <Field label="Dosen Pengampu">
+          <Field label={t.academics.fieldLecturer}>
             <Input
               value={form.lecturer}
               onChange={(e) => setForm({ ...form, lecturer: e.target.value })}
-              placeholder="Nama dosen beserta gelar"
+              placeholder={t.academics.lecturerPlaceholder}
             />
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <Field label="Hari Kuliah">
+              <Field label={t.academics.fieldDay}>
                 <Select
                   value={form.day_of_week}
                   onChange={(e) => setForm({ ...form, day_of_week: e.target.value })}
                 >
-                  {DAYS.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.label}
+                  {DAY_IDS.map((dayId) => (
+                    <option key={dayId} value={dayId}>
+                      {t.days[dayId]}
                     </option>
                   ))}
                 </Select>
               </Field>
             </div>
             <div>
-              <Field label="Jam Mulai">
+              <Field label={t.academics.fieldStartTime}>
                 <Input
                   type="time"
                   value={form.start_time}
@@ -724,7 +721,7 @@ function AcademicsContent() {
               </Field>
             </div>
             <div>
-              <Field label="Jam Selesai">
+              <Field label={t.academics.fieldEndTime}>
                 <Input
                   type="time"
                   value={form.end_time}
@@ -735,14 +732,14 @@ function AcademicsContent() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label="Ruang / Lab">
+            <Field label={t.academics.fieldRoom}>
               <Input
                 value={form.room}
                 onChange={(e) => setForm({ ...form, room: e.target.value })}
-                placeholder="Kampus 4, Lab 3.02"
+                placeholder={t.academics.roomPlaceholder}
               />
             </Field>
-            <Field label="Total Pertemuan">
+            <Field label={t.academics.fieldTotalMeetings}>
               <Input
                 type="number"
                 min="1"
@@ -751,7 +748,7 @@ function AcademicsContent() {
                 onChange={(e) => setForm({ ...form, total_meetings: e.target.value })}
               />
             </Field>
-            <Field label="Jumlah Absen">
+            <Field label={t.academics.fieldAbsentCount}>
               <Input
                 type="number"
                 min="0"
@@ -762,7 +759,7 @@ function AcademicsContent() {
             </Field>
           </div>
 
-          <Field label="Target Belajar Mandiri (Jam / Minggu)">
+          <Field label={t.academics.fieldWeeklyStudyTarget}>
             <Input
               type="number"
               min="0"
@@ -772,7 +769,7 @@ function AcademicsContent() {
             />
           </Field>
 
-          <Field label="E-Learning (Moodle) URL">
+          <Field label={t.academics.fieldElearningUrl}>
             <Input
               value={form.elearning_url}
               onChange={(e) => setForm({ ...form, elearning_url: e.target.value })}
@@ -780,7 +777,7 @@ function AcademicsContent() {
             />
           </Field>
 
-          <Field label="URL Grup WhatsApp Kelas">
+          <Field label={t.academics.fieldWaUrl}>
             <Input
               value={form.whatsapp_group_url}
               onChange={(e) => setForm({ ...form, whatsapp_group_url: e.target.value })}
@@ -790,11 +787,9 @@ function AcademicsContent() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Batal
+              {t.common.cancel}
             </Button>
-            <Button type="submit">
-              Simpan Mata Kuliah
-            </Button>
+            <Button type="submit">{t.academics.saveCourseBtn}</Button>
           </div>
         </form>
       </Modal>
@@ -802,9 +797,9 @@ function AcademicsContent() {
       <ConfirmModal
         open={Boolean(confirmDeleteCourseId)}
         onClose={() => setConfirmDeleteCourseId(null)}
-        title="Hapus Mata Kuliah"
-        description="Hapus mata kuliah ini dari katalog semester? Tugas dan catatan kuliah terkait akan dilepaskan tautannya tetapi tidak dihapus."
-        confirmLabel="Ya, Hapus Matkul"
+        title={t.academics.deleteModalTitle}
+        description={t.academics.deleteModalDesc}
+        confirmLabel={t.academics.deleteModalBtn}
         onConfirm={async () => {
           if (confirmDeleteCourseId) await removeCourse(confirmDeleteCourseId);
         }}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   Badge,
   Button,
@@ -53,6 +54,7 @@ export default function StudyFlightDeckPage() {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId, currentSemester } = useSemesters();
+  const { t } = useLanguage();
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [sessions, setSessions] = useState<CourseStudySession[]>([]);
@@ -68,7 +70,7 @@ export default function StudyFlightDeckPage() {
   const weekStart = useMemo(() => getWibMondayKey(), []);
   const weekEnd = useMemo(() => getWibSundayKey(), []);
   const wibDay = useMemo(() => getWibDayOfWeek(), []);
-  const isWeekendWindow = wibDay >= 5; // Jumat, Sabtu, Minggu
+  const isWeekendWindow = wibDay >= 5;
 
   const loadStudyDeck = useCallback(async () => {
     setLoading(true);
@@ -103,8 +105,8 @@ export default function StudyFlightDeckPage() {
         .limit(80),
     ]);
 
-    if (coursesErr) toast.error(`Gagal memuat matkul: ${coursesErr.message}`);
-    if (notesErr) toast.error(`Gagal memuat catatan kuliah: ${notesErr.message}`);
+    if (coursesErr) toast.error(`${t.learning.toastCourseErr}: ${coursesErr.message}`);
+    if (notesErr) toast.error(`${t.learning.toastNoteErr}: ${notesErr.message}`);
 
     if (sessionsErr) {
       if (
@@ -114,7 +116,7 @@ export default function StudyFlightDeckPage() {
       ) {
         setSchemaMissing(true);
       } else {
-        toast.error(`Gagal memuat sesi belajar: ${sessionsErr.message}`);
+        toast.error(`${t.learning.toastSessionErr}: ${sessionsErr.message}`);
       }
       setSessions([]);
     } else {
@@ -132,7 +134,6 @@ export default function StudyFlightDeckPage() {
     loadStudyDeck();
   }, [loadStudyDeck]);
 
-  // Filter sessions belonging to current semester courses (if semester selected)
   const activeCourseIds = useMemo(() => new Set(courses.map((c) => c.id)), [courses]);
 
   const weeklyMinutesByCourse = useMemo(() => {
@@ -223,9 +224,11 @@ export default function StudyFlightDeckPage() {
       study_date: getWibDateKey(),
       duration_minutes: "60",
       topic_covered: opts?.note
-        ? `Bedah Materi Belum Paham: ${opts.note.topic || opts.note.unclear_points?.slice(0, 60) || ""}`
+        ? `${t.learning.studyTopicPrefix} ${opts.note.topic || opts.note.unclear_points?.slice(0, 60) || ""}`
         : opts?.topic ?? "",
-      notes: opts?.note?.unclear_points ? `Fokus klarifikasi: ${opts.note.unclear_points}` : "",
+      notes: opts?.note?.unclear_points
+        ? `${t.learning.clarifyFocusPrefix} ${opts.note.unclear_points}`
+        : "",
       is_unclear_resolved: Boolean(opts?.note),
     });
     setModalOpen(true);
@@ -234,12 +237,12 @@ export default function StudyFlightDeckPage() {
   async function saveSession(e: React.FormEvent) {
     e.preventDefault();
     if (!form.course_id) {
-      toast.error("Pilih mata kuliah terlebih dahulu.");
+      toast.error(t.learning.toastSelectCourse);
       return;
     }
     const mins = Number(form.duration_minutes);
     if (!Number.isFinite(mins) || mins <= 0 || mins > 960) {
-      toast.error("Durasi belajar harus antara 1 hingga 960 menit.");
+      toast.error(t.learning.toastInvalidDuration);
       return;
     }
 
@@ -250,7 +253,7 @@ export default function StudyFlightDeckPage() {
 
     if (!user) {
       setSaving(false);
-      toast.error("Sesi login berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -268,11 +271,11 @@ export default function StudyFlightDeckPage() {
 
     setSaving(false);
     if (error) {
-      toast.error(`Gagal menyimpan sesi belajar: ${error.message}`);
+      toast.error(`${t.learning.toastSaveErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Sesi belajar mandiri berhasil dicatat! Kuota mingguan diperbarui.");
+    toast.success(t.learning.toastSessionSaved);
     setModalOpen(false);
     loadStudyDeck();
   }
@@ -285,23 +288,23 @@ export default function StudyFlightDeckPage() {
       .eq("id", courseId);
 
     if (error) {
-      toast.error(`Gagal mengubah target mingguan: ${error.message}`);
+      toast.error(`${t.learning.toastTargetErr}: ${error.message}`);
       return;
     }
 
     setCourses((prev) =>
       prev.map((c) => (c.id === courseId ? { ...c, weekly_study_target_hours: clamped } : c))
     );
-    toast.info(`Target belajar mingguan diperbarui menjadi ${clamped} jam/minggu.`);
+    toast.info(t.learning.toastTargetUpdated(clamped));
   }
 
   async function deleteSession(id: string) {
     const { error } = await supabase.from("course_study_sessions").delete().eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus sesi: ${error.message}`);
+      toast.error(`${t.learning.toastDeleteErr}: ${error.message}`);
       return;
     }
-    toast.success("Sesi belajar dihapus.");
+    toast.success(t.learning.toastSessionDeleted);
     loadStudyDeck();
   }
 
@@ -323,11 +326,11 @@ export default function StudyFlightDeckPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Study Flight Deck — Belajar Mandiri"
-        description={`Ritme pendalaman materi mingguan per mata kuliah S1 Sistem Informasi UAD (${weekStart} s.d. ${weekEnd} WIB).`}
+        title={t.learning.pageTitle}
+        description={t.learning.pageDesc(weekStart, weekEnd)}
         action={
           <Button onClick={() => openLogModal()} disabled={courses.length === 0}>
-            <Plus size={15} /> Catat Sesi Belajar
+            <Plus size={15} /> {t.learning.logSessionBtn}
           </Button>
         }
       />
@@ -336,10 +339,15 @@ export default function StudyFlightDeckPage() {
         <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 p-4 text-xs text-amber-200 flex items-start gap-3">
           <AlertTriangle size={18} className="text-amber-400 shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1">
-            <p className="font-bold text-amber-300">Migrasi Database Belajar Mandiri Belum Diterapkan</p>
+            <p className="font-bold text-amber-300">{t.learning.schemaMissingTitle}</p>
             <p className="mt-1 leading-relaxed text-amber-200/80 break-words">
-              Tabel <code className="font-mono text-amber-100 break-all">course_study_sessions</code> belum ditemukan di Supabase. Jalankan skrip SQL di{" "}
-              <code className="font-mono text-amber-100 break-all">supabase/schema_patch_v5_study_sessions.sql</code> melalui Supabase SQL Editor agar sesi belajar dapat disimpan.
+              {t.learning.schemaMissingDescPrefix}{" "}
+              <code className="font-mono text-amber-100 break-all">course_study_sessions</code>{" "}
+              {t.learning.schemaMissingDescMid}{" "}
+              <code className="font-mono text-amber-100 break-all">
+                supabase/schema_patch_v5_study_sessions.sql
+              </code>{" "}
+              {t.learning.schemaMissingDescSuffix}
             </p>
           </div>
         </div>
@@ -351,41 +359,51 @@ export default function StudyFlightDeckPage() {
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-950/80 border border-blue-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-blue-300">
-                <BookOpenCheck size={12} /> Weekly Independent Study Quota
+                <BookOpenCheck size={12} /> {t.learning.heroPill}
               </span>
               <span className="text-xs text-slate-400 font-mono tabular-nums">
                 {currentSemester
                   ? currentSemester.label || `${currentSemester.academic_year} · Smt ${currentSemester.semester_number}`
-                  : "All Semesters"}
+                  : t.common.allSemesters}
               </span>
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
               {quotaSummary.totalLoggedMinutes === 0
-                ? "Siapkan Sesi Belajar Mandiri Pertama Minggu Ini"
+                ? t.learning.heroEmptyTitle
                 : quotaSummary.pct >= 100
-                ? "Target Kuota Belajar Mandiri Minggu Ini Tuntas!"
-                : `Progres Belajar Minggu Ini: ${formatHours(quotaSummary.totalLoggedMinutes)} / ${formatHours(quotaSummary.totalTargetMinutes)} Jam`}
+                ? t.learning.heroDoneTitle
+                : t.learning.heroProgressTitle(
+                    formatHours(quotaSummary.totalLoggedMinutes),
+                    formatHours(quotaSummary.totalTargetMinutes)
+                  )}
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed max-w-2xl">
-              Tatap muka kelas hanya ~2 jam/minggu. Pertahankan minimal 2 jam belajar mandiri per matkul untuk menuntaskan konsep teknis &amp; persiapan praktikum/UAS.
+              {t.learning.heroDesc}
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5 shrink-0">
             <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Fulfillment</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                {t.learning.fulfillmentLabel}
+              </p>
               <p className={`mt-0.5 text-xl font-black font-mono tabular-nums ${quotaSummary.pct >= 100 ? "text-emerald-400" : "text-blue-400"}`}>
                 {quotaSummary.pct}%
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Matkul Tuntas</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                {t.learning.completedCoursesLabel}
+              </p>
               <p className="mt-0.5 text-xl font-black font-mono tabular-nums text-slate-100">
-                {quotaSummary.completedCourses}<span className="text-xs font-normal text-slate-400">/{courses.length}</span>
+                {quotaSummary.completedCourses}
+                <span className="text-xs font-normal text-slate-400">/{courses.length}</span>
               </p>
             </div>
             <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Doubt Open</p>
+              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                {t.learning.unresolvedBadgeLabel}
+              </p>
               <p className={`mt-0.5 text-xl font-black font-mono tabular-nums ${unresolvedNotes.length > 0 ? "text-amber-400" : "text-emerald-400"}`}>
                 {unresolvedNotes.length}
               </p>
@@ -428,16 +446,14 @@ export default function StudyFlightDeckPage() {
             </div>
             <div>
               <p className={`text-xs font-bold ${isWeekendWindow ? "text-amber-300" : "text-slate-100"}`}>
-                {isWeekendWindow
-                  ? "Weekend Study Catch-Up Radar (Jumat–Minggu)"
-                  : "Prioritas Kuota Belajar Mandiri Minggu Ini"}
+                {isWeekendWindow ? t.learning.weekendRadarTitle : t.learning.normalRadarTitle}
               </p>
               <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                {deficitCourses.length} mata kuliah belum memenuhi target mingguan. Prioritas utama:{" "}
-                <span className="text-slate-200 font-semibold">
-                  {deficitCourses[0].course.name}
-                </span>{" "}
-                (defisit {formatHours(deficitCourses[0].deficitMins)} jam).
+                {t.learning.radarDesc(
+                  deficitCourses.length,
+                  deficitCourses[0].course.name,
+                  formatHours(deficitCourses[0].deficitMins)
+                )}
               </p>
             </div>
           </div>
@@ -446,7 +462,8 @@ export default function StudyFlightDeckPage() {
             onClick={() => openLogModal({ courseId: deficitCourses[0].course.id })}
             className="!text-xs shrink-0"
           >
-            Kejar Target {deficitCourses[0].course.code || "Matkul"} <ArrowRight size={13} />
+            {t.learning.catchUpBtn(deficitCourses[0].course.code || t.learning.defaultCourseName)}{" "}
+            <ArrowRight size={13} />
           </Button>
         </div>
       )}
@@ -455,23 +472,23 @@ export default function StudyFlightDeckPage() {
       <section className="space-y-3">
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-            Kuota Belajar Mandiri Per Mata Kuliah
+            {t.learning.courseQuotaSectionTitle}
           </h3>
           <Link href="/academics" className="text-xs font-semibold text-blue-400 hover:underline">
-            Kelola Matkul SIMERU →
+            {t.learning.manageSimeruLink}
           </Link>
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-400 py-8 text-center">Memuat Flight Deck belajar mandiri...</p>
+          <p className="text-sm text-slate-400 py-8 text-center">{t.learning.loadingDeck}</p>
         ) : courses.length === 0 ? (
           <EmptyState
             icon={<BookOpenCheck size={24} />}
-            title="Belum Ada Mata Kuliah Terdaftar"
-            text="Daftarkan mata kuliah KRS semester aktif Anda terlebih dahulu agar sistem dapat melacak target belajar mandiri 2 jam/minggu secara otomatis."
+            title={t.learning.noCoursesTitle}
+            text={t.learning.noCoursesDesc}
             action={
               <Link href="/academics">
-                <Button>Buka Katalog SIMERU</Button>
+                <Button>{t.learning.openSimeruCatalogBtn}</Button>
               </Link>
             }
           />
@@ -503,7 +520,7 @@ export default function StudyFlightDeckPage() {
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`rounded px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums ${color.badgeBg} ${color.badgeText} border ${color.badgeBorder}`}>
-                          {c.credits} SKS
+                          {c.credits} {t.common.sks}
                         </span>
                         {c.code && (
                           <span className="text-[11px] font-mono text-slate-400 uppercase">
@@ -513,8 +530,8 @@ export default function StudyFlightDeckPage() {
                       </div>
                       <Badge color={isMet ? "emerald" : loggedMinutes === 0 ? "amber" : "blue"}>
                         {isMet
-                          ? "100% Tuntas"
-                          : `Defisit ${formatHours(deficitMinutes)} Jam`}
+                          ? t.learning.courseTargetMet
+                          : t.learning.courseDeficit(formatHours(deficitMinutes))}
                       </Badge>
                     </div>
 
@@ -522,14 +539,14 @@ export default function StudyFlightDeckPage() {
                       {c.name}
                     </h4>
                     <p className="text-[11px] text-slate-400 mb-3">
-                      {c.lecturer || "Dosen belum diisi"}
+                      {c.lecturer || t.learning.lecturerUnset}
                     </p>
 
                     {/* Progress bar */}
                     <div className="rounded-lg border border-slate-800/90 bg-[#0B1120] p-3 space-y-2">
                       <div className="flex items-center justify-between text-xs font-mono tabular-nums">
                         <span className="text-slate-300 font-semibold">
-                          {formatHours(loggedMinutes)} / {targetHours}.0 Jam
+                          {formatHours(loggedMinutes)} / {targetHours}.0 {t.common.hours}
                         </span>
                         <span className={isMet ? "text-emerald-400 font-bold" : "text-blue-400 font-bold"}>
                           {pct}%
@@ -547,23 +564,25 @@ export default function StudyFlightDeckPage() {
                       </div>
 
                       <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
-                        <span>Target Mingguan:</span>
+                        <span>{t.learning.weeklyTargetLabel}</span>
                         <div className="flex items-center gap-1.5 font-mono">
                           <button
                             type="button"
                             onClick={() => updateWeeklyTarget(c.id, targetHours - 1)}
                             disabled={targetHours <= 0}
                             className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300 hover:bg-slate-700 disabled:opacity-40 cursor-pointer"
-                            aria-label="Kurangi target jam"
+                            aria-label={t.learning.decreaseTargetAria}
                           >
                             -1
                           </button>
-                          <span className="text-slate-200 font-semibold">{targetHours}j</span>
+                          <span className="text-slate-200 font-semibold">
+                            {targetHours}{t.common.hoursShort}
+                          </span>
                           <button
                             type="button"
                             onClick={() => updateWeeklyTarget(c.id, targetHours + 1)}
                             className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300 hover:bg-slate-700 cursor-pointer"
-                            aria-label="Tambah target jam"
+                            aria-label={t.learning.increaseTargetAria}
                           >
                             +1
                           </button>
@@ -575,14 +594,16 @@ export default function StudyFlightDeckPage() {
                   <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-400 flex items-center gap-1">
                       <HelpCircle size={12} className={courseDoubts > 0 ? "text-amber-400" : "text-slate-500"} />
-                      {courseDoubts > 0 ? `${courseDoubts} materi belum paham` : "Tidak ada doubt"}
+                      {courseDoubts > 0
+                        ? t.learning.unresolvedCountText(courseDoubts)
+                        : t.learning.noUnresolvedText}
                     </span>
                     <Button
                       variant="secondary"
                       onClick={() => openLogModal({ courseId: c.id })}
                       className="!text-xs !py-1 !px-2.5"
                     >
-                      <Plus size={13} /> Log Sesi
+                      <Plus size={13} /> {t.learning.logSessionShortBtn}
                     </Button>
                   </div>
                 </Card>
@@ -592,34 +613,43 @@ export default function StudyFlightDeckPage() {
         )}
       </section>
 
-      {/* BOTTOM SPLIT: UNCLEAR POINTS QUEUE + RECENT STUDY LOGS */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* BOTTOM SPLIT: UNCLEAR POINTS QUEUE + RECENT STUDY LOGS (1:1 stretched height) */}
+      <div
+        data-testid="study-deck-bottom-grid"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
+      >
         {/* Left: Lecture Notes Unclear Points Queue */}
-        <Card className="lg:col-span-5 !p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <HelpCircle size={16} className="text-amber-400" />
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100">
-                  Antrean Materi Belum Paham
+        <Card
+          data-testid="study-deck-left-card"
+          className="lg:col-span-5 !p-5 h-full flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <HelpCircle size={16} className="text-amber-400 shrink-0" />
+              <div className="min-w-0">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100 truncate">
+                  {t.learning.unresolvedQueueTitle}
                 </h3>
-                <p className="text-[11px] text-slate-400">
-                  Terhubung ke <code className="font-mono text-slate-300">lecture_notes.unclear_points</code>
+                <p className="text-[11px] text-slate-400 truncate">
+                  {t.learning.unresolvedQueueSubtitle}
                 </p>
               </div>
             </div>
             <Badge color={unresolvedNotes.length > 0 ? "amber" : "emerald"}>
-              {unresolvedNotes.length} Open
+              {t.learning.openCountBadge(unresolvedNotes.length)}
             </Badge>
           </div>
 
           {unresolvedNotes.length === 0 ? (
-            <EmptyState
-              icon={<CheckCircle2 size={20} className="text-emerald-400" />}
-              text="Semua poin 'belum paham' dari catatan kuliah sudah tuntas! Tambahkan catatan baru selepas kuliah di tab Lecture Notes."
-            />
+            <div className="flex-1 flex flex-col justify-center min-h-[160px]">
+              <EmptyState
+                className="flex-1"
+                icon={<CheckCircle2 size={20} className="text-emerald-400" />}
+                text={t.learning.unresolvedEmptyText}
+              />
+            </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="flex-1 min-h-[160px] max-h-[360px] overflow-y-auto pr-1 space-y-2.5 [scrollbar-width:thin] [scrollbar-color:#334155_transparent]">
               {unresolvedNotes.map((note) => {
                 const courseObj = courses.find(
                   (c) =>
@@ -634,7 +664,7 @@ export default function StudyFlightDeckPage() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-amber-300 truncate">
                         {courseObj?.name ?? note.course}
-                        {note.meeting_number ? ` · Pertemuan ${note.meeting_number}` : ""}
+                        {note.meeting_number ? ` · ${t.learning.meetingNumber(note.meeting_number)}` : ""}
                       </span>
                       <span className="text-[10px] font-mono text-slate-400 shrink-0">
                         {note.note_date ?? ""}
@@ -652,7 +682,7 @@ export default function StudyFlightDeckPage() {
                         onClick={() => openLogModal({ courseId: courseObj?.id, note })}
                         className="!text-[11px] !py-1 !px-2.5"
                       >
-                        <Sparkles size={12} className="text-amber-400" /> Pelajari &amp; Selesaikan
+                        <Sparkles size={12} className="text-amber-400" /> {t.learning.studyAndResolveBtn}
                       </Button>
                     </div>
                   </div>
@@ -663,36 +693,42 @@ export default function StudyFlightDeckPage() {
         </Card>
 
         {/* Right: Study Sessions Log */}
-        <Card className="lg:col-span-7 !p-5 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <Clock size={16} className="text-blue-400" />
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100">
-                  Riwayat Sesi Belajar Mandiri
+        <Card
+          data-testid="study-deck-right-card"
+          className="lg:col-span-7 !p-5 h-full flex flex-col justify-between gap-3"
+        >
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <Clock size={16} className="text-blue-400 shrink-0" />
+              <div className="min-w-0">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100 truncate">
+                  {t.learning.sessionHistoryTitle}
                 </h3>
-                <p className="text-[11px] text-slate-400">
-                  Menampung input manual maupun sinkronisasi otomatis dari Activity Tracker
+                <p className="text-[11px] text-slate-400 truncate">
+                  {t.learning.sessionHistorySubtitle}
                 </p>
               </div>
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-400">
-              {quotaSummary.weekSessionCount} sesi minggu ini
+            <span className="text-xs font-mono tabular-nums text-slate-400 shrink-0">
+              {t.learning.sessionsThisWeek(quotaSummary.weekSessionCount)}
             </span>
           </div>
 
           {visibleSessions.length === 0 ? (
-            <EmptyState
-              icon={<BookOpenCheck size={22} />}
-              text="Belum ada sesi belajar mandiri minggu ini. Mulai 30–60 menit mendalami Dasar Pemrograman atau Matematika Diskrit sekarang!"
-              action={
-                <Button onClick={() => openLogModal()} disabled={courses.length === 0}>
-                  <Plus size={14} /> Catat Sesi Pertama
-                </Button>
-              }
-            />
+            <div className="flex-1 flex flex-col justify-center min-h-[160px]">
+              <EmptyState
+                className="flex-1"
+                icon={<BookOpenCheck size={22} />}
+                text={t.learning.sessionsEmptyText}
+                action={
+                  <Button onClick={() => openLogModal()} disabled={courses.length === 0}>
+                    <Plus size={14} /> {t.learning.logFirstSessionBtn}
+                  </Button>
+                }
+              />
+            </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="flex-1 min-h-[160px] max-h-[360px] overflow-y-auto pr-1 space-y-2.5 [scrollbar-width:thin] [scrollbar-color:#334155_transparent]">
               {visibleSessions.slice(0, 15).map((s) => {
                 const courseObj = courses.find((c) => c.id === s.course_id);
                 const color = getCourseColor(courseObj?.color);
@@ -705,14 +741,18 @@ export default function StudyFlightDeckPage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className={`h-2 w-2 rounded-full ${color.dot} shrink-0`} />
                         <span className="text-xs font-bold text-slate-100 truncate">
-                          {courseObj?.name ?? "Mata Kuliah"}
+                          {courseObj?.name ?? t.learning.defaultCourseName}
                         </span>
-                        <Badge color="blue">{s.duration_minutes} mnt</Badge>
+                        <Badge color="blue">
+                          {s.duration_minutes} {t.common.minutesShort}
+                        </Badge>
                         <Badge color={s.source === "activity_tracker" ? "sky" : "zinc"}>
-                          {s.source === "activity_tracker" ? "Activity Tracker" : "Manual"}
+                          {s.source === "activity_tracker"
+                            ? t.learning.sourceTracker
+                            : t.learning.sourceManual}
                         </Badge>
                         {s.is_unclear_resolved && (
-                          <Badge color="emerald">Doubt Resolved</Badge>
+                          <Badge color="emerald">{t.learning.resolvedBadge}</Badge>
                         )}
                       </div>
                       <p className="text-xs font-medium text-slate-200">{s.topic_covered}</p>
@@ -727,8 +767,8 @@ export default function StudyFlightDeckPage() {
                       <button
                         onClick={() => setConfirmDeleteId(s.id)}
                         className="rounded p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
-                        title="Hapus Sesi"
-                        aria-label="Hapus sesi belajar"
+                        title={t.learning.deleteSessionTitle}
+                        aria-label={t.learning.deleteSessionTitle}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -745,10 +785,10 @@ export default function StudyFlightDeckPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Catat Sesi Belajar Mandiri"
+        title={t.learning.modalTitle}
       >
         <form onSubmit={saveSession} className="space-y-3.5">
-          <Field label="Mata Kuliah">
+          <Field label={t.learning.fieldCourse}>
             <Select
               required
               value={form.course_id}
@@ -756,17 +796,17 @@ export default function StudyFlightDeckPage() {
                 setForm({ ...form, course_id: e.target.value, lecture_note_id: "" })
               }
             >
-              <option value="">Pilih Mata Kuliah...</option>
+              <option value="">{t.learning.selectCoursePlaceholder}</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.code ? `[${c.code}] ` : ""}{c.name} ({c.credits} SKS)
+                  {c.code ? `[${c.code}] ` : ""}{c.name} ({c.credits} {t.common.sks})
                 </option>
               ))}
             </Select>
           </Field>
 
           {courseNotesForModal.length > 0 && (
-            <Field label="Tautkan ke Catatan 'Belum Paham' (Opsional)">
+            <Field label={t.learning.fieldLinkNote}>
               <Select
                 value={form.lecture_note_id}
                 onChange={(e) => {
@@ -776,16 +816,16 @@ export default function StudyFlightDeckPage() {
                     ...form,
                     lecture_note_id: nid,
                     topic_covered: note
-                      ? `Bedah Materi: ${note.topic || note.unclear_points?.slice(0, 60) || ""}`
+                      ? `${t.learning.studyTopicPrefix} ${note.topic || note.unclear_points?.slice(0, 60) || ""}`
                       : form.topic_covered,
                     is_unclear_resolved: Boolean(nid),
                   });
                 }}
               >
-                <option value="">Tidak ditautkan</option>
+                <option value="">{t.learning.noNoteLinked}</option>
                 {courseNotesForModal.map((n) => (
                   <option key={n.id} value={n.id}>
-                    Pertemuan {n.meeting_number ?? "?"}: {(n.unclear_points ?? "").slice(0, 65)}
+                    {t.learning.meetingPrefix(n.meeting_number ?? "?")}: {(n.unclear_points ?? "").slice(0, 65)}
                   </option>
                 ))}
               </Select>
@@ -793,7 +833,7 @@ export default function StudyFlightDeckPage() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Tanggal Belajar (WIB)">
+            <Field label={t.learning.fieldStudyDate}>
               <Input
                 type="date"
                 required
@@ -801,7 +841,7 @@ export default function StudyFlightDeckPage() {
                 onChange={(e) => setForm({ ...form, study_date: e.target.value })}
               />
             </Field>
-            <Field label="Durasi (Menit)">
+            <Field label={t.learning.fieldDurationMinutes}>
               <Input
                 type="number"
                 min={5}
@@ -814,21 +854,21 @@ export default function StudyFlightDeckPage() {
             </Field>
           </div>
 
-          <Field label="Topik yang Dipelajari">
+          <Field label={t.learning.fieldTopicCovered}>
             <Input
               required
               value={form.topic_covered}
               onChange={(e) => setForm({ ...form, topic_covered: e.target.value })}
-              placeholder="mis. Perulangan Bersarang & Array 2D / Logika Predikat"
+              placeholder={t.learning.topicPlaceholder}
             />
           </Field>
 
-          <Field label="Ringkasan Pemahaman / Catatan Sesi">
+          <Field label={t.learning.fieldSummaryNotes}>
             <Textarea
               rows={3}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="Apa yang sudah berhasil dipahami atau latihan soal yang diselesaikan..."
+              placeholder={t.learning.summaryPlaceholder}
             />
           </Field>
 
@@ -839,15 +879,15 @@ export default function StudyFlightDeckPage() {
               onChange={(e) => setForm({ ...form, is_unclear_resolved: e.target.checked })}
               className="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-emerald-500"
             />
-            <span>Tandai materi belum paham terkait sudah terjawab &amp; tuntas</span>
+            <span>{t.learning.markResolvedCheckbox}</span>
           </label>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Batal
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Menyimpan..." : "Simpan Sesi Belajar"}
+              {saving ? t.common.saving : t.learning.saveSessionBtn}
             </Button>
           </div>
         </form>
@@ -856,9 +896,9 @@ export default function StudyFlightDeckPage() {
       <ConfirmModal
         open={Boolean(confirmDeleteId)}
         onClose={() => setConfirmDeleteId(null)}
-        title="Hapus Sesi Belajar Mandiri"
-        description="Sesi belajar yang dihapus akan mengurangi realisasi jam belajar mandiri Anda pada minggu tersebut."
-        confirmLabel="Ya, Hapus Sesi"
+        title={t.learning.deleteConfirmTitle}
+        description={t.learning.deleteConfirmDesc}
+        confirmLabel={t.learning.deleteConfirmBtn}
         onConfirm={async () => {
           if (confirmDeleteId) await deleteSession(confirmDeleteId);
         }}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { Badge, Button, Card, EmptyState, useToast } from "@/components/ui";
 import type {
   Task,
@@ -25,7 +26,7 @@ import { getCourseColor } from "@/lib/course-colors";
 import { getWibMondayKey, getWibSundayKey, parseDeadline } from "@/lib/date";
 import { sanitizeUrl } from "@/lib/utils";
 import { addDays, subDays, format } from "date-fns";
-import { enUS } from "date-fns/locale";
+import { enUS, id as idLocale } from "date-fns/locale";
 import {
   AlertCircle,
   AlertTriangle,
@@ -47,19 +48,6 @@ import {
   Sparkles,
 } from "lucide-react";
 
-const SUBMISSION_OPTIONS: { id: SubmissionState; label: string }[] = [
-  { id: "not_started", label: "Not Started" },
-  { id: "drafting", label: "Drafting" },
-  { id: "ready_to_upload", label: "Ready to Upload" },
-  { id: "submitted", label: "Submitted ✓" },
-];
-
-const DEFAULT_DPA_TOPICS = [
-  "Sesi 1: Perwalian KRS Awal Semester",
-  "Sesi 2: Evaluasi Tengah Semester (Pasca-UTS)",
-  "Sesi 3: Evaluasi Akhir Semester & Persiapan UAS/KRS",
-];
-
 function getDatabaseDayOfWeek(date: Date): number {
   const day = date.getDay();
   return day === 0 ? 7 : day;
@@ -69,21 +57,38 @@ export default function DashboardPage() {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId, currentSemester } = useSemesters();
+  const { lang, t } = useLanguage();
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [notes, setNotes] = useState<LectureNote[]>([]);
   const [dpaGuidances, setDpaGuidances] = useState<DpaGuidance[]>([]);
-  const [studySessions, setStudySessions] = useState<Pick<CourseStudySession, "course_id" | "duration_minutes">[]>([]);
+  const [studySessions, setStudySessions] = useState<
+    Pick<CourseStudySession, "course_id" | "duration_minutes">[]
+  >([]);
   const [roadmapSks, setRoadmapSks] = useState<Record<number, number>>(DEFAULT_SEMESTER_SKS);
   const [roadmapIpk, setRoadmapIpk] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
   const [targetDate, setTargetDate] = useState<Date>(() => new Date());
 
+  const dateLocale = lang === "id" ? idLocale : enUS;
+
+  const submissionOptions: { id: SubmissionState; label: string }[] = useMemo(
+    () => [
+      { id: "not_started", label: t.submissionStates.not_started },
+      { id: "drafting", label: t.submissionStates.drafting },
+      { id: "ready_to_upload", label: t.submissionStates.ready_to_upload },
+      { id: "submitted", label: t.submissionStates.submitted },
+    ],
+    [t]
+  );
+
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
       setLoading(false);
       return;
@@ -128,11 +133,11 @@ export default function DashboardPage() {
     const weekEnd = getWibSundayKey();
 
     const [
-      { data: t, error: tErr },
-      { data: c, error: cErr },
-      { data: n, error: nErr },
-      { data: dpa, error: dpaErr },
-      { data: ss },
+      { data: tData, error: tErr },
+      { data: cData, error: cErr },
+      { data: nData, error: nErr },
+      { data: dpaData, error: dpaErr },
+      { data: ssData },
     ] = await Promise.all([
       taskQuery,
       courseQuery,
@@ -145,16 +150,18 @@ export default function DashboardPage() {
         .lte("study_date", weekEnd),
     ]);
 
-    if (tErr) toast.error(`Gagal memuat tugas: ${tErr.message}`);
-    if (cErr) toast.error(`Gagal memuat matkul: ${cErr.message}`);
-    if (nErr) toast.error(`Gagal memuat catatan: ${nErr.message}`);
-    if (dpaErr) toast.error(`Gagal memuat bimbingan DPA: ${dpaErr.message}`);
+    if (tErr) toast.error(`${t.dashboard.toastTaskLoadErr}: ${tErr.message}`);
+    if (cErr) toast.error(`${t.dashboard.toastCourseLoadErr}: ${cErr.message}`);
+    if (nErr) toast.error(`${t.dashboard.toastNoteLoadErr}: ${nErr.message}`);
+    if (dpaErr) toast.error(`${t.dashboard.toastDpaLoadErr}: ${dpaErr.message}`);
 
-    setTasks((t as Task[]) ?? []);
-    setCourses((c as Course[]) ?? []);
-    setNotes((n as LectureNote[]) ?? []);
-    setDpaGuidances((dpa as DpaGuidance[]) ?? []);
-    setStudySessions((ss as Pick<CourseStudySession, "course_id" | "duration_minutes">[]) ?? []);
+    setTasks((tData as Task[]) ?? []);
+    setCourses((cData as Course[]) ?? []);
+    setNotes((nData as LectureNote[]) ?? []);
+    setDpaGuidances((dpaData as DpaGuidance[]) ?? []);
+    setStudySessions(
+      (ssData as Pick<CourseStudySession, "course_id" | "duration_minutes">[]) ?? []
+    );
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSemesterId]);
@@ -170,20 +177,23 @@ export default function DashboardPage() {
       notes,
       dpaGuidances,
       targetDate,
+      lang,
     });
-  }, [tasks, courses, notes, dpaGuidances, targetDate]);
+  }, [tasks, courses, notes, dpaGuidances, targetDate, lang]);
 
   const criticalTasks = useMemo(() => {
     const targetMs = targetDate.getTime();
     return tasks
-      .filter((t) => {
-        if (t.status === "done") return false;
-        if (!t.due_date) return t.source === "elearning" && t.submission_state !== "submitted";
-        const due = parseDeadline(t.due_date);
+      .filter((tItem) => {
+        if (tItem.status === "done") return false;
+        if (!tItem.due_date)
+          return tItem.source === "elearning" && tItem.submission_state !== "submitted";
+        const due = parseDeadline(tItem.due_date);
         const diffMs = due.getTime() - targetMs;
         const isPast = diffMs < 0;
         const isNear = diffMs >= 0 && diffMs <= 48 * 60 * 60 * 1000;
-        const isElearningPending = t.source === "elearning" && t.submission_state !== "submitted";
+        const isElearningPending =
+          tItem.source === "elearning" && tItem.submission_state !== "submitted";
         return isPast || isNear || isElearningPending;
       })
       .slice(0, 6);
@@ -196,10 +206,10 @@ export default function DashboardPage() {
 
   const attendanceAlerts = useMemo(() => {
     return courses.filter((c) => {
-      const att = evaluateUadAttendance(c.absent_count, c.total_meetings);
+      const att = evaluateUadAttendance(c.absent_count, c.total_meetings, lang);
       return att.tier !== "safe";
     });
-  }, [courses]);
+  }, [courses, lang]);
 
   const studyTelemetry = useMemo(() => {
     const activeIds = new Set(courses.map((c) => c.id));
@@ -225,14 +235,16 @@ export default function DashboardPage() {
       .eq("id", taskId);
 
     if (error) {
-      toast.error(`Gagal memperbarui status pengumpulan: ${error.message}`);
+      toast.error(`${t.dashboard.toastSubUpdateErr}: ${error.message}`);
       return;
     }
 
     setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, submission_state } : t))
+      prev.map((taskItem) =>
+        taskItem.id === taskId ? { ...taskItem, submission_state } : taskItem
+      )
     );
-    toast.success("Status pengumpulan LMS diperbarui.");
+    toast.success(t.dashboard.toastSubUpdated);
   }
 
   async function toggleTaskDone(taskId: string, currentStatus: string) {
@@ -247,22 +259,24 @@ export default function DashboardPage() {
       .eq("id", taskId);
 
     if (error) {
-      toast.error(`Gagal memperbarui status tugas: ${error.message}`);
+      toast.error(`${t.dashboard.toastTaskUpdateErr}: ${error.message}`);
       return;
     }
 
     setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
+      prev.map((taskItem) =>
+        taskItem.id === taskId
           ? {
-              ...t,
+              ...taskItem,
               status: nextStatus as Task["status"],
               completed_at: completedAt,
             }
-          : t
+          : taskItem
       )
     );
-    toast.success(nextStatus === "done" ? "Tugas ditandai selesai!" : "Tugas dibuka kembali.");
+    toast.success(
+      nextStatus === "done" ? t.dashboard.toastTaskDone : t.dashboard.toastTaskReopened
+    );
   }
 
   async function toggleDpaMeeting(meetingNumber: number, currentCompleted: boolean) {
@@ -271,7 +285,9 @@ export default function DashboardPage() {
     const existing = dpaGuidances.find((d) => d.meeting_number === meetingNumber);
     const nextState = !currentCompleted;
 
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) return;
 
     if (existing) {
@@ -281,12 +297,14 @@ export default function DashboardPage() {
         .eq("id", existing.id);
 
       if (error) {
-        toast.error(`Gagal memperbarui bimbingan DPA: ${error.message}`);
+        toast.error(`${t.dashboard.toastDpaUpdateErr}: ${error.message}`);
         return;
       }
 
       setDpaGuidances((prev) =>
-        prev.map((d) => (d.meeting_number === meetingNumber ? { ...d, is_completed: nextState } : d))
+        prev.map((d) =>
+          d.meeting_number === meetingNumber ? { ...d, is_completed: nextState } : d
+        )
       );
     } else {
       const { error, data } = await supabase
@@ -295,7 +313,7 @@ export default function DashboardPage() {
           user_id: user.id,
           semester_id: currentSemesterId,
           meeting_number: meetingNumber,
-          topic: DEFAULT_DPA_TOPICS[meetingNumber - 1],
+          topic: t.dashboard.dpaTopics[meetingNumber - 1],
           is_completed: nextState,
           guidance_date: new Date().toISOString().slice(0, 10),
         })
@@ -303,7 +321,7 @@ export default function DashboardPage() {
         .single();
 
       if (error) {
-        toast.error(`Gagal menyimpan milestone DPA: ${error.message}`);
+        toast.error(`${t.dashboard.toastDpaSaveErr}: ${error.message}`);
         return;
       }
 
@@ -311,17 +329,27 @@ export default function DashboardPage() {
         setDpaGuidances((prev) => [...prev, data as DpaGuidance]);
       }
     }
-    toast.success("Status bimbingan DPA diperbarui.");
+    toast.success(t.dashboard.toastDpaUpdated);
   }
 
   const activeSmtNumber = currentSemester?.semester_number ?? 1;
   const hasActiveCourses = courses.length > 0;
   const actualActiveSks = hasActiveCourses ? heuristic.metrics.totalActiveSks : 0;
-  const plannedTargetSks = roadmapSks[activeSmtNumber] || DEFAULT_SEMESTER_SKS[activeSmtNumber] || 20;
+  const plannedTargetSks =
+    roadmapSks[activeSmtNumber] || DEFAULT_SEMESTER_SKS[activeSmtNumber] || 20;
 
-  const workloadRisk = evaluateSksWorkload(actualActiveSks, activeSmtNumber);
+  const workloadRisk = evaluateSksWorkload(actualActiveSks, activeSmtNumber, lang);
   const coursesGpa = calculateCoursesGpa(courses);
-  const cumulativeSks = calculateCumulativeSks(activeSmtNumber, actualActiveSks, roadmapSks, true);
+  const targetIpkValue =
+    hasActiveCourses && coursesGpa.gpa > 0
+      ? coursesGpa.formatted
+      : roadmapIpk[activeSmtNumber] || "3.85";
+  const cumulativeSks = calculateCumulativeSks(
+    activeSmtNumber,
+    actualActiveSks,
+    roadmapSks,
+    true
+  );
   const gradProgressPct = Math.min(100, Math.round((cumulativeSks / 144) * 100));
 
   const isToday =
@@ -335,17 +363,17 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/70 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-500/30">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Live Flight Deck
+              {t.dashboard.liveBadge}
             </span>
             <span className="text-xs text-slate-400">
-              S1 Sistem Informasi · Universitas Ahmad Dahlan ·{" "}
+              {t.dashboard.institutionLine} ·{" "}
               {currentSemester
-                ? `${currentSemester.academic_year} · Semester ${currentSemester.semester_number}`
-                : "All Semesters"}
+                ? `${currentSemester.academic_year} · ${t.common.semesterLabel} ${currentSemester.semester_number}`
+                : t.common.allSemesters}
             </span>
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-100 mt-1">
-            {name ? `Selamat datang kembali, ${name}` : "Academic Command Center"}
+            {name ? t.dashboard.welcomeBack(name) : t.dashboard.commandCenterTitle}
           </h1>
         </div>
 
@@ -354,18 +382,18 @@ export default function DashboardPage() {
           <button
             onClick={() => setTargetDate((prev) => subDays(prev, 1))}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition cursor-pointer"
-            title="Hari Sebelumnya"
-            aria-label="Previous Day"
+            title={t.dashboard.prevDay}
+            aria-label={t.dashboard.prevDay}
           >
             <ChevronLeft size={16} />
           </button>
 
           <div className="px-2 text-center min-w-[130px]">
             <p className="text-[11px] font-bold text-slate-100 leading-tight">
-              {format(targetDate, "EEEE, d MMM yyyy", { locale: enUS })}
+              {format(targetDate, "EEEE, d MMM yyyy", { locale: dateLocale })}
             </p>
             <p className="text-[10px] text-slate-400">
-              {isToday ? "Today's Snapshot" : "Date Simulation"}
+              {isToday ? t.dashboard.todaySnapshot : t.dashboard.dateSimulation}
             </p>
           </div>
 
@@ -373,8 +401,8 @@ export default function DashboardPage() {
             <button
               onClick={() => setTargetDate((prev) => addDays(prev, 1))}
               className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition cursor-pointer"
-              title="Hari Berikutnya"
-              aria-label="Next Day"
+              title={t.dashboard.nextDay}
+              aria-label={t.dashboard.nextDay}
             >
               <ChevronRight size={16} />
             </button>
@@ -383,10 +411,10 @@ export default function DashboardPage() {
               <button
                 onClick={() => setTargetDate(new Date())}
                 className="ml-1 flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700 transition cursor-pointer"
-                title="Kembali ke Hari Ini"
+                title={t.dashboard.backToToday}
               >
                 <RotateCcw size={11} />
-                Today
+                {t.dashboard.todayBtn}
               </button>
             )}
           </div>
@@ -394,7 +422,9 @@ export default function DashboardPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-400 py-12 text-center">Menyiapkan telemetri akademik...</p>
+        <p className="text-sm text-slate-400 py-12 text-center">
+          {t.dashboard.loadingTelemetry}
+        </p>
       ) : (
         <>
           {/* BLOK 1 — TOP TELEMETRY & DAILY RADAR GRID */}
@@ -411,10 +441,10 @@ export default function DashboardPage() {
                         </span>
                         <div className="min-w-0">
                           <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-100 leading-snug">
-                            Academic Health Telemetry (Heuristic Engine)
+                            {t.dashboard.healthTitle}
                           </h2>
                           <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                            Analisis real-time ambang batas presensi 75% UAD, presisi deadline E-Learning, dan ritme belajar.
+                            {t.dashboard.healthSubtitle}
                           </p>
                         </div>
                       </div>
@@ -422,7 +452,7 @@ export default function DashboardPage() {
 
                     <div className="flex items-center justify-between sm:flex-col sm:items-end sm:justify-start rounded-xl sm:rounded-none bg-slate-900/90 sm:bg-transparent border border-slate-800 sm:border-0 px-3.5 py-2.5 sm:p-0 shrink-0">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:hidden">
-                        Health Score
+                        {t.dashboard.healthScoreLabel}
                       </span>
                       <div className="flex items-center sm:flex-col sm:items-end gap-2.5 sm:gap-1">
                         <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums tracking-tight text-slate-100 leading-none">
@@ -439,10 +469,10 @@ export default function DashboardPage() {
                           }
                         >
                           {heuristic.status === "optimal"
-                            ? "Optimal Zone"
+                            ? t.dashboard.zoneOptimal
                             : heuristic.status === "attention"
-                            ? "Needs Attention"
-                            : "Critical State"}
+                            ? t.dashboard.zoneAttention
+                            : t.dashboard.zoneCritical}
                         </Badge>
                       </div>
                     </div>
@@ -454,7 +484,7 @@ export default function DashboardPage() {
                       <Compass className="text-blue-400 shrink-0 mt-0.5" size={17} />
                       <div>
                         <p className="text-xs font-bold text-slate-100">
-                          Prescriptive Action Plan:
+                          {t.dashboard.prescriptivePlanLabel}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-300 leading-relaxed font-medium">
                           {heuristic.prescription}
@@ -463,10 +493,10 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* Evidence Telemetry (Dark-Native High Contrast Surfaces) */}
+                  {/* Evidence Telemetry */}
                   <div className="mt-4">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                      Telemetry Evidence ({heuristic.evidence.length} Records):
+                      {t.dashboard.telemetryEvidenceLabel(heuristic.evidence.length)}
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {heuristic.evidence.map((ev, idx) => (
@@ -481,9 +511,15 @@ export default function DashboardPage() {
                           }`}
                         >
                           <div className="flex items-center gap-1.5 font-bold text-[11px] mb-0.5">
-                            {ev.severity === "danger" && <AlertCircle size={13} className="text-rose-400 shrink-0" />}
-                            {ev.severity === "warning" && <AlertTriangle size={13} className="text-amber-400 shrink-0" />}
-                            {ev.severity === "positive" && <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />}
+                            {ev.severity === "danger" && (
+                              <AlertCircle size={13} className="text-rose-400 shrink-0" />
+                            )}
+                            {ev.severity === "warning" && (
+                              <AlertTriangle size={13} className="text-amber-400 shrink-0" />
+                            )}
+                            {ev.severity === "positive" && (
+                              <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
+                            )}
                             <span>{ev.title}</span>
                           </div>
                           <p className="text-[11px] text-slate-300 leading-snug">{ev.description}</p>
@@ -496,24 +532,46 @@ export default function DashboardPage() {
                 {/* Quick Key Metrics Strip */}
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 border-t border-slate-800 pt-3 text-center">
                   <div className="rounded-lg bg-slate-800/60 border border-slate-800 p-2">
-                    <p className="text-[10px] text-slate-400 font-medium uppercase">Active Tasks</p>
-                    <p className="text-base font-bold text-slate-100 font-mono tabular-nums">{heuristic.metrics.activeTasks}</p>
+                    <p className="text-[10px] text-slate-400 font-medium uppercase">
+                      {t.dashboard.metricActiveTasks}
+                    </p>
+                    <p className="text-base font-bold text-slate-100 font-mono tabular-nums">
+                      {heuristic.metrics.activeTasks}
+                    </p>
                   </div>
                   <div className="rounded-lg bg-slate-800/60 border border-slate-800 p-2">
-                    <p className="text-[10px] text-slate-400 font-medium uppercase">Overdue</p>
-                    <p className={`text-base font-bold font-mono tabular-nums ${heuristic.metrics.overdueTasks > 0 ? "text-rose-400" : "text-slate-100"}`}>
+                    <p className="text-[10px] text-slate-400 font-medium uppercase">
+                      {t.dashboard.metricOverdue}
+                    </p>
+                    <p
+                      className={`text-base font-bold font-mono tabular-nums ${
+                        heuristic.metrics.overdueTasks > 0 ? "text-rose-400" : "text-slate-100"
+                      }`}
+                    >
                       {heuristic.metrics.overdueTasks}
                     </p>
                   </div>
                   <div className="rounded-lg bg-slate-800/60 border border-slate-800 p-2">
-                    <p className="text-[10px] text-slate-400 font-medium uppercase">Presensi Alert</p>
-                    <p className={`text-base font-bold font-mono tabular-nums ${heuristic.metrics.attendanceAlerts > 0 ? "text-amber-400" : "text-slate-100"}`}>
+                    <p className="text-[10px] text-slate-400 font-medium uppercase">
+                      {t.dashboard.metricAttendanceAlert}
+                    </p>
+                    <p
+                      className={`text-base font-bold font-mono tabular-nums ${
+                        heuristic.metrics.attendanceAlerts > 0 ? "text-amber-400" : "text-slate-100"
+                      }`}
+                    >
                       {heuristic.metrics.attendanceAlerts}
                     </p>
                   </div>
                   <div className="rounded-lg bg-slate-800/60 border border-slate-800 p-2">
-                    <p className="text-[10px] text-slate-400 font-medium uppercase">Pending LMS</p>
-                    <p className={`text-base font-bold font-mono tabular-nums ${heuristic.metrics.pendingUploads > 0 ? "text-blue-400" : "text-slate-100"}`}>
+                    <p className="text-[10px] text-slate-400 font-medium uppercase">
+                      {t.dashboard.metricPendingLms}
+                    </p>
+                    <p
+                      className={`text-base font-bold font-mono tabular-nums ${
+                        heuristic.metrics.pendingUploads > 0 ? "text-blue-400" : "text-slate-100"
+                      }`}
+                    >
                       {heuristic.metrics.pendingUploads}
                     </p>
                   </div>
@@ -521,8 +579,14 @@ export default function DashboardPage() {
                     href="/learning"
                     className="col-span-2 sm:col-span-1 rounded-lg bg-slate-800/60 border border-slate-800 hover:border-blue-500/40 p-2 transition block"
                   >
-                    <p className="text-[10px] text-slate-400 font-medium uppercase">Study Quota</p>
-                    <p className={`text-base font-bold font-mono tabular-nums ${studyTelemetry.pct >= 100 ? "text-emerald-400" : "text-cyan-400"}`}>
+                    <p className="text-[10px] text-slate-400 font-medium uppercase">
+                      {t.dashboard.metricStudyQuota}
+                    </p>
+                    <p
+                      className={`text-base font-bold font-mono tabular-nums ${
+                        studyTelemetry.pct >= 100 ? "text-emerald-400" : "text-cyan-400"
+                      }`}
+                    >
                       {studyTelemetry.pct}%
                     </p>
                   </Link>
@@ -530,54 +594,63 @@ export default function DashboardPage() {
               </Card>
             </div>
 
-            {/* Right 4 col: Today's Schedule + 75% Attendance Radar + Study Meter */}
+            {/* Right 4 col: Today's Schedule + 75% Attendance Radar */}
             <div className="lg:col-span-4 flex flex-col gap-5">
               {/* Today's Schedule (SIMERU) */}
               <Card className="!p-4 flex-1 flex flex-col justify-start space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <Calendar size={16} className="text-blue-400" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                      Jadwal Hari Ini (SIMERU)
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Calendar size={16} className="text-blue-400 shrink-0" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 truncate">
+                      {t.dashboard.todayScheduleTitle}
                     </h3>
                   </div>
                   <Link
                     href="/academics"
-                    className="text-[11px] font-semibold text-blue-400 hover:underline"
+                    className="text-[11px] font-semibold text-blue-400 hover:underline shrink-0"
                   >
-                    Semua Matkul
+                    {t.dashboard.allCoursesLink}
                   </Link>
                 </div>
 
                 {classesToday.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-4 text-center space-y-2.5">
-                    <p className="text-xs font-bold text-slate-200">Tidak Ada Jadwal Kuliah Hari Ini</p>
+                    <p className="text-xs font-bold text-slate-200">
+                      {t.dashboard.noClassTodayTitle}
+                    </p>
                     <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Waktu optimal untuk mengejar target 2 jam belajar mandiri Dasar Pemrograman atau membereskan tugas E-Learning!
+                      {t.dashboard.noClassTodayDesc}
                     </p>
                     <Link href="/learning">
                       <Button variant="secondary" className="!text-[11px] !py-1">
-                        <BookOpenCheck size={12} className="text-blue-400" /> Buka Study Flight Deck
+                        <BookOpenCheck size={12} className="text-blue-400" />{" "}
+                        {t.dashboard.openStudyDeckBtn}
                       </Button>
                     </Link>
                   </div>
                 ) : (
                   <div className="space-y-2.5">
                     {classesToday.map((c) => {
-                      const safeElearning = sanitizeUrl(c.elearning_url) || "https://elearning.uad.ac.id";
+                      const safeElearning =
+                        sanitizeUrl(c.elearning_url) || "https://elearning.uad.ac.id";
                       const safeWa = sanitizeUrl(c.whatsapp_group_url);
                       const color = getCourseColor(c.color);
                       return (
                         <div
                           key={c.id}
-                          className={`rounded-xl border border-slate-800 border-l-4 ${color.topAccent.replace("border-t-", "border-l-")} bg-[#0B1120] p-3 hover:border-slate-700 transition`}
+                          className={`rounded-xl border border-slate-800 border-l-4 ${color.topAccent.replace(
+                            "border-t-",
+                            "border-l-"
+                          )} bg-[#0B1120] p-3 hover:border-slate-700 transition`}
                         >
                           <div className="flex items-start justify-between gap-1 mb-1">
                             <p className="text-xs font-bold text-slate-100 leading-snug">
                               {c.name}
                             </p>
-                            <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold shrink-0 font-mono tabular-nums ${color.badgeBg} ${color.badgeText} ${color.badgeBorder}`}>
-                              {c.credits} SKS
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[10px] font-bold shrink-0 font-mono tabular-nums ${color.badgeBg} ${color.badgeText} ${color.badgeBorder}`}
+                            >
+                              {c.credits} {t.common.sks}
                             </span>
                           </div>
 
@@ -588,7 +661,9 @@ export default function DashboardPage() {
                             </p>
                             <p className="flex items-center gap-1">
                               <MapPin size={12} className="text-slate-400" />
-                              <span className="truncate">{c.room || "Ruang belum ditentukan"}</span>
+                              <span className="truncate">
+                                {c.room || t.dashboard.roomUnassigned}
+                              </span>
                             </p>
                           </div>
 
@@ -599,7 +674,7 @@ export default function DashboardPage() {
                               rel="noreferrer"
                               className="flex-1 rounded-md bg-slate-800/80 py-1 text-center text-[11px] font-semibold text-blue-400 hover:bg-slate-700 flex items-center justify-center gap-1 transition"
                             >
-                              <ExternalLink size={11} /> E-Learning
+                              <ExternalLink size={11} /> {t.dashboard.elearningBtn}
                             </a>
                             {safeWa && (
                               <a
@@ -608,7 +683,7 @@ export default function DashboardPage() {
                                 rel="noreferrer"
                                 className="rounded-md bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/60 flex items-center gap-1 transition"
                               >
-                                <MessageCircle size={11} /> WA
+                                <MessageCircle size={11} /> {t.dashboard.waBtn}
                               </a>
                             )}
                           </div>
@@ -622,17 +697,17 @@ export default function DashboardPage() {
               {/* 75% Attendance Radar */}
               <Card className="!p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <ShieldAlert size={16} className="text-amber-400" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                      75% Attendance Radar
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <ShieldAlert size={16} className="text-amber-400 shrink-0" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 truncate">
+                      {t.dashboard.attendanceRadarTitle}
                     </h3>
                   </div>
                   <Link
                     href="/academics?tab=attendance"
-                    className="text-[11px] font-semibold text-blue-400 hover:underline"
+                    className="text-[11px] font-semibold text-blue-400 hover:underline shrink-0"
                   >
-                    Kelola
+                    {t.dashboard.manageLink}
                   </Link>
                 </div>
 
@@ -640,13 +715,13 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-2 rounded-lg bg-emerald-950/40 p-2.5 text-xs text-emerald-300 border border-emerald-500/30">
                     <ShieldCheck size={16} className="text-emerald-400 shrink-0" />
                     <p className="text-[11px] font-medium leading-snug">
-                      Seluruh mata kuliah aman di atas batas minimal presensi 75% UAD.
+                      {t.dashboard.attendanceAllSafe}
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     {attendanceAlerts.map((c) => {
-                      const att = evaluateUadAttendance(c.absent_count, c.total_meetings);
+                      const att = evaluateUadAttendance(c.absent_count, c.total_meetings, lang);
                       const isDanger = att.tier === "cekal" || att.tier === "limit";
 
                       return (
@@ -661,7 +736,11 @@ export default function DashboardPage() {
                           <div className="min-w-0">
                             <p className="font-bold text-[11px] truncate">{c.name}</p>
                             <p className="text-[10px] opacity-80 font-mono tabular-nums">
-                              {att.absentCount}/{att.maxAllowedAbsent} absen ({att.attendancePercent}% hadir)
+                              {t.dashboard.absentSummary(
+                                att.absentCount,
+                                att.maxAllowedAbsent,
+                                att.attendancePercent
+                              )}
                             </p>
                           </div>
                           <span
@@ -693,24 +772,24 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-100 leading-none">
-                    Critical Assignments &amp; LMS Submission Radar
+                    {t.dashboard.criticalAssignmentsTitle}
                   </h3>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Tugas E-Learning &amp; kuliah yang melewati tenggat atau mendekati zona kritis &le; 48 jam (WIB).
+                    {t.dashboard.criticalAssignmentsDesc}
                   </p>
                 </div>
               </div>
 
               <Link
                 href="/tasks"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 transition"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 transition shrink-0"
               >
-                Buka Tasks <ArrowRight size={13} />
+                {t.dashboard.openTasksLink} <ArrowRight size={13} />
               </Link>
             </div>
 
             {criticalTasks.length === 0 ? (
-              <EmptyState text="Tidak ada tugas mendesak dalam 48 jam ke depan. Gunakan waktu luang untuk menuntaskan kuota Belajar Mandiri!" />
+              <EmptyState text={t.dashboard.noCriticalTasks} />
             ) : (
               <div className="space-y-2.5">
                 {criticalTasks.map((task) => {
@@ -724,7 +803,7 @@ export default function DashboardPage() {
                   );
                   const courseDisplay = courseObj
                     ? `${courseObj.code ? `[${courseObj.code}] ` : ""}${courseObj.name}`
-                    : task.course ?? "General Course";
+                    : task.course ?? t.dashboard.generalCourse;
 
                   return (
                     <div
@@ -741,8 +820,8 @@ export default function DashboardPage() {
                         <button
                           onClick={() => toggleTaskDone(task.id, task.status)}
                           className="mt-0.5 text-slate-400 hover:text-emerald-400 transition cursor-pointer"
-                          title="Tandai selesai"
-                          aria-label="Mark task done"
+                          title={t.dashboard.markDoneTitle}
+                          aria-label={t.dashboard.markDoneTitle}
                         >
                           <CheckCircle2 size={18} />
                         </button>
@@ -752,25 +831,35 @@ export default function DashboardPage() {
                             <p className="text-xs font-bold text-slate-100 truncate">
                               {task.title}
                             </p>
-                            <Badge color={task.priority === "high" ? "red" : task.priority === "medium" ? "amber" : "zinc"}>
-                              {task.priority}
+                            <Badge
+                              color={
+                                task.priority === "high"
+                                  ? "red"
+                                  : task.priority === "medium"
+                                  ? "amber"
+                                  : "zinc"
+                              }
+                            >
+                              {t.priorities[task.priority]}
                             </Badge>
                             {task.source === "elearning" && (
                               <span className="rounded bg-blue-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300 border border-blue-500/30">
-                                LMS E-Learning
+                                {t.dashboard.lmsBadge}
                               </span>
                             )}
                             {isDuePast && (
-                              <Badge color="red">Overdue</Badge>
+                              <Badge color="red">{t.dashboard.overdueBadge}</Badge>
                             )}
                           </div>
 
                           <p className="mt-1 text-[11px] text-slate-400">
-                            {courseDisplay} • Deadline:{" "}
+                            {courseDisplay} • {t.dashboard.deadlineLabel}:{" "}
                             <span className="font-medium text-slate-200 font-mono tabular-nums">
                               {task.due_date
-                                ? format(parseDeadline(task.due_date), "d MMM yyyy, HH:mm", { locale: enUS })
-                                : "No deadline"}
+                                ? format(parseDeadline(task.due_date), "d MMM yyyy, HH:mm", {
+                                    locale: dateLocale,
+                                  })
+                                : t.common.noDeadline}
                             </span>
                           </p>
                         </div>
@@ -790,7 +879,7 @@ export default function DashboardPage() {
                               : "bg-slate-800 text-slate-300 border-slate-700"
                           }`}
                         >
-                          {SUBMISSION_OPTIONS.map((opt) => (
+                          {submissionOptions.map((opt) => (
                             <option key={opt.id} value={opt.id}>
                               {opt.label}
                             </option>
@@ -803,7 +892,7 @@ export default function DashboardPage() {
                             target="_blank"
                             rel="noreferrer"
                             className="rounded-lg bg-blue-950/60 border border-blue-500/30 p-1.5 text-blue-400 hover:bg-blue-900/60 transition"
-                            title="Buka Portal E-Learning"
+                            title={t.dashboard.openElearningPortal}
                           >
                             <ExternalLink size={14} />
                           </a>
@@ -825,21 +914,23 @@ export default function DashboardPage() {
                 </span>
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100">
-                    Bimbingan Dosen Pembimbing Akademik (DPA)
+                    {t.dashboard.dpaTitle}
                   </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Target wajib 3x konsultasi perwalian per semester (KRS, Pasca-UTS, Evaluasi Akhir)
-                  </p>
+                  <p className="text-[11px] text-slate-400">{t.dashboard.dpaSubtitle}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5 shrink-0">
                 <span className="text-xs font-mono tabular-nums font-semibold text-slate-300">
-                  {dpaGuidances.filter((d) => d.is_completed).length} / 3 Selesai
+                  {t.dashboard.dpaProgress(dpaGuidances.filter((d) => d.is_completed).length)}
                 </span>
                 <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
                   <div
                     className="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300"
-                    style={{ width: `${Math.round((dpaGuidances.filter((d) => d.is_completed).length / 3) * 100)}%` }}
+                    style={{
+                      width: `${Math.round(
+                        (dpaGuidances.filter((d) => d.is_completed).length / 3) * 100
+                      )}%`,
+                    }}
                   />
                 </div>
               </div>
@@ -868,17 +959,23 @@ export default function DashboardPage() {
                         className="mt-0.5 rounded text-emerald-500 focus:ring-0 cursor-pointer"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className={`font-semibold text-xs leading-snug ${isDone ? "line-through opacity-80" : "text-slate-100"}`}>
-                          {DEFAULT_DPA_TOPICS[num - 1]}
+                        <p
+                          className={`font-semibold text-xs leading-snug ${
+                            isDone ? "line-through opacity-80" : "text-slate-100"
+                          }`}
+                        >
+                          {t.dashboard.dpaTopics[num - 1]}
                         </p>
                       </div>
                     </div>
                     <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-400">Jadwal:</span>
+                      <span className="text-slate-400">{t.dashboard.dpaScheduleLabel}</span>
                       <span className="font-mono tabular-nums text-slate-300">
                         {record?.guidance_date
-                          ? format(new Date(record.guidance_date), "d MMM yyyy", { locale: enUS })
-                          : "Belum dijadwalkan"}
+                          ? format(new Date(record.guidance_date), "d MMM yyyy", {
+                              locale: dateLocale,
+                            })
+                          : t.dashboard.dpaUnscheduled}
                       </span>
                     </div>
                   </div>
@@ -888,50 +985,53 @@ export default function DashboardPage() {
           </Card>
 
           {/* BLOK 4 — DEGREE WORKLOAD & 144 SKS SARJANA SISTEM INFORMASI */}
-          <div className="rounded-2xl border border-slate-800 bg-[#0B1120] p-5 text-white shadow-xl space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/20 text-blue-400">
+          <div
+            data-testid="degree-workload-banner"
+            className="rounded-2xl border border-slate-800 bg-[#0B1120] p-5 text-white shadow-xl space-y-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/20 text-blue-400">
                   <GraduationCap size={18} />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-white tracking-tight">
-                    Degree Workload &amp; Target Kelulusan 144 SKS
+                    {t.dashboard.degreeTitle}
                   </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Peta akumulasi SKS menuju gelar Sarjana S1 Sistem Informasi — Universitas Ahmad Dahlan (UAD)
-                  </p>
+                  <p className="text-[11px] text-slate-400">{t.dashboard.degreeSubtitle}</p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-300 border border-slate-800 font-mono tabular-nums">
+              {/* Header Right: Clean single-row semester pill + workload status badge */}
+              <div
+                data-testid="degree-workload-header-badges"
+                className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0"
+              >
+                <span className="inline-flex items-center whitespace-nowrap rounded-lg bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-300 border border-slate-800 font-mono tabular-nums">
                   {currentSemester?.label ||
-                    `${currentSemester?.academic_year || "2026/2027"} · Semester ${currentSemester?.semester_number || 1}`}
+                    `${currentSemester?.academic_year || "2026/2027"} · ${t.common.semesterLabel} ${
+                      currentSemester?.semester_number || 1
+                    }`}
                 </span>
-                <Badge color={workloadRisk.badgeColor} className="text-xs px-2.5 py-0.5">
+                <Badge color={workloadRisk.badgeColor} className="text-xs px-2.5 py-1 rounded-lg">
                   {workloadRisk.label}
                 </Badge>
-                <span className="rounded-full bg-blue-900/60 px-3 py-1 text-xs font-bold text-blue-300 border border-blue-700/50 font-mono tabular-nums">
-                  {hasActiveCourses && coursesGpa.gpa > 0
-                    ? `Target IPS: ${coursesGpa.formatted}`
-                    : `Target IP: ${roadmapIpk[activeSmtNumber] || "3.85"}`}
-                </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 pt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5 pt-1">
               {/* Metric 1: Actual Enrolled Credits */}
               <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
                 <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  SKS Terdaftar Aktual
+                  {t.dashboard.actualSksLabel}
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
                     {actualActiveSks}
                   </span>
                   <span className="text-xs text-slate-400">
-                    SKS {!hasActiveCourses ? `(Rencana: ${plannedTargetSks})` : ""}
+                    {t.common.sks}{" "}
+                    {!hasActiveCourses ? t.dashboard.plannedSksNote(plannedTargetSks) : ""}
                   </span>
                 </div>
                 <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
@@ -939,64 +1039,91 @@ export default function DashboardPage() {
                 </p>
               </div>
 
-              {/* Metric 2: Enrolled Courses */}
+              {/* Metric 2: Target IPK / Target GPA (Integrated Tactical Stat Card) */}
+              <div
+                data-testid="target-ipk-card"
+                className="rounded-xl bg-blue-950/30 p-3 sm:p-3.5 border border-blue-500/30 flex flex-col justify-between"
+              >
+                <div>
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-blue-300 uppercase tracking-wider block mb-1 truncate">
+                    {t.dashboard.targetIpkLabel}
+                  </span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xl sm:text-2xl font-black text-blue-300 font-mono tabular-nums">
+                      {targetIpkValue}
+                    </span>
+                    <span className="text-[11px] text-blue-200/70 font-mono">/ 4.00</span>
+                  </div>
+                </div>
+                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 truncate">
+                  {t.dashboard.targetIpkSublabel}
+                </p>
+              </div>
+
+              {/* Metric 3: Enrolled Courses */}
               <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
                 <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  Mata Kuliah Aktif
+                  {t.dashboard.activeCoursesLabel}
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
                     {courses.length}
                   </span>
-                  <span className="text-xs text-slate-400">Matkul</span>
+                  <span className="text-xs text-slate-400">{t.dashboard.coursesUnit}</span>
                 </div>
                 {hasActiveCourses ? (
                   <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
-                    Terjadwal di katalog SIMERU
+                    {t.dashboard.scheduledInSimeru}
                   </p>
                 ) : (
                   <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2 flex items-center gap-1">
-                    <span>0 Matkul</span>
+                    <span>{t.dashboard.zeroCourses}</span>
                     <Link
                       href="/academics"
                       className="text-blue-400 font-semibold hover:underline inline-flex items-center gap-0.5"
                     >
-                      + Daftar <ArrowRight size={10} />
+                      {t.dashboard.registerCourseLink} <ArrowRight size={10} />
                     </Link>
                   </p>
                 )}
               </div>
 
-              {/* Metric 3: Weekly Independent Study */}
+              {/* Metric 4: Weekly Independent Study */}
               <Link
                 href="/learning"
                 className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 hover:border-blue-500/40 transition block"
               >
                 <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  Belajar Mandiri Minggu Ini
+                  {t.dashboard.weeklyStudyLabel}
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-xl sm:text-2xl font-black text-cyan-400 font-mono tabular-nums">
                     {studyTelemetry.loggedHours}
                   </span>
-                  <span className="text-xs text-slate-400">/ {studyTelemetry.targetHours} Jam</span>
+                  <span className="text-xs text-slate-400">
+                    {t.dashboard.studyTargetUnit(studyTelemetry.targetHours)}
+                  </span>
                 </div>
                 <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
-                  {notes.length} catatan kuliah · Buka Study Deck →
+                  {t.dashboard.notesToStudyDeck(notes.length)}
                 </p>
               </Link>
 
-              {/* Metric 4: Bachelor's Degree Progress */}
-              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
+              {/* Metric 5: Bachelor's Degree Progress */}
+              <div className="col-span-2 sm:col-span-2 lg:col-span-1 rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
                 <div>
                   <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                    Progres Sarjana (144 SKS)
+                    {t.dashboard.bachelorProgressLabel}
                   </span>
                   <div className="flex items-baseline justify-between font-mono tabular-nums">
                     <span className="text-[11px] sm:text-xs font-semibold text-slate-300">
-                      {Math.min(144, cumulativeSks)} / 144 SKS
+                      {Math.min(144, cumulativeSks)} / 144 {t.common.sks}
                     </span>
-                    <span className={`text-[11px] sm:text-xs font-bold ${gradProgressPct > 0 ? "text-emerald-400" : "text-slate-400"}`}>
+                    <span
+                      className={`text-[11px] sm:text-xs font-bold ${
+                        gradProgressPct > 0 ? "text-emerald-400" : "text-slate-400"
+                      }`}
+                    >
                       {gradProgressPct}%
                     </span>
                   </div>

@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/ui";
+import { useLanguage } from "@/context/LanguageContext";
 import WeeklyReviewTab from "./components/WeeklyReviewTab";
 import MonthlyReviewTab from "./components/MonthlyReviewTab";
 import SemesterReviewTab from "./components/SemesterReviewTab";
@@ -21,6 +22,7 @@ export default function ReviewPage() {
 
 function ReviewContent() {
   const searchParams = useSearchParams();
+  const { t } = useLanguage();
   const tabParam = searchParams.get("tab");
   
   const initialTab: ReviewTab =
@@ -47,8 +49,8 @@ function ReviewContent() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Plan & Review"
-        description="Strategic goal planning, periodic retrospectives (weekly, monthly, semester), academic advisor (DPA) guidance, and academic calendar timeline."
+        title={t.reviewPage.title}
+        description={t.reviewPage.desc}
       />
 
       <div className="grid grid-cols-2 sm:flex sm:w-fit gap-1.5 rounded-xl bg-slate-900/90 border border-slate-800 p-1.5 text-xs sm:text-sm font-medium">

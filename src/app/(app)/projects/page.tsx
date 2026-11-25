@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   Badge,
   Button,
@@ -74,6 +75,7 @@ function ProjectsContent() {
   const initialTab = (searchParams.get("tab") as "projects" | "learning" | "portfolio") || "projects";
 
   const { currentSemesterId } = useSemesters();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"projects" | "learning" | "portfolio">(initialTab);
   const [confirmDeleteProjectId, setConfirmDeleteProjectId] = useState<string | null>(null);
 
@@ -326,8 +328,8 @@ function ProjectsContent() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-4">
         <div>
           <PageHeader
-            title="Projects, Skills & Portfolio"
-            description="Management of academic projects, self-learning skills, and professional portfolio showcases."
+            title={t.projectsPage.title}
+            description={t.projectsPage.desc}
           />
         </div>
 

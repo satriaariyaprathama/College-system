@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   Badge,
   Button,
@@ -33,6 +34,7 @@ export default function SettingsPage() {
   const supabase = createClient();
   const toast = useToast();
   const { semesters, refresh, setCurrentSemesterId } = useSemesters();
+  const { t } = useLanguage();
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [email, setEmail] = useState("");
@@ -125,8 +127,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Settings & System Configuration"
-        description="Kelola akun mahasiswa dan katalog semester aktif."
+        title={t.settingsPage.title}
+        description={t.settingsPage.desc}
       />
 
       <Card className="mb-6">

@@ -1,4 +1,5 @@
 import type { Course } from "@/lib/types";
+import type { Lang } from "@/lib/i18n";
 
 /**
  * Official UAD Grading Scale (A=4.00, A-=3.67, B+=3.33, B=3.00, B-=2.67, C+=2.33, C=2.00, D=1.00, E=0.00).
@@ -87,49 +88,62 @@ export function calculateCoursesGpa(courses: Course[]): {
  */
 export function evaluateSksWorkload(
   activeSks: number,
-  semesterNumber: number = 1
+  semesterNumber: number = 1,
+  lang: Lang = "id"
 ): WorkloadEvaluation {
+  const isId = lang === "id";
+
   if (activeSks === 0) {
     return {
       status: "unregistered",
-      label: "No Credits Enrolled",
+      label: isId ? "Belum Ada SKS Terdaftar" : "No Credits Enrolled",
       badgeColor: "zinc",
-      description: "Belum ada mata kuliah terdaftar di katalog semester aktif.",
+      description: isId
+        ? "Belum ada mata kuliah terdaftar di katalog semester aktif."
+        : "No courses registered in the active semester catalog yet.",
     };
   }
 
   if (activeSks < 15 && semesterNumber <= 6) {
     return {
       status: "underload",
-      label: "Underload Pace",
+      label: isId ? "Beban Studi Ringan" : "Underload Pace",
       badgeColor: "amber",
-      description: `${activeSks} SKS berada di bawah laju standar 18–20 SKS untuk kelulusan tepat waktu.`,
+      description: isId
+        ? `${activeSks} SKS berada di bawah laju standar 18–20 SKS untuk kelulusan tepat waktu.`
+        : `${activeSks} SKS is below the standard 18–20 SKS pace for on-time graduation.`,
     };
   }
 
   if (activeSks <= 21) {
     return {
       status: "optimal",
-      label: "Optimal Workload",
+      label: isId ? "Beban Studi Ideal" : "Optimal Workload",
       badgeColor: "emerald",
-      description: `${activeSks} SKS berada dalam rentang beban studi ideal Sistem Informasi.`,
+      description: isId
+        ? `${activeSks} SKS berada dalam rentang beban studi ideal Sistem Informasi.`
+        : `${activeSks} SKS falls within the ideal Information Systems study load.`,
     };
   }
 
   if (activeSks <= 24) {
     return {
       status: "heavy",
-      label: "Maximum Credit Load",
+      label: isId ? "Beban Studi Padat" : "Maximum Credit Load",
       badgeColor: "indigo",
-      description: `${activeSks} SKS merupakan beban padat. Disiplin presensi dan deadline sangat krusial.`,
+      description: isId
+        ? `${activeSks} SKS merupakan beban padat. Disiplin presensi dan tenggat sangat krusial.`
+        : `${activeSks} SKS is a heavy load. Attendance and deadline discipline are critical.`,
     };
   }
 
   return {
     status: "overload",
-    label: "Credit Overload Risk",
+    label: isId ? "Risiko Kelebihan SKS" : "Credit Overload Risk",
     badgeColor: "red",
-    description: `${activeSks} SKS melampaui batas maksimal beban SKS reguler (24 SKS).`,
+    description: isId
+      ? `${activeSks} SKS melampaui batas maksimal beban SKS reguler (24 SKS).`
+      : `${activeSks} SKS exceeds the regular maximum semester credit limit (24 SKS).`,
   };
 }
 

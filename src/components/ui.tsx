@@ -2,6 +2,7 @@
 
 import { createContext, ReactNode, useCallback, useContext, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { useLanguage } from "@/context/LanguageContext";
 
 export function Button({
   children,
@@ -174,8 +175,8 @@ export function ConfirmModal({
   open,
   title,
   description,
-  confirmLabel = "Hapus",
-  cancelLabel = "Batal",
+  confirmLabel,
+  cancelLabel,
   variant = "danger",
   onConfirm,
   onClose,
@@ -189,9 +190,13 @@ export function ConfirmModal({
   onConfirm: () => void | Promise<void>;
   onClose: () => void;
 }) {
+  const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
 
   if (!open) return null;
+
+  const resolvedConfirm = confirmLabel ?? t.common.delete;
+  const resolvedCancel = cancelLabel ?? t.common.cancel;
 
   async function handleConfirm() {
     setBusy(true);
@@ -212,10 +217,10 @@ export function ConfirmModal({
         </div>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
-            {cancelLabel}
+            {resolvedCancel}
           </Button>
           <Button type="button" variant={variant} onClick={handleConfirm} disabled={busy}>
-            {busy ? "Memproses..." : confirmLabel}
+            {busy ? t.common.processing : resolvedConfirm}
           </Button>
         </div>
       </div>
@@ -228,14 +233,18 @@ export function EmptyState({
   title,
   icon,
   action,
+  className = "",
 }: {
   text: string;
   title?: string;
   icon?: ReactNode;
   action?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 px-4 py-8 text-center">
+    <div
+      className={`flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 px-4 py-8 text-center ${className}`}
+    >
       {icon && <div className="mb-2.5 text-blue-400">{icon}</div>}
       {title && <p className="text-xs font-bold text-slate-200 mb-1">{title}</p>}
       <p className="max-w-md text-xs sm:text-sm text-slate-400 leading-relaxed">{text}</p>
