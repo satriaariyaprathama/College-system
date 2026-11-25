@@ -41,6 +41,35 @@ function BrandLogo({ size = 32, className = "" }: { size?: number; className?: s
   );
 }
 
+function FlagId() {
+  return (
+    <svg
+      viewBox="0 0 16 12"
+      className="h-3 w-4 shrink-0 overflow-hidden rounded-[2px] border border-slate-700/70"
+      aria-hidden="true"
+    >
+      <rect width="16" height="6" fill="#DC2626" />
+      <rect y="6" width="16" height="6" fill="#F8FAFC" />
+    </svg>
+  );
+}
+
+function FlagEn() {
+  return (
+    <svg
+      viewBox="0 0 16 12"
+      className="h-3 w-4 shrink-0 overflow-hidden rounded-[2px] border border-slate-700/70"
+      aria-hidden="true"
+    >
+      <rect width="16" height="12" fill="#012169" />
+      <path d="M0 0L16 12M16 0L0 12" stroke="#FFFFFF" strokeWidth="2.2" />
+      <path d="M0 0L16 12M16 0L0 12" stroke="#C8102E" strokeWidth="1.1" />
+      <path d="M8 0V12M0 6H16" stroke="#FFFFFF" strokeWidth="3.4" />
+      <path d="M8 0V12M0 6H16" stroke="#C8102E" strokeWidth="2" />
+    </svg>
+  );
+}
+
 function LanguageSwitch() {
   const { lang, setLang, t } = useLanguage();
 
@@ -61,7 +90,7 @@ function LanguageSwitch() {
             : "text-slate-400 hover:text-slate-200 border border-transparent"
         }`}
       >
-        <span aria-hidden="true">🇮🇩</span>
+        <FlagId />
         <span>ID</span>
       </button>
       <button
@@ -75,7 +104,7 @@ function LanguageSwitch() {
             : "text-slate-400 hover:text-slate-200 border border-transparent"
         }`}
       >
-        <span aria-hidden="true">🇬🇧</span>
+        <FlagEn />
         <span>EN</span>
       </button>
     </div>
