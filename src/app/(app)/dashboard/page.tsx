@@ -20,6 +20,7 @@ import {
   evaluateSksWorkload,
   calculateCoursesGpa,
   calculateCumulativeSks,
+  resolveSemesterTargetGpa,
   DEFAULT_SEMESTER_SKS,
   getRoadmapConfig,
 } from "@/lib/gpa";
@@ -400,10 +401,12 @@ export default function DashboardPage() {
 
   const workloadRisk = evaluateSksWorkload(actualActiveSks, activeSmtNumber, lang);
   const coursesGpa = calculateCoursesGpa(courses);
-  const targetIpkValue =
-    hasActiveCourses && coursesGpa.gpa > 0
-      ? coursesGpa.formatted
-      : roadmapIpk[activeSmtNumber] || "3.85";
+  const targetIpkResolved = resolveSemesterTargetGpa(
+    activeSmtNumber,
+    roadmapIpk,
+    hasActiveCourses ? coursesGpa.gpa : undefined
+  );
+  const targetIpkValue = targetIpkResolved.formatted;
   const cumulativeSks = calculateCumulativeSks(
     activeSmtNumber,
     actualActiveSks,
@@ -1249,7 +1252,9 @@ export default function DashboardPage() {
                   </div>
                 </div>
                 <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug">
-                  {t.dashboard.targetIpkSublabel}
+                  {hasActiveCourses && coursesGpa.gpa > 0 && targetIpkResolved.source !== "courses"
+                    ? t.dashboard.courseTargetAvgSublabel(coursesGpa.formatted)
+                    : t.dashboard.targetIpkSublabel}
                 </p>
               </div>
 

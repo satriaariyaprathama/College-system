@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useLanguage } from "@/context/LanguageContext";
 import { Badge, Card, EmptyState, Select } from "@/components/ui";
 import type { Project, Semester } from "@/lib/types";
 import { sanitizeUrl } from "@/lib/utils";
@@ -9,6 +10,7 @@ import { Link as LinkIcon, Star } from "lucide-react";
 
 export default function PortfolioShowcaseTab() {
   const supabase = createClient();
+  const { t } = useLanguage();
   const [items, setItems] = useState<Project[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [filter, setFilter] = useState<"yes" | "maybe" | "all">("yes");
@@ -43,7 +45,7 @@ export default function PortfolioShowcaseTab() {
   function semesterLabel(id: string | null) {
     const s = semesters.find((x) => x.id === id);
     if (!s) return "-";
-    return s.label || `${s.academic_year} \u00B7 Semester ${s.semester_number}`;
+    return s.label || `${s.academic_year} \u00B7 ${t.common.semesterLabel} ${s.semester_number}`;
   }
 
   return (
@@ -52,7 +54,7 @@ export default function PortfolioShowcaseTab() {
         <div className="flex items-center gap-2">
           <Star className="text-amber-400 shrink-0" size={17} />
           <p className="text-xs font-semibold text-slate-300">
-            Curated collection of flagship projects spotlighted for internship applications and professional career showcases.
+            {t.projects.portfolio.intro}
           </p>
         </div>
 
@@ -61,16 +63,16 @@ export default function PortfolioShowcaseTab() {
           onChange={(e) => setFilter(e.target.value as typeof filter)}
           className="!w-auto"
         >
-          <option value="yes">Status: Showcase Ready</option>
-          <option value="maybe">Status: Draft Portfolio</option>
-          <option value="all">All Showcase Projects</option>
+          <option value="yes">{t.projects.portfolio.filterReady}</option>
+          <option value="maybe">{t.projects.portfolio.filterDraft}</option>
+          <option value="all">{t.projects.portfolio.filterAll}</option>
         </Select>
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-400 py-8 text-center">Loading portfolio showcase...</p>
+        <p className="text-sm text-slate-400 py-8 text-center">{t.projects.portfolio.loading}</p>
       ) : filtered.length === 0 ? (
-        <EmptyState text="No portfolio showcase items yet. Mark project portfolio status as 'Yes' or 'Maybe' on the All Projects tab." />
+        <EmptyState text={t.projects.portfolio.empty} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => {
@@ -81,7 +83,7 @@ export default function PortfolioShowcaseTab() {
                   <div className="flex items-start justify-between gap-2 mb-1.5 min-w-0">
                     <p className="text-sm font-bold text-slate-100 truncate flex-1">{p.name}</p>
                     <Badge color={p.portfolio_status === "yes" ? "emerald" : "amber"}>
-                      {p.portfolio_status === "yes" ? "Showcase Ready" : "Draft Portfolio"}
+                      {p.portfolio_status === "yes" ? t.projects.portfolio.badgeReady : t.projects.portfolio.badgeDraft}
                     </Badge>
                   </div>
                   <p className="text-[11px] text-slate-400 font-medium truncate">{semesterLabel(p.semester_id)}</p>
@@ -97,7 +99,9 @@ export default function PortfolioShowcaseTab() {
                 </div>
 
                 <div className="mt-4 border-t border-slate-800/80 pt-2.5 flex items-center justify-between text-xs">
-                  <span className="text-[11px] text-slate-400">Status: {p.status}</span>
+                  <span className="text-[11px] text-slate-400">
+                    {t.projects.portfolio.statusPrefix} {t.projects.statuses[p.status] ?? p.status}
+                  </span>
                   {safeLink && (
                     <a
                       href={safeLink}
@@ -105,7 +109,7 @@ export default function PortfolioShowcaseTab() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 font-semibold text-blue-400 hover:underline text-xs"
                     >
-                      <LinkIcon size={12} /> Open Link
+                      <LinkIcon size={12} /> {t.projects.portfolio.openLink}
                     </a>
                   )}
                 </div>

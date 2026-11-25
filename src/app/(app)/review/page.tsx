@@ -13,8 +13,9 @@ import { CalendarCheck2, Clock, CalendarDays, Award } from "lucide-react";
 type ReviewTab = "weekly" | "monthly" | "semester" | "timeline";
 
 export default function ReviewPage() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<p className="text-sm text-slate-400 py-6">Loading Plan & Review...</p>}>
+    <Suspense fallback={<p className="text-sm text-slate-400 py-6">{t.review.loadingPage}</p>}>
       <ReviewContent />
     </Suspense>
   );
@@ -63,7 +64,7 @@ function ReviewContent() {
           }`}
         >
           <Clock size={14} className="shrink-0" />
-          <span className="truncate">Weekly Plan</span>
+          <span className="truncate">{t.review.tabWeekly}</span>
         </button>
 
         <button
@@ -75,7 +76,7 @@ function ReviewContent() {
           }`}
         >
           <CalendarDays size={14} className="shrink-0" />
-          <span className="truncate">Monthly Plan</span>
+          <span className="truncate">{t.review.tabMonthly}</span>
         </button>
 
         <button
@@ -87,7 +88,7 @@ function ReviewContent() {
           }`}
         >
           <Award size={14} className="shrink-0" />
-          <span className="truncate">Semester & Compass</span>
+          <span className="truncate">{t.review.tabSemester}</span>
         </button>
 
         <button
@@ -99,7 +100,7 @@ function ReviewContent() {
           }`}
         >
           <CalendarCheck2 size={14} className="shrink-0" />
-          <span className="truncate">Calendar & DPA</span>
+          <span className="truncate">{t.review.tabTimeline}</span>
         </button>
       </div>
 

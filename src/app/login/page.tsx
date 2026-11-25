@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useLanguage } from "@/context/LanguageContext";
 
 function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
   return (
@@ -21,6 +22,7 @@ function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
 export default function LoginPage() {
   const router = useRouter();
   const supabase = createClient();
+  const { t } = useLanguage();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -49,7 +51,7 @@ export default function LoginPage() {
         options: { data: { full_name: fullName } },
       });
       if (error) setError(error.message);
-      else setNotice("Account created. Please check your email for confirmation, then log in.");
+      else setNotice(t.loginPage.signupNotice);
     }
     setLoading(false);
   }
@@ -62,7 +64,7 @@ export default function LoginPage() {
             <BrandLogo className="h-8 w-8 drop-shadow-md" />
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-100">Kuliah Hub</h1>
-          <p className="mt-1 text-xs text-slate-400 font-medium">Executive Academic Flight Deck</p>
+          <p className="mt-1 text-xs text-slate-400 font-medium">{t.loginPage.subtitle}</p>
         </div>
 
         <div className="rounded-xl border border-slate-800/90 bg-[#0F172A] p-6 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.04)] text-slate-100">
@@ -74,7 +76,7 @@ export default function LoginPage() {
               onClick={() => setMode("login")}
               type="button"
             >
-              Sign In
+              {t.loginPage.signInTab}
             </button>
             <button
               className={`flex-1 rounded-md py-1.5 font-medium transition cursor-pointer outline-none focus:outline-none ${
@@ -83,36 +85,36 @@ export default function LoginPage() {
               onClick={() => setMode("signup")}
               type="button"
             >
-              Register
+              {t.loginPage.registerTab}
             </button>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3">
             {mode === "signup" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">Full Name</label>
+                <label className="mb-1 block text-xs font-medium text-slate-300">{t.loginPage.fullNameLabel}</label>
                 <input
                   className="w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. John Doe"
+                  placeholder={t.loginPage.fullNamePlaceholder}
                   required
                 />
               </div>
             )}
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">Email Address</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">{t.loginPage.emailLabel}</label>
               <input
                 type="email"
                 className="w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="student@university.ac.id"
+                placeholder={t.loginPage.emailPlaceholder}
                 required
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">Password</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">{t.loginPage.passwordLabel}</label>
               <input
                 type="password"
                 className="w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
@@ -132,13 +134,13 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full rounded-lg bg-blue-600 py-2 text-sm font-medium text-white transition hover:bg-blue-500 border border-blue-500/40 shadow-xs disabled:opacity-60 cursor-pointer"
             >
-              {loading ? "Processing..." : mode === "login" ? "Sign In" : "Create Account"}
+              {loading ? t.common.processing : mode === "login" ? t.loginPage.signInBtn : t.loginPage.createAccountBtn}
             </button>
           </form>
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-400">
-          Executive academic flight deck & personal college management system.
+          {t.loginPage.footer}
         </p>
       </div>
     </div>

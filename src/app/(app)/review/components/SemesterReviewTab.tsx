@@ -3,13 +3,16 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { useUserPrefs } from "@/context/UserPrefsContext";
 import { Badge, Button, Card, Field, Modal, Textarea, Input, useToast } from "@/components/ui";
 import type { SemesterReview, SemesterPlan, Course } from "@/lib/types";
 import {
   calculateCoursesGpa,
+  calculateCumulativeSks,
   calculateProjectedCumulativeGpa,
   evaluateSksWorkload,
+  resolveSemesterTargetGpa,
   DEFAULT_SEMESTER_SKS,
 } from "@/lib/gpa";
 import {
@@ -82,6 +85,7 @@ export default function SemesterReviewTab() {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId, currentSemester } = useSemesters();
+  const { lang, t } = useLanguage();
   const { prefs } = useUserPrefs();
   const targetGraduationSks = prefs.targetGraduationSks || 144;
 
@@ -184,13 +188,15 @@ export default function SemesterReviewTab() {
 
   const activeSmtNumber = currentSemester?.semester_number ?? 1;
 
-  // Real course GPA calculation from src/lib/gpa.ts
+  // Real course GPA calculation & SSOT target GPA from src/lib/gpa.ts
   const activeCourseGpa = calculateCoursesGpa(courses);
-  const activeTargetGpa =
-    customTargetIpk[activeSmtNumber] ||
-    (courses.length > 0 ? activeCourseGpa.formatted : "3.85");
+  const activeTargetGpa = resolveSemesterTargetGpa(
+    activeSmtNumber,
+    customTargetIpk,
+    courses.length > 0 ? activeCourseGpa.gpa : undefined
+  ).formatted;
 
-  // Projected cumulative GPA across semesters (SKS-weighted)
+  // Projected cumulative GPA across semesters (SKS-weighted, SSOT-consistent)
   const projectedGpa = calculateProjectedCumulativeGpa(
     customTargetIpk,
     activeSmtNumber,
@@ -210,10 +216,11 @@ export default function SemesterReviewTab() {
     setSelectedSimSemester(num);
     setTempSimSks(customSks[num] || DEFAULT_SEMESTER_SKS[num] || 20);
     setTempSimIpk(
-      customTargetIpk[num] ||
-        (num === activeSmtNumber && courses.length > 0
-          ? activeCourseGpa.formatted
-          : "3.85")
+      resolveSemesterTargetGpa(
+        num,
+        customTargetIpk,
+        num === activeSmtNumber && courses.length > 0 ? activeCourseGpa.gpa : undefined
+      ).formatted
     );
     setSimulatorModalOpen(true);
   }
@@ -247,16 +254,14 @@ export default function SemesterReviewTab() {
     setSimulatorModalOpen(false);
   }
 
-  // Cumulative SKS calculation
+  // Cumulative SKS calculation (via SSOT helper in src/lib/gpa.ts)
   function getCumulativeSks(smtNum: number) {
-    let total = 0;
-    for (let i = 1; i <= smtNum; i++) {
-      if (i === activeSmtNumber && currentSksTotal > 0) {
-        total += currentSksTotal;
-      } else {
-        total += customSks[i] || DEFAULT_SEMESTER_SKS[i] || 20;
-      }
-    }
+    const total = calculateCumulativeSks(
+      smtNum,
+      smtNum >= activeSmtNumber ? currentSksTotal : 0,
+      customSks,
+      false
+    );
     return Math.min(targetGraduationSks, total);
   }
 
@@ -285,7 +290,7 @@ export default function SemesterReviewTab() {
   async function saveCompass(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
+      toast.error(t.common.selectActiveSemesterFirst);
       return;
     }
 
@@ -295,7 +300,7 @@ export default function SemesterReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -315,11 +320,11 @@ export default function SemesterReviewTab() {
     });
 
     if (error) {
-      toast.error(`Gagal menyimpan Semester Compass: ${error.message}`);
+      toast.error(`${t.review.semester.toastSaveCompassErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Semester Compass tersimpan.");
+    toast.success(t.review.semester.toastCompassSaved);
 
     setCompassModalOpen(false);
     await loadData();
@@ -351,7 +356,7 @@ export default function SemesterReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
+      toast.error(t.common.selectActiveSemesterFirst);
       return;
     }
 
@@ -361,7 +366,7 @@ export default function SemesterReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -383,11 +388,11 @@ export default function SemesterReviewTab() {
     });
 
     if (error) {
-      toast.error(`Gagal menyimpan Semester Review: ${error.message}`);
+      toast.error(`${t.review.semester.toastSaveReviewErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Semester Review tersimpan.");
+    toast.success(t.review.semester.toastReviewSaved);
 
     setReviewModalOpen(false);
     await loadData();
@@ -404,12 +409,11 @@ export default function SemesterReviewTab() {
             <div className="flex items-center gap-2">
               <Compass className="text-blue-400 shrink-0" size={18} />
               <h2 className="text-sm sm:text-base font-bold text-slate-100">
-                Semester Compass Mind Map
+                {t.review.semester.compassTitle}
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Strategic compass architecture: primary focus, academic targets, skill acquisition,
-              and tangible portfolio milestones.
+              {t.review.semester.compassDesc}
             </p>
           </div>
 
@@ -418,7 +422,7 @@ export default function SemesterReviewTab() {
             disabled={!currentSemesterId}
             className="w-full sm:w-auto justify-center shrink-0 whitespace-nowrap !text-xs !py-1.5"
           >
-            <Pencil size={13} className="shrink-0" /> Configure Semester Compass
+            <Pencil size={13} className="shrink-0" /> {t.review.semester.configureCompassBtn}
           </Button>
         </div>
 
@@ -428,19 +432,19 @@ export default function SemesterReviewTab() {
           <div className="relative mx-auto max-w-md rounded-2xl border border-slate-800 bg-[#0F172A] p-4 text-center shadow-xs">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-2xs uppercase">
               <Sparkles size={11} />
-              SEMESTER {activeSmtNumber} CORE FOCUS
+              {t.review.semester.coreFocusBadge(activeSmtNumber)}
             </span>
             <h3 className="mt-2 text-base sm:text-lg font-black text-slate-100 tracking-tight leading-snug">
               {semesterPlan?.focus || (
                 <span className="text-slate-400 font-medium italic text-xs sm:text-sm">
-                  &ldquo;Click &apos;Configure Semester Compass&apos; to define the primary strategic focus for this semester&rdquo;
+                  &ldquo;{t.review.semester.compassEmptyFocus}&rdquo;
                 </span>
               )}
             </h3>
             {currentSemester && (
               <p className="text-[11px] text-slate-400 mt-1">
                 {currentSemester.label ||
-                  `${currentSemester.academic_year} · Semester ${currentSemester.semester_number}`}
+                  `${currentSemester.academic_year} · ${t.common.semesterLabel} ${currentSemester.semester_number}`}
               </p>
             )}
           </div>
@@ -503,7 +507,7 @@ export default function SemesterReviewTab() {
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-950/80 border border-blue-500/30 text-blue-400 shrink-0">
                     <BookOpen size={12} />
                   </span>
-                  <span className="truncate">Academic & Grades</span>
+                  <span className="truncate">{t.review.semester.branchAcademic}</span>
                 </div>
                 {academicBullets.length > 0 ? (
                   <ul className="space-y-1.5 text-xs text-slate-300">
@@ -516,7 +520,7 @@ export default function SemesterReviewTab() {
                   </ul>
                 ) : (
                   <p className="text-[11px] text-slate-500 italic">
-                    No academic targets defined.
+                    {t.review.semester.noAcademicTargets}
                   </p>
                 )}
               </div>
@@ -528,7 +532,7 @@ export default function SemesterReviewTab() {
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 shrink-0">
                     <Wrench size={12} />
                   </span>
-                  <span className="truncate">Skills & Self-Study</span>
+                  <span className="truncate">{t.review.semester.branchSkills}</span>
                 </div>
                 {learningBullets.length > 0 ? (
                   <ul className="space-y-1.5 text-xs text-slate-300">
@@ -541,7 +545,7 @@ export default function SemesterReviewTab() {
                   </ul>
                 ) : (
                   <p className="text-[11px] text-slate-500 italic">
-                    No technical skills defined.
+                    {t.review.semester.noSkillsTargets}
                   </p>
                 )}
               </div>
@@ -553,7 +557,7 @@ export default function SemesterReviewTab() {
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-950/80 border border-amber-500/30 text-amber-400 shrink-0">
                     <Rocket size={12} />
                   </span>
-                  <span className="truncate">Projects & Portfolio</span>
+                  <span className="truncate">{t.review.semester.branchProjects}</span>
                 </div>
                 {projectBullets.length > 0 ? (
                   <ul className="space-y-1.5 text-xs text-slate-300">
@@ -566,7 +570,7 @@ export default function SemesterReviewTab() {
                   </ul>
                 ) : (
                   <p className="text-[11px] text-slate-500 italic">
-                    No project targets defined.
+                    {t.review.semester.noProjectsTargets}
                   </p>
                 )}
               </div>
@@ -578,7 +582,7 @@ export default function SemesterReviewTab() {
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-950/80 border border-indigo-500/30 text-indigo-400 shrink-0">
                     <ShieldCheck size={12} />
                   </span>
-                  <span className="truncate">Discipline & DPA</span>
+                  <span className="truncate">{t.review.semester.branchDiscipline}</span>
                 </div>
                 {priorityBullets.length > 0 ? (
                   <ul className="space-y-1.5 text-xs text-slate-300">
@@ -591,7 +595,7 @@ export default function SemesterReviewTab() {
                   </ul>
                 ) : (
                   <p className="text-[11px] text-slate-500 italic">
-                    No discipline commitments defined.
+                    {t.review.semester.noDisciplineTargets}
                   </p>
                 )}
               </div>
@@ -607,7 +611,7 @@ export default function SemesterReviewTab() {
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-950/80 border border-blue-500/30 text-blue-400 shrink-0">
                   <BookOpen size={12} />
                 </span>
-                <span>Academic & Grades Target</span>
+                <span>{t.review.semester.branchAcademicMobile}</span>
               </div>
               {academicBullets.length > 0 ? (
                 <ul className="space-y-1 text-xs text-slate-300">
@@ -620,7 +624,7 @@ export default function SemesterReviewTab() {
                 </ul>
               ) : (
                 <p className="text-[11px] text-slate-500 italic">
-                  No academic targets defined.
+                  {t.review.semester.noAcademicTargets}
                 </p>
               )}
             </div>
@@ -632,7 +636,7 @@ export default function SemesterReviewTab() {
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 shrink-0">
                   <Wrench size={12} />
                 </span>
-                <span>Skills & Self-Study</span>
+                <span>{t.review.semester.branchSkills}</span>
               </div>
               {learningBullets.length > 0 ? (
                 <ul className="space-y-1 text-xs text-slate-300">
@@ -645,7 +649,7 @@ export default function SemesterReviewTab() {
                 </ul>
               ) : (
                 <p className="text-[11px] text-slate-500 italic">
-                  No technical skills defined.
+                  {t.review.semester.noSkillsTargets}
                 </p>
               )}
             </div>
@@ -657,7 +661,7 @@ export default function SemesterReviewTab() {
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-950/80 border border-amber-500/30 text-amber-400 shrink-0">
                   <Rocket size={12} />
                 </span>
-                <span>Projects & Portfolio</span>
+                <span>{t.review.semester.branchProjects}</span>
               </div>
               {projectBullets.length > 0 ? (
                 <ul className="space-y-1 text-xs text-slate-300">
@@ -670,7 +674,7 @@ export default function SemesterReviewTab() {
                 </ul>
               ) : (
                 <p className="text-[11px] text-slate-500 italic">
-                  No project targets defined.
+                  {t.review.semester.noProjectsTargets}
                 </p>
               )}
             </div>
@@ -682,7 +686,7 @@ export default function SemesterReviewTab() {
                 <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-950/80 border border-indigo-500/30 text-indigo-400 shrink-0">
                   <ShieldCheck size={12} />
                 </span>
-                <span>Discipline & DPA Guidance</span>
+                <span>{t.review.semester.branchDisciplineMobile}</span>
               </div>
               {priorityBullets.length > 0 ? (
                 <ul className="space-y-1 text-xs text-slate-300">
@@ -695,7 +699,7 @@ export default function SemesterReviewTab() {
                 </ul>
               ) : (
                 <p className="text-[11px] text-slate-500 italic">
-                  No discipline commitments defined.
+                  {t.review.semester.noDisciplineTargets}
                 </p>
               )}
             </div>
@@ -712,24 +716,24 @@ export default function SemesterReviewTab() {
             <div className="flex items-center gap-2">
               <GraduationCap className="text-blue-400 shrink-0" size={18} />
               <h2 className="text-sm sm:text-base font-bold text-slate-100">
-                Academic Graduation Roadmap (8-Semester Bachelor Plan)
+                {t.review.semester.roadmapTitle}
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
               <Settings2 size={12} className="text-blue-400 shrink-0" />
-              <span>Tap any semester card to simulate SKS & GPA targets.</span>
+              <span>{t.review.semester.roadmapDesc}</span>
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-md">
-              Projected GPA:{" "}
+              {t.review.semester.projectedGpaLabel}{" "}
               <span className="font-mono tabular-nums font-bold text-blue-400">
                 {projectedGpa.formatted}
               </span>
             </span>
             <span className="text-xs font-semibold text-slate-300 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-md">
-              Target: {grandTotalSks}/{targetGraduationSks} SKS
+              {t.review.semester.targetSksLabel(grandTotalSks, targetGraduationSks)}
             </span>
           </div>
         </div>
@@ -742,10 +746,12 @@ export default function SemesterReviewTab() {
             const targetSks = customSks[num] || DEFAULT_SEMESTER_SKS[num] || 20;
             const smtSks = isActive && currentSksTotal > 0 ? currentSksTotal : targetSks;
             const cumulative = getCumulativeSks(num);
-            const targetIpk =
-              customTargetIpk[num] ||
-              (isActive && courses.length > 0 ? activeCourseGpa.formatted : "3.85");
-            const workload = evaluateSksWorkload(smtSks, num);
+            const targetIpk = resolveSemesterTargetGpa(
+              num,
+              customTargetIpk,
+              isActive && courses.length > 0 ? activeCourseGpa.gpa : undefined
+            ).formatted;
+            const workload = evaluateSksWorkload(smtSks, num, lang);
 
             return (
               <div
@@ -758,24 +764,24 @@ export default function SemesterReviewTab() {
                     ? "border-emerald-500/30 bg-emerald-950/20 text-slate-200 hover:border-emerald-500/50"
                     : "border-slate-800 bg-[#0F172A] text-slate-400 hover:border-slate-700"
                 }`}
-                title="Tap to adjust targeted SKS and GPA for this semester"
+                title={t.review.semester.cardTooltip}
               >
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-1.5">
                     <span className="text-[11px] font-black uppercase text-slate-200">
-                      Semester {num}
+                      {t.common.semesterLabel} {num}
                     </span>
                     {isActive ? (
                       <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                        Active
+                        {t.review.semester.statusActive}
                       </span>
                     ) : isPast ? (
                       <span className="inline-flex items-center rounded bg-emerald-950/70 border border-emerald-500/30 px-1 py-0.5 text-[9px] font-semibold text-emerald-300">
-                        Done
+                        {t.review.semester.statusDone}
                       </span>
                     ) : (
                       <span className="inline-flex items-center rounded bg-slate-800 px-1 py-0.5 text-[9px] font-medium text-slate-400">
-                        Plan
+                        {t.review.semester.statusPlan}
                       </span>
                     )}
                   </div>
@@ -784,11 +790,11 @@ export default function SemesterReviewTab() {
                     <p className="text-lg font-black tracking-tight text-slate-100 leading-none">
                       {smtSks}{" "}
                       <span className="text-[10px] font-normal text-slate-400">
-                        SKS
+                        {t.common.sks}
                       </span>
                     </p>
                     <p className="mt-1 text-[10px] text-slate-400 truncate">
-                      Cumul: {cumulative}/{targetGraduationSks}
+                      {t.review.semester.cumulLabel(cumulative, targetGraduationSks)}
                     </p>
                   </div>
 
@@ -814,7 +820,9 @@ export default function SemesterReviewTab() {
                 </div>
 
                 <div className="mt-3 pt-1.5 border-t border-slate-800 flex items-center justify-between text-[9px] text-slate-400">
-                  <span className="font-mono tabular-nums truncate">Target: {targetIpk}</span>
+                  <span className="font-mono tabular-nums truncate">
+                    {t.review.semester.targetIpkShort(targetIpk)}
+                  </span>
                   <Settings2 size={10} className="text-slate-400 shrink-0" />
                 </div>
               </div>
@@ -832,12 +840,11 @@ export default function SemesterReviewTab() {
             <div className="flex items-center gap-2">
               <Award className="text-blue-400 shrink-0" size={18} />
               <h2 className="text-sm sm:text-base font-bold text-slate-100">
-                Semester Retrospective & Outcomes
+                {t.review.semester.retroTitle}
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Comprehensive evaluation of academic performance, skill growth, portfolio deliverables,
-              and strategic improvement commitments.
+              {t.review.semester.retroDesc}
             </p>
           </div>
 
@@ -847,16 +854,16 @@ export default function SemesterReviewTab() {
             className="w-full sm:w-auto justify-center shrink-0 whitespace-nowrap !text-xs !py-1.5"
           >
             <Pencil size={13} className="shrink-0" />{" "}
-            {currentReview ? "Edit Semester Review" : "Review This Semester"}
+            {currentReview ? t.review.semester.editReviewBtn : t.review.semester.createReviewBtn}
           </Button>
         </div>
 
         {!currentSemesterId ? (
           <p className="text-xs text-amber-400">
-            Please select a semester in the header/sidebar to view and log reviews.
+            {t.review.semester.selectSemesterHint}
           </p>
         ) : loading ? (
-          <p className="text-sm text-slate-400 py-6">Loading semester review...</p>
+          <p className="text-sm text-slate-400 py-6">{t.review.semester.loadingReview}</p>
         ) : !currentReview ? (
           /* Engaging Empty State */
           <Card className="!p-8 text-center border-dashed border-2 border-slate-800 bg-[#0B1120]">
@@ -864,15 +871,14 @@ export default function SemesterReviewTab() {
               <Award size={22} />
             </div>
             <h3 className="text-sm font-bold text-slate-100">
-              Semester {activeSmtNumber} retrospective not logged yet
+              {t.review.semester.emptyRetroTitle(activeSmtNumber)}
             </h3>
             <p className="mt-1 text-xs text-slate-400 max-w-md mx-auto">
-              Complete the end-of-semester evaluation to archive GPA achievements,
-              portfolio growth, and strategic commitments for the upcoming semester.
+              {t.review.semester.emptyRetroDesc}
             </p>
             <div className="mt-4">
               <Button onClick={openReviewModal}>
-                <Sparkles size={14} /> Create Semester Review Now
+                <Sparkles size={14} /> {t.review.semester.createRetroNowBtn}
               </Button>
             </div>
           </Card>
@@ -884,18 +890,18 @@ export default function SemesterReviewTab() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/70 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
-                    <CheckCircle2 size={13} /> Retrospective Saved
+                    <CheckCircle2 size={13} /> {t.review.semester.retroSavedBadge}
                   </span>
-                  <Badge color="indigo">Target GPA: {activeTargetGpa}</Badge>
-                  <Badge color="emerald">Catalog GPA: {activeCourseGpa.formatted}</Badge>
+                  <Badge color="indigo">{t.review.semester.targetGpaBadge(activeTargetGpa)}</Badge>
+                  <Badge color="emerald">{t.review.semester.catalogGpaBadge(activeCourseGpa.formatted)}</Badge>
                   <span className="text-xs font-semibold text-slate-300">
-                    {currentSksTotal} SKS Enrolled
+                    {t.review.semester.enrolledSksText(currentSksTotal)}
                   </span>
                 </div>
                 <h2 className="mt-1.5 text-base font-bold text-slate-100">
-                  Retrospective Report:{" "}
+                  {t.review.semester.retroReportTitle}{" "}
                   {currentSemester?.label ||
-                    `${currentSemester?.academic_year} · Semester ${currentSemester?.semester_number}`}
+                    `${currentSemester?.academic_year} · ${t.common.semesterLabel} ${currentSemester?.semester_number}`}
                 </h2>
               </div>
 
@@ -904,7 +910,7 @@ export default function SemesterReviewTab() {
                 onClick={openReviewModal}
                 className="shrink-0 !text-xs !py-1.5"
               >
-                <Pencil size={13} /> Edit Semester Review
+                <Pencil size={13} /> {t.review.semester.editReviewBtn}
               </Button>
             </div>
 
@@ -915,19 +921,19 @@ export default function SemesterReviewTab() {
                 <div className="flex items-center gap-2 text-blue-300">
                   <GraduationCap size={18} className="shrink-0 text-blue-400" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
-                    Academic Mastery & Performance
+                    {t.review.semester.pillarAcademicTitle}
                   </h3>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   <div>
                     <span className="font-semibold text-slate-200 block mb-0.5">
-                      Coursework Progress & Grade Trajectory:
+                      {t.review.semester.pillarAcademicLabel}
                     </span>
                     <p className="text-slate-300 whitespace-pre-wrap leading-relaxed">
                       {currentReview.academic_progress || (
                         <span className="text-slate-500 italic">
-                          Not recorded.
+                          {t.review.semester.notRecorded}
                         </span>
                       )}
                     </p>
@@ -940,20 +946,20 @@ export default function SemesterReviewTab() {
                 <div className="flex items-center gap-2 text-emerald-300">
                   <Rocket size={18} className="shrink-0 text-emerald-400" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
-                    Skills & Project Portfolio
+                    {t.review.semester.pillarSkillsTitle}
                   </h3>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   <div>
                     <span className="font-semibold text-slate-200 block mb-0.5">
-                      Independent Skill Growth:
+                      {t.review.semester.pillarSkillsLabel}
                     </span>
                     <p className="text-slate-300 whitespace-pre-wrap leading-relaxed">
                       {currentReview.skill_growth ||
                         currentReview.self_learning || (
                           <span className="text-slate-500 italic">
-                            Not recorded.
+                            {t.review.semester.notRecorded}
                           </span>
                         )}
                     </p>
@@ -963,7 +969,7 @@ export default function SemesterReviewTab() {
                     currentReview.portfolio_summary) && (
                     <div className="pt-2 border-t border-emerald-500/20">
                       <span className="font-semibold text-slate-200 block mb-0.5">
-                        Portfolio & Project Summary:
+                        {t.review.semester.pillarPortfolioLabel}
                       </span>
                       <p className="text-slate-300 whitespace-pre-wrap">
                         {currentReview.project_summary ||
@@ -979,19 +985,19 @@ export default function SemesterReviewTab() {
                 <div className="flex items-center gap-2 text-amber-300">
                   <Lightbulb size={18} className="shrink-0 text-amber-400" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
-                    Evaluation & Actionable Improvements
+                    {t.review.semester.pillarEvalTitle}
                   </h3>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   <div>
                     <span className="font-semibold text-slate-200 block mb-0.5">
-                      Roadblocks Encountered:
+                      {t.review.semester.pillarProblemsLabel}
                     </span>
                     <p className="text-slate-300 whitespace-pre-wrap leading-relaxed">
                       {currentReview.problems || (
                         <span className="text-slate-500 italic">
-                          No major obstacles reported.
+                          {t.review.semester.noProblems}
                         </span>
                       )}
                     </p>
@@ -1000,7 +1006,7 @@ export default function SemesterReviewTab() {
                   {currentReview.improvements && (
                     <div className="pt-2 border-t border-amber-500/20">
                       <span className="font-semibold text-slate-200 block mb-0.5">
-                        Actionable Self-Improvements:
+                        {t.review.semester.pillarImprovementsLabel}
                       </span>
                       <p className="text-slate-300 whitespace-pre-wrap">
                         {currentReview.improvements}
@@ -1011,7 +1017,7 @@ export default function SemesterReviewTab() {
                   {currentReview.next_focus && (
                     <div className="pt-2 border-t border-amber-500/20">
                       <span className="font-semibold text-slate-200 block mb-0.5">
-                        Next Semester Strategic Focus:
+                        {t.review.semester.pillarNextFocusLabel}
                       </span>
                       <p className="text-slate-100 font-medium whitespace-pre-wrap">
                         {currentReview.next_focus}
@@ -1031,26 +1037,26 @@ export default function SemesterReviewTab() {
       <Modal
         open={compassModalOpen}
         onClose={() => setCompassModalOpen(false)}
-        title={`Configure Semester ${activeSmtNumber} Compass`}
+        title={t.review.semester.modalCompassTitle(activeSmtNumber)}
       >
         <form onSubmit={saveCompass} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Field label="Semester Core Focus (Center Hub)">
+          <Field label={t.review.semester.fieldCoreFocus}>
             <p className="text-[11px] text-slate-400 mb-1">
-              Provide a 1-sentence overarching vision or strategic theme for this semester.
+              {t.review.semester.coreFocusHint}
             </p>
             <Input
               value={compassForm.focus ?? ""}
               onChange={(e) =>
                 setCompassForm({ ...compassForm, focus: e.target.value })
               }
-              placeholder="e.g. Master Software Engineering Foundations & Secure High-Impact Research Internship"
+              placeholder={t.review.semester.coreFocusPlaceholder}
               required
             />
           </Field>
 
-          <Field label="1. Academic & Grades Target (Max 2-3 Bullet Points)">
+          <Field label={t.review.semester.fieldAcademicTarget}>
             <p className="text-[11px] text-slate-400 mb-1">
-              Use newlines or hyphen &apos;-&apos; to separate concise bullet points.
+              {t.review.semester.bulletsHint}
             </p>
             <Textarea
               rows={2}
@@ -1058,13 +1064,13 @@ export default function SemesterReviewTab() {
               onChange={(e) =>
                 setCompassForm({ ...compassForm, academic_goals: e.target.value })
               }
-              placeholder="- Target Semester GPA ≥ 3.85&#10;- Grade A across all lab courses&#10;- Master core algorithm complexities"
+              placeholder={t.review.semester.academicTargetPlaceholder}
             />
           </Field>
 
-          <Field label="2. Skills & Self-Study (Max 2-3 Bullet Points)">
+          <Field label={t.review.semester.fieldSkillsTarget}>
             <p className="text-[11px] text-slate-400 mb-1">
-              Technical proficiencies outside class curriculum (e.g. Docker, Go, Next.js).
+              {t.review.semester.skillsHint}
             </p>
             <Textarea
               rows={2}
@@ -1072,13 +1078,13 @@ export default function SemesterReviewTab() {
               onChange={(e) =>
                 setCompassForm({ ...compassForm, learning_goals: e.target.value })
               }
-              placeholder="- Master Docker containerization&#10;- Next.js 16 App Router architecture&#10;- Cloud certification roadmap"
+              placeholder={t.review.semester.skillsTargetPlaceholder}
             />
           </Field>
 
-          <Field label="3. Projects & Portfolio Milestones (Max 2-3 Bullet Points)">
+          <Field label={t.review.semester.fieldProjectsTarget}>
             <p className="text-[11px] text-slate-400 mb-1">
-              Flagship software projects to publish on your public portfolio / GitHub.
+              {t.review.semester.projectsHint}
             </p>
             <Textarea
               rows={2}
@@ -1086,13 +1092,13 @@ export default function SemesterReviewTab() {
               onChange={(e) =>
                 setCompassForm({ ...compassForm, project_goals: e.target.value })
               }
-              placeholder="- Ship Kuliah Hub platform to production&#10;- Deploy personal portfolio showcase&#10;- Build open-source CLI utility"
+              placeholder={t.review.semester.projectsTargetPlaceholder}
             />
           </Field>
 
-          <Field label="4. Discipline & DPA Guidance Commitments (Max 2-3 Bullet Points)">
+          <Field label={t.review.semester.fieldDisciplineTarget}>
             <p className="text-[11px] text-slate-400 mb-1">
-              Lecture attendance standards and academic advisory consultations.
+              {t.review.semester.disciplineHint}
             </p>
             <Textarea
               rows={2}
@@ -1100,7 +1106,7 @@ export default function SemesterReviewTab() {
               onChange={(e) =>
                 setCompassForm({ ...compassForm, priorities: e.target.value })
               }
-              placeholder="- 100% lecture attendance&#10;- 3x timely DPA advisor meetings&#10;- Submit assignments 24h before deadline"
+              placeholder={t.review.semester.disciplineTargetPlaceholder}
             />
           </Field>
 
@@ -1110,10 +1116,10 @@ export default function SemesterReviewTab() {
               variant="secondary"
               onClick={() => setCompassModalOpen(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              <Compass size={14} /> Save Semester Compass
+              <Compass size={14} /> {t.review.semester.saveCompassBtn}
             </Button>
           </div>
         </form>
@@ -1125,15 +1131,14 @@ export default function SemesterReviewTab() {
       <Modal
         open={simulatorModalOpen}
         onClose={() => setSimulatorModalOpen(false)}
-        title={`Study Plan Simulator: Semester ${selectedSimSemester}`}
+        title={t.review.semester.modalSimTitle(selectedSimSemester)}
       >
         <form onSubmit={saveSimulator} className="space-y-4">
           <p className="text-xs text-slate-400">
-            Adjust the planned SKS credit allocation and targeted GPA for Semester {selectedSimSemester}.
-            The system dynamically updates your {targetGraduationSks}-SKS graduation projection.
+            {t.review.semester.simDesc(selectedSimSemester, targetGraduationSks)}
           </p>
 
-          <Field label="Targeted Credit Load (SKS)">
+          <Field label={t.review.semester.fieldSimSks}>
             <Input
               type="number"
               min={1}
@@ -1144,7 +1149,7 @@ export default function SemesterReviewTab() {
             />
           </Field>
 
-          <Field label="Targeted Semester GPA">
+          <Field label={t.review.semester.fieldSimGpa}>
             <Input
               value={tempSimIpk}
               onChange={(e) => setTempSimIpk(e.target.value)}
@@ -1158,10 +1163,10 @@ export default function SemesterReviewTab() {
               variant="secondary"
               onClick={() => setSimulatorModalOpen(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              <CheckCircle2 size={14} /> Apply Simulation
+              <CheckCircle2 size={14} /> {t.review.semester.applySimBtn}
             </Button>
           </div>
         </form>
@@ -1173,73 +1178,73 @@ export default function SemesterReviewTab() {
       <Modal
         open={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
-        title={`Semester ${activeSmtNumber} Retrospective`}
+        title={t.review.semester.modalRetroTitle(activeSmtNumber)}
       >
         <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Field label="Coursework Performance & Subject Mastery">
+          <Field label={t.review.semester.fieldRetroAcademic}>
             <Textarea
               rows={3}
               value={reviewForm.academic_progress ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, academic_progress: e.target.value })
               }
-              placeholder="Summary of learning outcomes across enrolled courses, GPA milestones achieved..."
+              placeholder={t.review.semester.retroAcademicPlaceholder}
               required
             />
           </Field>
 
-          <Field label="Acquired Technical Skills & Competencies">
+          <Field label={t.review.semester.fieldRetroSkills}>
             <Textarea
               rows={2}
               value={reviewForm.skill_growth ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, skill_growth: e.target.value })
               }
-              placeholder="New frameworks, architectures, certifications, or programming languages mastered..."
+              placeholder={t.review.semester.retroSkillsPlaceholder}
             />
           </Field>
 
-          <Field label="Shipped Projects & Portfolio Deliverables">
+          <Field label={t.review.semester.fieldRetroProjects}>
             <Textarea
               rows={2}
               value={reviewForm.project_summary ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, project_summary: e.target.value })
               }
-              placeholder="Flagship projects developed this semester worthy of professional showcase..."
+              placeholder={t.review.semester.retroProjectsPlaceholder}
             />
           </Field>
 
-          <Field label="Challenges & Roadblocks Encountered">
+          <Field label={t.review.semester.fieldRetroProblems}>
             <Textarea
               rows={2}
               value={reviewForm.problems ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, problems: e.target.value })
               }
-              placeholder="Time allocation bottlenecks, team collaboration frictions, complex theoretical topics..."
+              placeholder={t.review.semester.retroProblemsPlaceholder}
             />
           </Field>
 
-          <Field label="Actionable Self-Improvements">
+          <Field label={t.review.semester.fieldRetroImprovements}>
             <Textarea
               rows={2}
               value={reviewForm.improvements ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, improvements: e.target.value })
               }
-              placeholder="Study regimen enhancements, attendance discipline, proactive deadline staging..."
+              placeholder={t.review.semester.retroImprovementsPlaceholder}
             />
           </Field>
 
-          <Field label="Next Semester Strategic Objectives">
+          <Field label={t.review.semester.fieldRetroNextFocus}>
             <Textarea
               rows={2}
               value={reviewForm.next_focus ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, next_focus: e.target.value })
               }
-              placeholder="Target SKS load, elective courses to pursue, industry internship aspirations..."
+              placeholder={t.review.semester.retroNextFocusPlaceholder}
             />
           </Field>
 
@@ -1249,10 +1254,10 @@ export default function SemesterReviewTab() {
               variant="secondary"
               onClick={() => setReviewModalOpen(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              <Award size={14} /> Save Semester Review
+              <Award size={14} /> {t.review.semester.saveRetroBtn}
             </Button>
           </div>
         </form>

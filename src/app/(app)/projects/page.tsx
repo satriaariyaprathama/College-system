@@ -33,16 +33,15 @@ import { Plus, Pencil, Trash2, Link as LinkIcon, X, FolderKanban, GraduationCap,
 import SelfLearningTab from "./components/SelfLearningTab";
 import PortfolioShowcaseTab from "./components/PortfolioShowcaseTab";
 
-const STATUSES: {
+const STATUS_META: {
   id: ProjectStatus;
-  label: string;
   color: "zinc" | "indigo" | "amber" | "emerald";
 }[] = [
-  { id: "idea", label: "Idea", color: "zinc" },
-  { id: "planned", label: "Planned", color: "amber" },
-  { id: "in_progress", label: "In Progress", color: "indigo" },
-  { id: "completed", label: "Completed", color: "emerald" },
-  { id: "archived", label: "Archived", color: "zinc" },
+  { id: "idea", color: "zinc" },
+  { id: "planned", color: "amber" },
+  { id: "in_progress", color: "indigo" },
+  { id: "completed", color: "emerald" },
+  { id: "archived", color: "zinc" },
 ];
 
 const emptyForm = {
@@ -61,8 +60,9 @@ const emptyForm = {
 };
 
 export default function ProjectsPage() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<p className="text-sm text-slate-400 py-6">Loading Projects...</p>}>
+    <Suspense fallback={<p className="text-sm text-slate-400 py-6">{t.projects.loadingPage}</p>}>
       <ProjectsContent />
     </Suspense>
   );
@@ -75,7 +75,7 @@ function ProjectsContent() {
   const initialTab = (searchParams.get("tab") as "projects" | "learning" | "portfolio") || "projects";
 
   const { currentSemesterId } = useSemesters();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"projects" | "learning" | "portfolio">(initialTab);
   const [confirmDeleteProjectId, setConfirmDeleteProjectId] = useState<string | null>(null);
 
@@ -240,14 +240,14 @@ function ProjectsContent() {
     if (form.id) {
       const { error } = await supabase.from("projects").update(payload).eq("id", form.id);
       if (error) {
-        toast.error(`Gagal memperbarui proyek: ${error.message}`);
+        toast.error(`${t.projects.toastUpdateErr}: ${error.message}`);
         return;
       }
-      toast.success("Proyek diperbarui.");
+      toast.success(t.projects.toastUpdated);
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        toast.error("Sesi berakhir. Silakan login kembali.");
+        toast.error(t.common.sessionExpired);
         return;
       }
 
@@ -257,10 +257,10 @@ function ProjectsContent() {
       });
 
       if (error) {
-        toast.error(`Gagal menambah proyek: ${error.message}`);
+        toast.error(`${t.projects.toastAddErr}: ${error.message}`);
         return;
       }
-      toast.success("Proyek baru ditambahkan.");
+      toast.success(t.projects.toastAdded);
     }
 
     setModalOpen(false);
@@ -274,7 +274,7 @@ function ProjectsContent() {
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -286,11 +286,11 @@ function ProjectsContent() {
     });
 
     if (error) {
-      toast.error(`Gagal menambah log update: ${error.message}`);
+      toast.error(`${t.projects.toastAddUpdateErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Update proyek ditambahkan.");
+    toast.success(t.projects.toastUpdateAdded);
     setUpdateContent("");
     await loadUpdates(selectedProject.id);
   }
@@ -298,7 +298,7 @@ function ProjectsContent() {
   async function deleteUpdate(id: string) {
     const { error } = await supabase.from("project_updates").delete().eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus update: ${error.message}`);
+      toast.error(`${t.projects.toastDeleteUpdateErr}: ${error.message}`);
       return;
     }
 
@@ -310,7 +310,7 @@ function ProjectsContent() {
   async function remove(id: string) {
     const { error } = await supabase.from("projects").delete().eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus proyek: ${error.message}`);
+      toast.error(`${t.projects.toastDeleteErr}: ${error.message}`);
       return;
     }
 
@@ -319,7 +319,7 @@ function ProjectsContent() {
       setDetailOpen(false);
     }
 
-    toast.success("Proyek dihapus.");
+    toast.success(t.projects.toastDeleted);
     load();
   }
 
@@ -335,7 +335,7 @@ function ProjectsContent() {
 
         {activeTab === "projects" && (
           <Button onClick={openCreate} className="w-full sm:w-auto shrink-0">
-            <Plus size={15} /> New Project
+            <Plus size={15} /> {t.projects.newProjectBtn}
           </Button>
         )}
       </div>
@@ -351,8 +351,8 @@ function ProjectsContent() {
           }`}
         >
           <FolderKanban size={14} className="shrink-0" />
-          <span className="sm:hidden">Projects</span>
-          <span className="hidden sm:inline">All Projects</span>
+          <span className="sm:hidden">{t.projects.tabProjectsShort}</span>
+          <span className="hidden sm:inline">{t.projects.tabProjectsFull}</span>
         </button>
         <button
           onClick={() => setActiveTab("learning")}
@@ -363,8 +363,8 @@ function ProjectsContent() {
           }`}
         >
           <GraduationCap size={14} className="shrink-0" />
-          <span className="sm:hidden">Skills</span>
-          <span className="hidden sm:inline">Self-Learning & Skills</span>
+          <span className="sm:hidden">{t.projects.tabSkillsShort}</span>
+          <span className="hidden sm:inline">{t.projects.tabSkillsFull}</span>
         </button>
         <button
           onClick={() => setActiveTab("portfolio")}
@@ -375,8 +375,8 @@ function ProjectsContent() {
           }`}
         >
           <Star size={14} className={activeTab === "portfolio" ? "text-amber-300 shrink-0" : "text-amber-400 shrink-0"} />
-          <span className="sm:hidden">Portfolio</span>
-          <span className="hidden sm:inline">Portfolio Showcase</span>
+          <span className="sm:hidden">{t.projects.tabPortfolioShort}</span>
+          <span className="hidden sm:inline">{t.projects.tabPortfolioFull}</span>
         </button>
       </div>
 
@@ -391,23 +391,23 @@ function ProjectsContent() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="!w-auto"
             >
-              <option value="">All Statuses</option>
-              {STATUSES.map((status) => (
+              <option value="">{t.projects.allStatuses}</option>
+              {STATUS_META.map((status) => (
                 <option key={status.id} value={status.id}>
-                  {status.label}
+                  {t.projects.statuses[status.id]}
                 </option>
               ))}
             </Select>
           </div>
 
           {loading ? (
-            <p className="text-sm text-slate-400">Loading projects...</p>
+            <p className="text-sm text-slate-400">{t.projects.loadingProjects}</p>
           ) : filtered.length === 0 ? (
-            <EmptyState text="No projects found." />
+            <EmptyState text={t.projects.emptyProjects} />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {filtered.map((project) => {
-                const status = STATUSES.find(
+                const status = STATUS_META.find(
                   (item) => item.id === project.status
                 )!;
                 const progress = getProgress(project.id);
@@ -432,7 +432,7 @@ function ProjectsContent() {
                         <button
                           onClick={() => openEdit(project)}
                           className="text-slate-400 hover:text-slate-200 transition cursor-pointer"
-                          title="Edit"
+                          title={t.common.edit}
                         >
                           <Pencil size={15} />
                         </button>
@@ -440,7 +440,7 @@ function ProjectsContent() {
                         <button
                           onClick={() => setConfirmDeleteProjectId(project.id)}
                           className="text-slate-400 hover:text-rose-400 transition cursor-pointer"
-                          title="Delete"
+                          title={t.common.delete}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -454,7 +454,7 @@ function ProjectsContent() {
                     )}
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 min-w-0">
-                      <Badge color={status.color}>{status.label}</Badge>
+                      <Badge color={status.color}>{t.projects.statuses[status.id]}</Badge>
 
                       {project.portfolio_status !== "no" && (
                         <Badge
@@ -464,7 +464,11 @@ function ProjectsContent() {
                               : "amber"
                           }
                         >
-                          portfolio: {project.portfolio_status}
+                          {t.projects.portfolioBadge(
+                            project.portfolio_status === "yes"
+                              ? t.projects.portfolioYes
+                              : t.projects.portfolioMaybe
+                          )}
                         </Badge>
                       )}
 
@@ -475,7 +479,7 @@ function ProjectsContent() {
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-xs text-blue-400 hover:underline truncate"
                         >
-                          <LinkIcon size={11} className="shrink-0" /> <span className="truncate">link</span>
+                          <LinkIcon size={11} className="shrink-0" /> <span className="truncate">{t.projects.linkLabel}</span>
                         </a>
                       )}
                     </div>
@@ -486,13 +490,13 @@ function ProjectsContent() {
                     >
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-medium text-slate-300">
-                          Task Progress
+                          {t.projects.taskProgress}
                         </span>
 
                         <span className="text-slate-400 font-mono tabular-nums">
                           {progress.total === 0
-                            ? "No tasks"
-                            : `${progress.done} / ${progress.total} done — ${progress.percent}%`}
+                            ? t.projects.noTasks
+                            : t.projects.tasksDoneProgress(progress.done, progress.total, progress.percent)}
                         </span>
                       </div>
 
@@ -515,7 +519,7 @@ function ProjectsContent() {
           <Modal
             open={detailOpen}
             onClose={() => setDetailOpen(false)}
-            title={selectedProject?.name ?? "Project"}
+            title={selectedProject?.name ?? t.projects.detailFallbackTitle}
           >
             {selectedProject && (
               <div className="max-h-[75vh] space-y-5 overflow-y-auto pr-1">
@@ -523,14 +527,12 @@ function ProjectsContent() {
                   <div className="flex items-center gap-2">
                     <Badge
                       color={
-                        STATUSES.find(
+                        STATUS_META.find(
                           (status) => status.id === selectedProject.status
                         )?.color ?? "zinc"
                       }
                     >
-                      {STATUSES.find(
-                        (status) => status.id === selectedProject.status
-                      )?.label ?? selectedProject.status}
+                      {t.projects.statuses[selectedProject.status] ?? selectedProject.status}
                     </Badge>
 
                     {selectedProject.category && (
@@ -549,7 +551,7 @@ function ProjectsContent() {
 
                 <section>
                   <h3 className="mb-2 text-sm font-semibold text-slate-100">
-                    Related Tasks
+                    {t.projects.relatedTasksTitle}
                   </h3>
 
                   {(() => {
@@ -559,7 +561,7 @@ function ProjectsContent() {
                     if (related.length === 0) {
                       return (
                         <p className="text-xs text-slate-400">
-                          No tasks associated with this project yet.
+                          {t.projects.noRelatedTasks}
                         </p>
                       );
                     }
@@ -567,8 +569,7 @@ function ProjectsContent() {
                     return (
                       <div>
                         <div className="mb-2 text-xs text-slate-400">
-                          {progress.done} / {progress.total} tasks completed —{" "}
-                          {progress.percent}%
+                          {t.projects.tasksCompletedSummary(progress.done, progress.total, progress.percent)}
                         </div>
 
                         <div className="space-y-1.5">
@@ -592,9 +593,7 @@ function ProjectsContent() {
                                   task.status === "done" ? "emerald" : "zinc"
                                 }
                               >
-                                {task.status === "done"
-                                  ? "Done"
-                                  : task.status.replace("_", " ")}
+                                {t.taskStatuses[task.status]}
                               </Badge>
                             </div>
                           ))}
@@ -606,7 +605,7 @@ function ProjectsContent() {
 
                 <section>
                   <h3 className="mb-2 text-sm font-semibold text-slate-100">
-                    Project Update Log
+                    {t.projects.updateLogTitle}
                   </h3>
 
                   <form onSubmit={addUpdate} className="space-y-2">
@@ -621,18 +620,18 @@ function ProjectsContent() {
                         <Input
                           value={updateContent}
                           onChange={(e) => setUpdateContent(e.target.value)}
-                          placeholder="e.g. Partner organization confirmed and onboarding scheduled"
+                          placeholder={t.projects.updatePlaceholder}
                         />
                       </div>
                     </div>
 
-                    <Button type="submit">Add Update</Button>
+                    <Button type="submit">{t.projects.addUpdateBtn}</Button>
                   </form>
 
                   <div className="mt-3 space-y-2">
                     {updates.length === 0 ? (
                       <p className="text-xs text-slate-400">
-                        No project updates logged yet.
+                        {t.projects.emptyUpdates}
                       </p>
                     ) : (
                       updates.map((update) => (
@@ -644,7 +643,7 @@ function ProjectsContent() {
                             <p className="text-[11px] font-medium text-slate-400">
                               {new Date(
                                 update.update_date + "T00:00:00"
-                              ).toLocaleDateString("en-US", {
+                              ).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
                                 day: "2-digit",
                                 month: "short",
                                 year: "numeric",
@@ -659,7 +658,7 @@ function ProjectsContent() {
                           <button
                             onClick={() => deleteUpdate(update.id)}
                             className="shrink-0 text-slate-400 hover:text-rose-400 cursor-pointer"
-                            title="Delete update"
+                            title={t.projects.deleteUpdateTitle}
                           >
                             <X size={14} />
                           </button>
@@ -676,13 +675,13 @@ function ProjectsContent() {
           <Modal
             open={modalOpen}
             onClose={() => setModalOpen(false)}
-            title={form.id ? "Edit Project" : "New Project"}
+            title={form.id ? t.projects.modalEditTitle : t.projects.modalCreateTitle}
           >
             <form
               onSubmit={save}
               className="max-h-[70vh] space-y-3 overflow-y-auto pr-1"
             >
-              <Field label="Project Name">
+              <Field label={t.projects.fieldName}>
                 <Input
                   value={form.name}
                   onChange={(e) =>
@@ -693,17 +692,17 @@ function ProjectsContent() {
               </Field>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Category">
+                <Field label={t.projects.fieldCategory}>
                   <Input
                     value={form.category}
                     onChange={(e) =>
                       setForm({ ...form, category: e.target.value })
                     }
-                    placeholder="Coursework / Personal / Community"
+                    placeholder={t.projects.categoryPlaceholder}
                   />
                 </Field>
 
-                <Field label="Status">
+                <Field label={t.projects.fieldStatus}>
                   <Select
                     value={form.status}
                     onChange={(e) =>
@@ -713,16 +712,16 @@ function ProjectsContent() {
                       })
                     }
                   >
-                    {STATUSES.map((status) => (
+                    {STATUS_META.map((status) => (
                       <option key={status.id} value={status.id}>
-                        {status.label}
+                        {t.projects.statuses[status.id]}
                       </option>
                     ))}
                   </Select>
                 </Field>
               </div>
 
-              <Field label="Description">
+              <Field label={t.projects.fieldDescription}>
                 <Textarea
                   rows={3}
                   value={form.description}
@@ -733,7 +732,7 @@ function ProjectsContent() {
               </Field>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Start Date">
+                <Field label={t.projects.fieldStartDate}>
                   <Input
                     type="date"
                     value={form.start_date}
@@ -743,7 +742,7 @@ function ProjectsContent() {
                   />
                 </Field>
 
-                <Field label="Target Date">
+                <Field label={t.projects.fieldTargetDate}>
                   <Input
                     type="date"
                     value={form.target_date}
@@ -755,25 +754,25 @@ function ProjectsContent() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Related Skill">
+                <Field label={t.projects.fieldRelatedSkill}>
                   <Input
                     value={form.related_skill}
                     onChange={(e) =>
                       setForm({ ...form, related_skill: e.target.value })
                     }
-                    placeholder="e.g. Next.js, PyTorch"
+                    placeholder={t.projects.skillPlaceholder}
                   />
                 </Field>
 
                 {/* Strict Course Picker from courses catalog */}
-                <Field label="Related Course">
+                <Field label={t.projects.fieldRelatedCourse}>
                   <Select
                     value={form.related_course}
                     onChange={(e) =>
                       setForm({ ...form, related_course: e.target.value })
                     }
                   >
-                    <option value="">None / Independent Project</option>
+                    <option value="">{t.projects.noCourseOption}</option>
                     {courses.map((c) => (
                       <option key={c.id} value={c.name}>
                         {c.code ? `${c.code} - ${c.name}` : c.name}
@@ -787,14 +786,14 @@ function ProjectsContent() {
                           form.related_course.trim().toLowerCase()
                       ) && (
                         <option value={form.related_course}>
-                          {form.related_course} (Custom / Legacy)
+                          {form.related_course} {t.projects.legacyCourseSuffix}
                         </option>
                       )}
                   </Select>
                 </Field>
               </div>
 
-              <Field label="Repository / Live URL">
+              <Field label={t.projects.fieldRepoUrl}>
                 <Input
                   value={form.link}
                   onChange={(e) =>
@@ -804,7 +803,7 @@ function ProjectsContent() {
                 />
               </Field>
 
-              <Field label="Notes">
+              <Field label={t.projects.fieldNotes}>
                 <Textarea
                   rows={2}
                   value={form.notes}
@@ -814,7 +813,7 @@ function ProjectsContent() {
                 />
               </Field>
 
-              <Field label="Portfolio Showcase">
+              <Field label={t.projects.fieldPortfolioShowcase}>
                 <Select
                   value={form.portfolio_status}
                   onChange={(e) =>
@@ -824,9 +823,9 @@ function ProjectsContent() {
                     })
                   }
                 >
-                  <option value="no">No</option>
-                  <option value="maybe">Maybe (Draft Showcase)</option>
-                  <option value="yes">Yes (Flagship Portfolio)</option>
+                  <option value="no">{t.projects.portfolioNo}</option>
+                  <option value="maybe">{t.projects.portfolioMaybe}</option>
+                  <option value="yes">{t.projects.portfolioYes}</option>
                 </Select>
               </Field>
 
@@ -841,13 +840,13 @@ function ProjectsContent() {
                       setConfirmDeleteProjectId(idToDelete);
                     }}
                   >
-                    <Trash2 size={14} /> Delete
+                    <Trash2 size={14} /> {t.common.delete}
                   </Button>
                 ) : (
                   <span />
                 )}
 
-                <Button type="submit">Save Project</Button>
+                <Button type="submit">{t.projects.saveProjectBtn}</Button>
               </div>
             </form>
           </Modal>
@@ -857,9 +856,9 @@ function ProjectsContent() {
       <ConfirmModal
         open={Boolean(confirmDeleteProjectId)}
         onClose={() => setConfirmDeleteProjectId(null)}
-        title="Hapus Proyek"
-        description="Proyek dan riwayat update terkait akan dihapus permanen."
-        confirmLabel="Ya, Hapus Proyek"
+        title={t.projects.deleteModalTitle}
+        description={t.projects.deleteModalDesc}
+        confirmLabel={t.projects.deleteModalBtn}
         onConfirm={async () => {
           if (confirmDeleteProjectId) await remove(confirmDeleteProjectId);
         }}

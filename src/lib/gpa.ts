@@ -174,8 +174,38 @@ export function calculateCumulativeSks(
 }
 
 /**
+ * Single Source of Truth (SSOT) for a semester's Target GPA (IPK / IPS).
+ * Priority:
+ * 1. User's explicit roadmap/simulator target (`roadmapIpk[semesterNumber]`) if valid > 0
+ * 2. Weighted average of enrolled courses' target_grade (`coursesGpa`) if > 0
+ * 3. Default fallback "3.85"
+ */
+export function resolveSemesterTargetGpa(
+  semesterNumber: number,
+  roadmapIpk?: Record<number, string>,
+  coursesGpa?: number
+): { gpa: number; formatted: string; source: "roadmap" | "courses" | "default" } {
+  const rawRoadmap = roadmapIpk?.[semesterNumber]?.trim();
+  if (rawRoadmap) {
+    const parsed = parseFloat(rawRoadmap.replace(",", "."));
+    if (!isNaN(parsed) && parsed > 0) {
+      const clampedHundredths = Math.min(400, Math.round(parsed * 100));
+      const gpa = clampedHundredths / 100;
+      return { gpa, formatted: gpa.toFixed(2), source: "roadmap" };
+    }
+  }
+  if (coursesGpa !== undefined && coursesGpa > 0) {
+    const clampedHundredths = Math.min(400, Math.round(coursesGpa * 100));
+    const gpa = clampedHundredths / 100;
+    return { gpa, formatted: gpa.toFixed(2), source: "courses" };
+  }
+  return { gpa: 3.85, formatted: "3.85", source: "default" };
+}
+
+/**
  * Calculates SKS-weighted projected cumulative GPA (IPK) across semesters up to activeSemesterNumber
  * using integer hundredths arithmetic to prevent floating-point drift.
+ * Uses `resolveSemesterTargetGpa` as SSOT so user roadmap targets are never overwritten by course averages.
  */
 export function calculateProjectedCumulativeGpa(
   targetIpkMap?: Record<number, string>,
@@ -194,15 +224,12 @@ export function calculateProjectedCumulativeGpa(
         ? currentSemesterActiveSks
         : (sksMap?.[s] ?? DEFAULT_SEMESTER_SKS[s] ?? 20);
 
-    let semGpaHundredths = 385; // 3.85 default target
-    if (s === activeSemesterNumber && currentSemesterGpa !== undefined && currentSemesterGpa > 0) {
-      semGpaHundredths = Math.round(currentSemesterGpa * 100);
-    } else if (targetIpkMap?.[s]) {
-      const val = parseFloat(targetIpkMap[s]);
-      if (!isNaN(val) && val > 0) {
-        semGpaHundredths = Math.min(400, Math.round(val * 100));
-      }
-    }
+    const resolved = resolveSemesterTargetGpa(
+      s,
+      targetIpkMap,
+      s === activeSemesterNumber ? currentSemesterGpa : undefined
+    );
+    const semGpaHundredths = Math.round(resolved.gpa * 100);
 
     totalWeightedHundredths += semGpaHundredths * smtSks;
     totalCredits += smtSks;

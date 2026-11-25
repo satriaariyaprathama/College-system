@@ -144,6 +144,7 @@ export function Modal({
   title: string;
   children: ReactNode;
 }) {
+  const { t } = useLanguage();
   if (!open) return null;
   return (
     <div
@@ -160,7 +161,7 @@ export function Modal({
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500/60"
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             <X size={16} />
           </button>

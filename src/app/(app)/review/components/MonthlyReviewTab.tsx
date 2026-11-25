@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { Button, Card, Field, Modal, Textarea, Input, useToast } from "@/components/ui";
 import type { MonthlyPlan, MonthlyReview } from "@/lib/types";
-import { getMonthStart, formatMonthLabel } from "@/lib/date";
+import { getMonthStart } from "@/lib/date";
+import { format } from "date-fns";
+import { enUS, id as idLocale } from "date-fns/locale";
 import {
   Pencil,
   BookOpen,
@@ -45,6 +48,7 @@ export default function MonthlyReviewTab() {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId } = useSemesters();
+  const { lang, t } = useLanguage();
 
   const [plans, setPlans] = useState<MonthlyPlan[]>([]);
   const [reviews, setReviews] = useState<MonthlyReview[]>([]);
@@ -64,20 +68,10 @@ export default function MonthlyReviewTab() {
   const selectedYear = Number(selectedMonthStart.slice(0, 4));
   const selectedMonth = Number(selectedMonthStart.slice(5, 7));
 
-  const monthOptions = [
-    { value: 1, label: "January" },
-    { value: 2, label: "February" },
-    { value: 3, label: "March" },
-    { value: 4, label: "April" },
-    { value: 5, label: "May" },
-    { value: 6, label: "June" },
-    { value: 7, label: "July" },
-    { value: 8, label: "August" },
-    { value: 9, label: "September" },
-    { value: 10, label: "October" },
-    { value: 11, label: "November" },
-    { value: 12, label: "December" },
-  ];
+  const monthOptions = t.review.monthly.months.map((label, idx) => ({
+    value: idx + 1,
+    label,
+  }));
 
   const yearOptions = Array.from(
     { length: 7 },
@@ -164,7 +158,7 @@ export default function MonthlyReviewTab() {
   async function savePlan(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
+      toast.error(t.common.selectActiveSemesterFirst);
       return;
     }
 
@@ -174,7 +168,7 @@ export default function MonthlyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -194,11 +188,11 @@ export default function MonthlyReviewTab() {
     });
 
     if (error) {
-      toast.error(`Gagal menyimpan Monthly Plan: ${error.message}`);
+      toast.error(`${t.review.monthly.toastSavePlanErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Monthly Plan tersimpan.");
+    toast.success(t.review.monthly.toastPlanSaved);
 
     setPlanModalOpen(false);
     await load();
@@ -207,7 +201,7 @@ export default function MonthlyReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
+      toast.error(t.common.selectActiveSemesterFirst);
       return;
     }
 
@@ -217,7 +211,7 @@ export default function MonthlyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -240,17 +234,19 @@ export default function MonthlyReviewTab() {
     });
 
     if (error) {
-      toast.error(`Gagal menyimpan Monthly Review: ${error.message}`);
+      toast.error(`${t.review.monthly.toastSaveReviewErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Monthly Review tersimpan.");
+    toast.success(t.review.monthly.toastReviewSaved);
 
     setReviewModalOpen(false);
     await load();
   }
 
-  const currentMonthLabel = formatMonthLabel(selectedMonthStart);
+  const currentMonthLabel = format(new Date(`${selectedMonthStart}T00:00:00`), "MMMM yyyy", {
+    locale: lang === "id" ? idLocale : enUS,
+  });
 
   // Content-Driven checks
   const hasFocus = Boolean(selectedPlan?.focus?.trim());
@@ -278,7 +274,7 @@ export default function MonthlyReviewTab() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-slate-800/80 pb-4">
         <div className="w-full sm:w-auto">
           <label className="mb-1 block text-xs font-semibold text-slate-300">
-            Select Review Month
+            {t.review.monthly.selectMonthLabel}
           </label>
 
           <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
@@ -324,25 +320,25 @@ export default function MonthlyReviewTab() {
             onClick={openPlanModal}
             className="!text-xs !py-1.5 w-full sm:w-auto shrink-0 whitespace-nowrap"
           >
-            <Target size={14} className="text-blue-400 shrink-0" /> Set Monthly Plan
+            <Target size={14} className="text-blue-400 shrink-0" /> {t.review.monthly.setPlanBtn}
           </Button>
 
           <Button
             onClick={openReviewModal}
             className="!text-xs !py-1.5 w-full sm:w-auto shrink-0 whitespace-nowrap"
           >
-            <ClipboardList size={14} className="shrink-0" /> Log Monthly Review
+            <ClipboardList size={14} className="shrink-0" /> {t.review.monthly.logReviewBtn}
           </Button>
         </div>
       </div>
 
       <div className="text-xs text-slate-400 font-medium">
-        Monthly Period: <span className="text-slate-200 font-semibold">{currentMonthLabel}</span>
+        {t.review.monthly.monthlyPeriodLabel} <span className="text-slate-200 font-semibold">{currentMonthLabel}</span>
       </div>
 
       {/* 2. DUAL-PANEL LAYOUT (Side-by-side: Monthly Plan Left vs Monthly Review Right) */}
       {loading ? (
-        <p className="text-sm text-slate-400 py-6">Loading monthly data...</p>
+        <p className="text-sm text-slate-400 py-6">{t.review.monthly.loading}</p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           {/* ======================================================== */}
@@ -356,10 +352,10 @@ export default function MonthlyReviewTab() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-bold text-slate-100 leading-tight truncate">
-                    Monthly Plan (Strategic Objectives)
+                    {t.review.monthly.planTitle}
                   </h3>
                   <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
-                    Formulated at the start of the month
+                    {t.review.monthly.planSubtitle}
                   </span>
                 </div>
               </div>
@@ -368,9 +364,9 @@ export default function MonthlyReviewTab() {
                 <button
                   onClick={openPlanModal}
                   className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-blue-400 hover:bg-blue-950/50 border border-blue-500/30 transition cursor-pointer"
-                  title="Edit Plan"
+                  title={t.review.monthly.editPlanBtn}
                 >
-                  <Pencil size={12} className="shrink-0" /> Edit Plan
+                  <Pencil size={12} className="shrink-0" /> {t.review.monthly.editPlanBtn}
                 </button>
               )}
             </div>
@@ -381,10 +377,10 @@ export default function MonthlyReviewTab() {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-6 text-center min-h-[240px]">
                   <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200">
                     <Target size={15} className="text-blue-400" />
-                    <span>No strategic objectives set for {currentMonthLabel}</span>
+                    <span>{t.review.monthly.planEmptyTitle(currentMonthLabel)}</span>
                   </div>
                   <p className="text-[11px] text-slate-400 max-w-xs mx-auto mt-1 mb-3">
-                    Define your primary focus, coursework milestones, and project deliverables for the upcoming month.
+                    {t.review.monthly.planEmptyDesc}
                   </p>
                   <div>
                     <Button
@@ -392,7 +388,7 @@ export default function MonthlyReviewTab() {
                       onClick={openPlanModal}
                       className="!text-xs !py-1"
                     >
-                      <Sparkles size={12} /> + Formulate Monthly Plan
+                      <Sparkles size={12} /> {t.review.monthly.formulatePlanBtn}
                     </Button>
                   </div>
                 </div>
@@ -404,7 +400,7 @@ export default function MonthlyReviewTab() {
                     <div className="rounded-xl border border-blue-900/60 bg-blue-950/30 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-blue-300 font-bold text-xs">
                         <Compass size={14} className="text-blue-400 shrink-0" />
-                        <span>Primary Monthly Focus</span>
+                        <span>{t.review.monthly.primaryFocusTitle}</span>
                       </div>
                       <p className="text-slate-100 font-bold text-sm leading-snug break-words">
                         {selectedPlan?.focus}
@@ -417,7 +413,7 @@ export default function MonthlyReviewTab() {
                     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-slate-200 font-bold text-xs">
                         <BookOpen size={14} className="text-slate-400 shrink-0" />
-                        <span>Academic & Coursework Goals</span>
+                        <span>{t.review.monthly.academicGoalsTitle}</span>
                       </div>
                       <p className="text-slate-300 whitespace-pre-wrap leading-relaxed break-words">
                         {selectedPlan?.academic_goals}
@@ -430,7 +426,7 @@ export default function MonthlyReviewTab() {
                     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-slate-200 font-bold text-xs">
                         <Rocket size={14} className="text-amber-400 shrink-0" />
-                        <span>Projects & Skill Milestones</span>
+                        <span>{t.review.monthly.projectGoalsTitle}</span>
                       </div>
                       <p className="text-slate-300 whitespace-pre-wrap leading-relaxed break-words">
                         {selectedPlan?.project_goals}
@@ -442,7 +438,7 @@ export default function MonthlyReviewTab() {
                   {hasPriorities && (
                     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1 min-w-0">
                       <span className="font-semibold text-slate-300 block">
-                        Strategic Priorities & Notes:
+                        {t.review.monthly.prioritiesNotesTitle}
                       </span>
                       <p className="text-slate-400 whitespace-pre-wrap break-words">
                         {selectedPlan?.priorities}
@@ -465,10 +461,10 @@ export default function MonthlyReviewTab() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-bold text-slate-100 leading-tight truncate">
-                    Monthly Review (End-of-Month Retrospective)
+                    {t.review.monthly.reviewTitle}
                   </h3>
                   <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
-                    Evaluated at month end
+                    {t.review.monthly.reviewSubtitle}
                   </span>
                 </div>
               </div>
@@ -477,9 +473,9 @@ export default function MonthlyReviewTab() {
                 <button
                   onClick={openReviewModal}
                   className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-emerald-400 hover:bg-emerald-950/50 border border-emerald-500/30 transition cursor-pointer"
-                  title="Edit Review"
+                  title={t.review.monthly.editReviewBtn}
                 >
-                  <Pencil size={12} className="shrink-0" /> Edit Review
+                  <Pencil size={12} className="shrink-0" /> {t.review.monthly.editReviewBtn}
                 </button>
               )}
             </div>
@@ -490,14 +486,14 @@ export default function MonthlyReviewTab() {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-6 text-center min-h-[240px]">
                   <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200">
                     <ClipboardList size={15} className="text-emerald-400" />
-                    <span>No review logged for {currentMonthLabel} yet</span>
+                    <span>{t.review.monthly.reviewEmptyTitle(currentMonthLabel)}</span>
                   </div>
                   <p className="text-[11px] text-slate-400 max-w-xs mx-auto mt-1 mb-3">
-                    Compare realized achievements against targeted objectives on the left for strategic reflection.
+                    {t.review.monthly.reviewEmptyDesc}
                   </p>
                   <div>
                     <Button onClick={openReviewModal} className="!text-xs !py-1">
-                      <Sparkles size={12} /> + Log Monthly Review
+                      <Sparkles size={12} /> {t.review.monthly.logReviewShortBtn}
                     </Button>
                   </div>
                 </div>
@@ -509,7 +505,7 @@ export default function MonthlyReviewTab() {
                     <div className="rounded-xl border border-emerald-900/60 bg-emerald-950/30 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-emerald-300 font-bold text-xs">
                         <BookOpen size={14} className="text-emerald-400 shrink-0" />
-                        <span>Academic Accomplishments & Self-Study</span>
+                        <span>{t.review.monthly.accomplishmentsTitle}</span>
                       </div>
                       {selectedReview?.academic_done && (
                         <p className="text-slate-200 whitespace-pre-wrap leading-relaxed break-words">
@@ -518,12 +514,12 @@ export default function MonthlyReviewTab() {
                       )}
                       {selectedReview?.learning_summary && (
                         <p className="text-[11px] text-slate-400 pt-1 border-t border-emerald-900/60 break-words">
-                          Skill: {selectedReview.learning_summary}
+                          {t.review.monthly.skillPrefix} {selectedReview.learning_summary}
                         </p>
                       )}
                       {selectedReview?.project_progress && (
                         <p className="text-[11px] text-slate-400 pt-1 border-t border-emerald-900/60 break-words">
-                          Project: {selectedReview.project_progress}
+                          {t.review.monthly.projectPrefix} {selectedReview.project_progress}
                         </p>
                       )}
                     </div>
@@ -534,7 +530,7 @@ export default function MonthlyReviewTab() {
                     <div className="rounded-xl border border-amber-900/60 bg-amber-950/30 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-amber-300 font-bold text-xs">
                         <AlertTriangle size={14} className="text-amber-400 shrink-0" />
-                        <span>Obstacles & Improvement Actions</span>
+                        <span>{t.review.monthly.obstaclesTitle}</span>
                       </div>
                       {selectedReview?.problems && (
                         <p className="text-slate-200 whitespace-pre-wrap leading-relaxed break-words">
@@ -543,12 +539,12 @@ export default function MonthlyReviewTab() {
                       )}
                       {selectedReview?.improvements && (
                         <p className="text-[11px] text-slate-400 pt-1 border-t border-amber-900/60 break-words">
-                          Solution: {selectedReview.improvements}
+                          {t.review.monthly.solutionPrefix} {selectedReview.improvements}
                         </p>
                       )}
                       {selectedReview?.academic_unclear && (
                         <p className="text-[11px] text-amber-300 pt-1 border-t border-amber-900/60 break-words">
-                          Unresolved topics: {selectedReview.academic_unclear}
+                          {t.review.monthly.unresolvedPrefix} {selectedReview.academic_unclear}
                         </p>
                       )}
                     </div>
@@ -559,7 +555,7 @@ export default function MonthlyReviewTab() {
                     <div className="rounded-xl border border-blue-900/60 bg-blue-950/30 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-blue-300 font-bold text-xs">
                         <Target size={14} className="text-blue-400 shrink-0" />
-                        <span>Next Month Commitment & Focus</span>
+                        <span>{t.review.monthly.nextFocusTitle}</span>
                       </div>
                       <p className="text-slate-200 font-medium whitespace-pre-wrap leading-relaxed break-words">
                         {selectedReview?.next_focus}
@@ -579,50 +575,50 @@ export default function MonthlyReviewTab() {
       <Modal
         open={planModalOpen}
         onClose={() => setPlanModalOpen(false)}
-        title="Monthly Strategic Plan (Target Formulation)"
+        title={t.review.monthly.modalPlanTitle}
       >
         <form onSubmit={savePlan} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Field label="Primary Monthly Focus">
+          <Field label={t.review.monthly.fieldFocus}>
             <Input
               value={planForm.focus ?? ""}
               onChange={(e) =>
                 setPlanForm({ ...planForm, focus: e.target.value })
               }
-              placeholder="e.g. Master Complex SQL & Ship Web Engineering Project"
+              placeholder={t.review.monthly.focusPlaceholder}
               required
             />
           </Field>
 
-          <Field label="Academic & Coursework Goals">
+          <Field label={t.review.monthly.fieldAcademicGoals}>
             <Textarea
               rows={3}
               value={planForm.academic_goals ?? ""}
               onChange={(e) =>
                 setPlanForm({ ...planForm, academic_goals: e.target.value })
               }
-              placeholder="Quiz score targets, Midterm/Final preparation, 100% lecture attendance..."
+              placeholder={t.review.monthly.academicGoalsPlaceholder}
             />
           </Field>
 
-          <Field label="Projects & Skill Milestones">
+          <Field label={t.review.monthly.fieldProjectGoals}>
             <Textarea
               rows={2}
               value={planForm.project_goals ?? ""}
               onChange={(e) =>
                 setPlanForm({ ...planForm, project_goals: e.target.value })
               }
-              placeholder="Key product features to ship, new technologies to research..."
+              placeholder={t.review.monthly.projectGoalsPlaceholder}
             />
           </Field>
 
-          <Field label="Strategic Priorities & Action Steps">
+          <Field label={t.review.monthly.fieldPriorities}>
             <Textarea
               rows={2}
               value={planForm.priorities ?? ""}
               onChange={(e) =>
                 setPlanForm({ ...planForm, priorities: e.target.value })
               }
-              placeholder="Key priority deliverables this month..."
+              placeholder={t.review.monthly.prioritiesPlaceholder}
             />
           </Field>
 
@@ -632,10 +628,10 @@ export default function MonthlyReviewTab() {
               variant="secondary"
               onClick={() => setPlanModalOpen(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              <Target size={14} /> Save Monthly Plan
+              <Target size={14} /> {t.review.monthly.savePlanBtn}
             </Button>
           </div>
         </form>
@@ -647,22 +643,22 @@ export default function MonthlyReviewTab() {
       <Modal
         open={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
-        title="Monthly Retrospective (Evaluation & Review)"
+        title={t.review.monthly.modalReviewTitle}
       >
         <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Field label="Academic Milestones & Mastered Concepts">
+          <Field label={t.review.monthly.fieldDone}>
             <Textarea
               rows={3}
               value={reviewForm.academic_done ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, academic_done: e.target.value })
               }
-              placeholder="Completed coursework chapters, exams/quizzes successfully taken..."
+              placeholder={t.review.monthly.donePlaceholder}
               required
             />
           </Field>
 
-          <Field label="Self-Study & Project Deliverables Summary">
+          <Field label={t.review.monthly.fieldLearningSummary}>
             <Textarea
               rows={2}
               value={reviewForm.learning_summary ?? ""}
@@ -672,40 +668,40 @@ export default function MonthlyReviewTab() {
                   learning_summary: e.target.value,
                 })
               }
-              placeholder="New technical skills acquired, GitHub repositories/projects completed..."
+              placeholder={t.review.monthly.learningSummaryPlaceholder}
             />
           </Field>
 
-          <Field label="Challenges & Obstacles Encountered">
+          <Field label={t.review.monthly.fieldProblems}>
             <Textarea
               rows={2}
               value={reviewForm.problems ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, problems: e.target.value })
               }
-              placeholder="Time management bottlenecks, complex theoretical concepts..."
+              placeholder={t.review.monthly.problemsPlaceholder}
             />
           </Field>
 
-          <Field label="Solutions & Strategic Adjustments">
+          <Field label={t.review.monthly.fieldImprovements}>
             <Textarea
               rows={2}
               value={reviewForm.improvements ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, improvements: e.target.value })
               }
-              placeholder="Tactical adjustments to overcome difficulties and maintain velocity..."
+              placeholder={t.review.monthly.improvementsPlaceholder}
             />
           </Field>
 
-          <Field label="Commitments & Key Focus for Next Month">
+          <Field label={t.review.monthly.fieldNextFocus}>
             <Textarea
               rows={2}
               value={reviewForm.next_focus ?? ""}
               onChange={(e) =>
                 setReviewForm({ ...reviewForm, next_focus: e.target.value })
               }
-              placeholder="Core strategic focal points for the upcoming month..."
+              placeholder={t.review.monthly.nextFocusPlaceholder}
             />
           </Field>
 
@@ -715,10 +711,10 @@ export default function MonthlyReviewTab() {
               variant="secondary"
               onClick={() => setReviewModalOpen(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              <ClipboardList size={14} /> Save Monthly Review
+              <ClipboardList size={14} /> {t.review.monthly.saveReviewBtn}
             </Button>
           </div>
         </form>

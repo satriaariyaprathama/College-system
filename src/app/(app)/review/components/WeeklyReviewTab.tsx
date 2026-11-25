@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { Button, Card, Field, Modal, Textarea, useToast } from "@/components/ui";
 import type { WeeklyReview } from "@/lib/types";
 import { getMondayOfWeek } from "@/lib/date";
 import { format } from "date-fns";
-import { enUS } from "date-fns/locale";
+import { enUS, id as idLocale } from "date-fns/locale";
 import {
   Pencil,
   Trophy,
@@ -39,6 +40,7 @@ export default function WeeklyReviewTab() {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId } = useSemesters();
+  const { lang, t } = useLanguage();
   const [items, setItems] = useState<WeeklyReview[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -70,7 +72,7 @@ export default function WeeklyReviewTab() {
     const { data, error } = await query;
 
     if (error) {
-      toast.error(`Gagal memuat Weekly Review: ${error.message}`);
+      toast.error(`${t.review.weekly.toastLoadErr}: ${error.message}`);
       setItems([]);
     } else {
       setItems((data as WeeklyReview[]) ?? []);
@@ -127,7 +129,7 @@ export default function WeeklyReviewTab() {
   async function savePlan(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
+      toast.error(t.common.selectActiveSemesterFirst);
       return;
     }
 
@@ -137,7 +139,7 @@ export default function WeeklyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -163,11 +165,11 @@ export default function WeeklyReviewTab() {
     });
 
     if (error) {
-      toast.error(`Gagal menyimpan Weekly Plan: ${error.message}`);
+      toast.error(`${t.review.weekly.toastSavePlanErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Weekly Plan tersimpan.");
+    toast.success(t.review.weekly.toastPlanSaved);
 
     setPlanModalOpen(false);
     await load();
@@ -176,7 +178,7 @@ export default function WeeklyReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
+      toast.error(t.common.selectActiveSemesterFirst);
       return;
     }
 
@@ -186,7 +188,7 @@ export default function WeeklyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -212,11 +214,11 @@ export default function WeeklyReviewTab() {
     });
 
     if (error) {
-      toast.error(`Gagal menyimpan Weekly Review: ${error.message}`);
+      toast.error(`${t.review.weekly.toastSaveReviewErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Weekly Review tersimpan.");
+    toast.success(t.review.weekly.toastReviewSaved);
 
     setReviewModalOpen(false);
     await load();
@@ -225,7 +227,7 @@ export default function WeeklyReviewTab() {
   // Display date formatting
   const weekDateObj = new Date(`${selectedWeekStart}T00:00:00`);
   const formattedWeekLabel = !isNaN(weekDateObj.getTime())
-    ? format(weekDateObj, "EEEE, MMMM d, yyyy", { locale: enUS })
+    ? format(weekDateObj, "EEEE, MMMM d, yyyy", { locale: lang === "id" ? idLocale : enUS })
     : selectedWeekStart;
 
   // Content-Driven checks
@@ -255,7 +257,7 @@ export default function WeeklyReviewTab() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-slate-800/80 pb-4">
         <div className="w-full sm:w-auto">
           <label className="mb-1 block text-xs font-semibold text-slate-300">
-            Select Evaluation Week
+            {t.review.weekly.selectWeekLabel}
           </label>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <input
@@ -270,7 +272,7 @@ export default function WeeklyReviewTab() {
               className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none"
             />
             <span className="text-xs text-slate-400">
-              (Monday: {selectedWeekStart})
+              {t.review.weekly.mondayPrefix(selectedWeekStart)}
             </span>
           </div>
         </div>
@@ -281,25 +283,25 @@ export default function WeeklyReviewTab() {
             onClick={openPlanModal}
             className="!text-xs !py-1.5 w-full sm:w-auto shrink-0 whitespace-nowrap"
           >
-            <Target size={14} className="text-blue-400 shrink-0" /> Set Weekly Plan
+            <Target size={14} className="text-blue-400 shrink-0" /> {t.review.weekly.setPlanBtn}
           </Button>
 
           <Button
             onClick={openReviewModal}
             className="!text-xs !py-1.5 w-full sm:w-auto shrink-0 whitespace-nowrap"
           >
-            <ClipboardList size={14} className="shrink-0" /> Log Weekly Review
+            <ClipboardList size={14} className="shrink-0" /> {t.review.weekly.logReviewBtn}
           </Button>
         </div>
       </div>
 
       <div className="text-xs text-slate-400 font-medium">
-        Week Period: <span className="text-slate-200 font-semibold">{formattedWeekLabel}</span>
+        {t.review.weekly.weekPeriodLabel} <span className="text-slate-200 font-semibold">{formattedWeekLabel}</span>
       </div>
 
       {/* 2. DUAL-PANEL LAYOUT (Side-by-side: Plan Left vs Review Right) */}
       {loading ? (
-        <p className="text-sm text-slate-400 py-6">Loading weekly data...</p>
+        <p className="text-sm text-slate-400 py-6">{t.review.weekly.loading}</p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           {/* ======================================================== */}
@@ -313,10 +315,10 @@ export default function WeeklyReviewTab() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-bold text-slate-100 leading-tight truncate">
-                    Weekly Plan (Early Week Targets)
+                    {t.review.weekly.planTitle}
                   </h3>
                   <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
-                    Formulated every Monday morning
+                    {t.review.weekly.planSubtitle}
                   </span>
                 </div>
               </div>
@@ -325,9 +327,9 @@ export default function WeeklyReviewTab() {
                 <button
                   onClick={openPlanModal}
                   className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-blue-400 hover:bg-blue-950/50 border border-blue-500/30 transition cursor-pointer"
-                  title="Edit Plan"
+                  title={t.review.weekly.editPlanBtn}
                 >
-                  <Pencil size={12} className="shrink-0" /> Edit Plan
+                  <Pencil size={12} className="shrink-0" /> {t.review.weekly.editPlanBtn}
                 </button>
               )}
             </div>
@@ -338,10 +340,10 @@ export default function WeeklyReviewTab() {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-6 text-center min-h-[240px]">
                   <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200">
                     <Target size={15} className="text-blue-400" />
-                    <span>No strategic plan set for this week</span>
+                    <span>{t.review.weekly.planEmptyTitle}</span>
                   </div>
                   <p className="text-[11px] text-slate-400 max-w-xs mx-auto mt-1 mb-3">
-                    Define core objectives and priorities early to guide your academic focus throughout the week.
+                    {t.review.weekly.planEmptyDesc}
                   </p>
                   <div>
                     <Button
@@ -349,7 +351,7 @@ export default function WeeklyReviewTab() {
                       onClick={openPlanModal}
                       className="!text-xs !py-1"
                     >
-                      <Sparkles size={12} /> + Set Weekly Targets
+                      <Sparkles size={12} /> {t.review.weekly.setTargetsBtn}
                     </Button>
                   </div>
                 </div>
@@ -361,7 +363,7 @@ export default function WeeklyReviewTab() {
                     <div className="rounded-xl border border-blue-900/60 bg-blue-950/30 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-blue-300 font-bold text-xs">
                         <Compass size={14} className="text-blue-400 shrink-0" />
-                        <span>Top 3 Strategic Priorities</span>
+                        <span>{t.review.weekly.topPrioritiesTitle}</span>
                       </div>
                       <p className="text-slate-200 font-medium whitespace-pre-wrap leading-relaxed break-words">
                         {selectedWeek?.next_priorities}
@@ -373,7 +375,7 @@ export default function WeeklyReviewTab() {
                   {hasTasks && (
                     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1.5 min-w-0">
                       <span className="font-semibold text-slate-300 block">
-                        Key Assignments & Deadlines:
+                        {t.review.weekly.keyAssignmentsTitle}
                       </span>
                       {selectedWeek?.task_open && (
                         <p className="text-slate-400 whitespace-pre-wrap break-words">
@@ -382,7 +384,7 @@ export default function WeeklyReviewTab() {
                       )}
                       {selectedWeek?.task_next_deadline && (
                         <p className="text-[11px] text-amber-300 font-medium pt-1 border-t border-slate-800">
-                          ⏰ Deadline: {selectedWeek.task_next_deadline}
+                          ⏰ {t.review.weekly.deadlinePrefix} {selectedWeek.task_next_deadline}
                         </p>
                       )}
                     </div>
@@ -392,7 +394,7 @@ export default function WeeklyReviewTab() {
                   {hasLearning && (
                     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1 min-w-0">
                       <span className="font-semibold text-slate-300 block">
-                        Self-Study & Conceptual Focus:
+                        {t.review.weekly.studyFocusTitle}
                       </span>
                       <p className="text-slate-400 whitespace-pre-wrap break-words">
                         {selectedWeek?.learning_what}
@@ -415,10 +417,10 @@ export default function WeeklyReviewTab() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm font-bold text-slate-100 leading-tight truncate">
-                    Weekly Review (Retrospective & Outcomes)
+                    {t.review.weekly.reviewTitle}
                   </h3>
                   <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
-                    Evaluated every Sunday evening
+                    {t.review.weekly.reviewSubtitle}
                   </span>
                 </div>
               </div>
@@ -427,9 +429,9 @@ export default function WeeklyReviewTab() {
                 <button
                   onClick={openReviewModal}
                   className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-emerald-400 hover:bg-emerald-950/50 border border-emerald-500/30 transition cursor-pointer"
-                  title="Edit Review"
+                  title={t.review.weekly.editReviewBtn}
                 >
-                  <Pencil size={12} className="shrink-0" /> Edit Review
+                  <Pencil size={12} className="shrink-0" /> {t.review.weekly.editReviewBtn}
                 </button>
               )}
             </div>
@@ -440,14 +442,14 @@ export default function WeeklyReviewTab() {
                 <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-6 text-center min-h-[240px]">
                   <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-200">
                     <Clock size={15} className="text-emerald-400" />
-                    <span>No weekly review logged yet</span>
+                    <span>{t.review.weekly.reviewEmptyTitle}</span>
                   </div>
                   <p className="text-[11px] text-slate-400 max-w-xs mx-auto mt-1 mb-3">
-                    Compare realized outcomes against the targeted objectives on the left for objective reflection.
+                    {t.review.weekly.reviewEmptyDesc}
                   </p>
                   <div>
                     <Button onClick={openReviewModal} className="!text-xs !py-1">
-                      <Sparkles size={12} /> + Log Weekly Review
+                      <Sparkles size={12} /> {t.review.weekly.logReviewShortBtn}
                     </Button>
                   </div>
                 </div>
@@ -459,7 +461,7 @@ export default function WeeklyReviewTab() {
                     <div className="rounded-xl border border-emerald-900/60 bg-emerald-950/30 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-emerald-300 font-bold text-xs">
                         <Trophy size={14} className="text-emerald-400 shrink-0" />
-                        <span>Weekly Wins & Milestones</span>
+                        <span>{t.review.weekly.winsTitle}</span>
                       </div>
                       {selectedWeek?.academic_done && (
                         <p className="text-slate-200 whitespace-pre-wrap leading-relaxed break-words">
@@ -480,7 +482,7 @@ export default function WeeklyReviewTab() {
                     <div className="rounded-xl border border-amber-900/60 bg-amber-950/30 p-3.5 space-y-1.5 min-w-0">
                       <div className="flex items-center gap-1.5 text-amber-300 font-bold text-xs">
                         <AlertTriangle size={14} className="text-amber-400 shrink-0" />
-                        <span>Roadblocks & Unresolved Topics</span>
+                        <span>{t.review.weekly.blockersTitle}</span>
                       </div>
                       {selectedWeek?.academic_unclear && (
                         <p className="text-slate-200 whitespace-pre-wrap leading-relaxed break-words">
@@ -490,7 +492,7 @@ export default function WeeklyReviewTab() {
                       {(selectedWeek?.academic_pending ||
                         selectedWeek?.project_blocked) && (
                         <p className="text-[11px] text-amber-300 pt-1 border-t border-amber-900/60 break-words">
-                          Pending:{" "}
+                          {t.review.weekly.pendingPrefix}{" "}
                           {selectedWeek.academic_pending ||
                             selectedWeek.project_blocked}
                         </p>
@@ -502,7 +504,7 @@ export default function WeeklyReviewTab() {
                   {hasImprove && (
                     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-1 min-w-0">
                       <span className="font-semibold text-slate-300 block">
-                        Self-Improvement Commitment:
+                        {t.review.weekly.improveTitle}
                       </span>
                       <p className="text-slate-400 whitespace-pre-wrap break-words">
                         {selectedWeek?.next_improve}
@@ -522,55 +524,55 @@ export default function WeeklyReviewTab() {
       <Modal
         open={planModalOpen}
         onClose={() => setPlanModalOpen(false)}
-        title="Weekly Strategic Plan (Early Week Targets)"
+        title={t.review.weekly.modalPlanTitle}
       >
         <form onSubmit={savePlan} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
           <div className="rounded-lg bg-blue-950/40 p-2.5 text-xs text-blue-200 border border-blue-500/30">
-            Define 3 core priorities and impending deadlines early in the week to structure your study schedule with executive focus.
+            {t.review.weekly.modalPlanHint}
           </div>
 
-          <Field label="Top 3 Strategic Priorities This Week">
+          <Field label={t.review.weekly.fieldPriorities}>
             <Textarea
               rows={3}
               value={form.next_priorities}
               onChange={(e) =>
                 setForm({ ...form, next_priorities: e.target.value })
               }
-              placeholder="1. Complete lab report draft before Thursday&#10;2. Semester advisory consultation with DPA&#10;3. Deep-dive into graph algorithms"
+              placeholder={t.review.weekly.prioritiesPlaceholder}
               required
             />
           </Field>
 
-          <Field label="Key Assignments & Open Obligations">
+          <Field label={t.review.weekly.fieldTasksOpen}>
             <Textarea
               rows={2}
               value={form.task_open}
               onChange={(e) =>
                 setForm({ ...form, task_open: e.target.value })
               }
-              placeholder="Assignments to draft, coursework deliverables, or projects due this week..."
+              placeholder={t.review.weekly.tasksOpenPlaceholder}
             />
           </Field>
 
-          <Field label="Imminent Deadlines (Optional)">
+          <Field label={t.review.weekly.fieldDeadline}>
             <Textarea
               rows={1}
               value={form.task_next_deadline}
               onChange={(e) =>
                 setForm({ ...form, task_next_deadline: e.target.value })
               }
-              placeholder="e.g. Wednesday 11:59 PM - E-Learning Online Quiz"
+              placeholder={t.review.weekly.deadlinePlaceholder}
             />
           </Field>
 
-          <Field label="Self-Study & Conceptual Focus">
+          <Field label={t.review.weekly.fieldLearning}>
             <Textarea
               rows={2}
               value={form.learning_what}
               onChange={(e) =>
                 setForm({ ...form, learning_what: e.target.value })
               }
-              placeholder="Technical skills, chapters, or concepts to master this week..."
+              placeholder={t.review.weekly.learningPlaceholder}
             />
           </Field>
 
@@ -580,10 +582,10 @@ export default function WeeklyReviewTab() {
               variant="secondary"
               onClick={() => setPlanModalOpen(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              <Target size={14} /> Save Weekly Plan
+              <Target size={14} /> {t.review.weekly.savePlanBtn}
             </Button>
           </div>
         </form>
@@ -595,55 +597,55 @@ export default function WeeklyReviewTab() {
       <Modal
         open={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
-        title="Weekly Retrospective (Outcomes Evaluation)"
+        title={t.review.weekly.modalReviewTitle}
       >
         <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
           <div className="rounded-lg bg-emerald-950/40 p-2.5 text-xs text-emerald-200 border border-emerald-500/30">
-            Reflect on week-ending outcomes: mastery achieved, conceptual roadblocks, and honest self-critique.
+            {t.review.weekly.modalReviewHint}
           </div>
 
-          <Field label="Completed Tasks & Mastered Concepts">
+          <Field label={t.review.weekly.fieldDone}>
             <Textarea
               rows={3}
               value={form.academic_done}
               onChange={(e) =>
                 setForm({ ...form, academic_done: e.target.value })
               }
-              placeholder="Lab tasks submitted, quiz distinctions, tree data structures understood..."
+              placeholder={t.review.weekly.donePlaceholder}
               required
             />
           </Field>
 
-          <Field label="Unresolved Topics & Conceptual Roadblocks">
+          <Field label={t.review.weekly.fieldUnclear}>
             <Textarea
               rows={2}
               value={form.academic_unclear}
               onChange={(e) =>
                 setForm({ ...form, academic_unclear: e.target.value })
               }
-              placeholder="Theoretical concepts that remain unclear and require lecturer/TA guidance..."
+              placeholder={t.review.weekly.unclearPlaceholder}
             />
           </Field>
 
-          <Field label="Deferred Tasks & Blockers">
+          <Field label={t.review.weekly.fieldPending}>
             <Textarea
               rows={2}
               value={form.academic_pending}
               onChange={(e) =>
                 setForm({ ...form, academic_pending: e.target.value })
               }
-              placeholder="Assignments or project deliverables postponed or obstructed this week..."
+              placeholder={t.review.weekly.pendingPlaceholder}
             />
           </Field>
 
-          <Field label="Self-Improvement Commitments for Next Week">
+          <Field label={t.review.weekly.fieldImprove}>
             <Textarea
               rows={2}
               value={form.next_improve}
               onChange={(e) =>
                 setForm({ ...form, next_improve: e.target.value })
               }
-              placeholder="Habits to refine: avoid late nights, commence assignments early on Monday..."
+              placeholder={t.review.weekly.improvePlaceholder}
             />
           </Field>
 
@@ -653,10 +655,10 @@ export default function WeeklyReviewTab() {
               variant="secondary"
               onClick={() => setReviewModalOpen(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              <ClipboardList size={14} /> Save Weekly Review
+              <ClipboardList size={14} /> {t.review.weekly.saveReviewBtn}
             </Button>
           </div>
         </form>

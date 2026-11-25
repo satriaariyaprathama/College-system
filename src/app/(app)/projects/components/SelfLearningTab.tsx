@@ -2,24 +2,25 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useLanguage } from "@/context/LanguageContext";
 import { Badge, Button, Card, ConfirmModal, EmptyState, Field, Input, Modal, Select, Textarea, useToast } from "@/components/ui";
 import type { LearningItem, LearningStatus } from "@/lib/types";
 import { formatLocalDateKey, toDate } from "@/lib/date";
 import { format } from "date-fns";
-import { enUS } from "date-fns/locale";
+import { enUS, id as idLocale } from "date-fns/locale";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 
-const STATUSES: { id: LearningStatus; label: string; color: "zinc" | "indigo" | "amber" | "emerald" }[] = [
-  { id: "planned", label: "Planned", color: "zinc" },
-  { id: "learning", label: "Learning", color: "indigo" },
-  { id: "paused", label: "Paused", color: "amber" },
-  { id: "completed", label: "Completed", color: "emerald" },
+const STATUS_META: { id: LearningStatus; color: "zinc" | "indigo" | "amber" | "emerald" }[] = [
+  { id: "planned", color: "zinc" },
+  { id: "learning", color: "indigo" },
+  { id: "paused", color: "amber" },
+  { id: "completed", color: "emerald" },
 ];
 
-function fmtLearningDate(d: string | null) {
+function fmtLearningDate(d: string | null, lang: "id" | "en") {
   if (!d) return "—";
   try {
-    return format(toDate(d), "MMM d, yyyy", { locale: enUS });
+    return format(toDate(d), "MMM d, yyyy", { locale: lang === "id" ? idLocale : enUS });
   } catch {
     return d;
   }
@@ -41,6 +42,7 @@ const emptyForm = {
 export default function SelfLearningTab() {
   const supabase = createClient();
   const toast = useToast();
+  const { lang, t } = useLanguage();
   const [items, setItems] = useState<LearningItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
@@ -108,22 +110,22 @@ export default function SelfLearningTab() {
     if (form.id) {
       const { error } = await supabase.from("learning_items").update(payload).eq("id", form.id);
       if (error) {
-        toast.error(`Gagal memperbarui item belajar: ${error.message}`);
+        toast.error(`${t.projects.selfLearning.toastUpdateErr}: ${error.message}`);
         return;
       }
-      toast.success("Item skill diperbarui.");
+      toast.success(t.projects.selfLearning.toastUpdated);
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        toast.error("Sesi berakhir. Silakan masuk kembali.");
+        toast.error(t.common.sessionExpired);
         return;
       }
       const { error } = await supabase.from("learning_items").insert({ ...payload, user_id: user.id });
       if (error) {
-        toast.error(`Gagal membuat item belajar: ${error.message}`);
+        toast.error(`${t.projects.selfLearning.toastAddErr}: ${error.message}`);
         return;
       }
-      toast.success("Item skill ditambahkan.");
+      toast.success(t.projects.selfLearning.toastAdded);
     }
     setModalOpen(false);
     load();
@@ -132,10 +134,10 @@ export default function SelfLearningTab() {
   async function remove(id: string) {
     const { error } = await supabase.from("learning_items").delete().eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus item: ${error.message}`);
+      toast.error(`${t.projects.selfLearning.toastDeleteErr}: ${error.message}`);
       return;
     }
-    toast.success("Item skill dihapus.");
+    toast.success(t.projects.selfLearning.toastDeleted);
     load();
   }
 
@@ -143,23 +145,23 @@ export default function SelfLearningTab() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="!w-auto">
-          <option value="">All Statuses</option>
-          {STATUSES.map((s) => (
+          <option value="">{t.projects.selfLearning.allStatuses}</option>
+          {STATUS_META.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.label}
+              {t.projects.selfLearning.statuses[s.id]}
             </option>
           ))}
         </Select>
 
         <Button onClick={openCreate} className="shrink-0">
-          <Plus size={15} /> New Learning Item
+          <Plus size={15} /> {t.projects.selfLearning.newBtn}
         </Button>
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-400 py-8 text-center">Loading self-learning items...</p>
+        <p className="text-sm text-slate-400 py-8 text-center">{t.projects.selfLearning.loading}</p>
       ) : filtered.length === 0 ? (
-        <EmptyState text="No self-learning items found. Define technical skills to master beyond the core curriculum." />
+        <EmptyState text={t.projects.selfLearning.empty} />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((item) => (
@@ -167,16 +169,22 @@ export default function SelfLearningTab() {
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-2 min-w-0">
                   <p className="text-sm font-semibold text-slate-100 truncate flex-1">{item.skill_topic}</p>
-                  <Badge color={STATUSES.find((s) => s.id === item.status)?.color}>{item.status}</Badge>
+                  <Badge color={STATUS_META.find((s) => s.id === item.status)?.color}>
+                    {t.projects.selfLearning.statuses[item.status]}
+                  </Badge>
                 </div>
 
                 {item.goal && <p className="mt-1 text-xs text-slate-300 line-clamp-2">{item.goal}</p>}
-                {item.reason && <p className="mt-1 text-xs italic text-slate-400">Why: {item.reason}</p>}
+                {item.reason && (
+                  <p className="mt-1 text-xs italic text-slate-400">
+                    {t.projects.selfLearning.whyPrefix} {item.reason}
+                  </p>
+                )}
 
                 {/* Progress bar */}
                 <div className="mt-3">
                   <div className="mb-1 flex justify-between text-[11px] text-slate-400">
-                    <span>Progress</span>
+                    <span>{t.projects.selfLearning.progressLabel}</span>
                     <span className="font-semibold text-slate-200">{item.progress}%</span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
@@ -185,8 +193,14 @@ export default function SelfLearningTab() {
                 </div>
 
                 <div className="mt-3 space-y-1 text-[11px] text-slate-400">
-                  {item.resources && <p className="truncate">Resources: {item.resources}</p>}
-                  <p className="truncate">Started: {fmtLearningDate(item.start_date)} • Target: {fmtLearningDate(item.target_date)}</p>
+                  {item.resources && (
+                    <p className="truncate">
+                      {t.projects.selfLearning.resourcesPrefix} {item.resources}
+                    </p>
+                  )}
+                  <p className="truncate">
+                    {t.projects.selfLearning.startedPrefix} {fmtLearningDate(item.start_date, lang)} • {t.projects.selfLearning.targetPrefix} {fmtLearningDate(item.target_date, lang)}
+                  </p>
                 </div>
               </div>
 
@@ -194,14 +208,14 @@ export default function SelfLearningTab() {
                 <button
                   onClick={() => openEdit(item)}
                   className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
-                  title="Edit"
+                  title={t.common.edit}
                 >
                   <Pencil size={14} />
                 </button>
                 <button
                   onClick={() => setConfirmDeleteId(item.id)}
                   className="rounded p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
-                  title="Delete"
+                  title={t.common.delete}
                 >
                   <Trash2 size={14} />
                 </button>
@@ -215,42 +229,42 @@ export default function SelfLearningTab() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={form.id ? "Edit Self-Learning Item" : "New Self-Learning Item"}
+        title={form.id ? t.projects.selfLearning.modalEditTitle : t.projects.selfLearning.modalCreateTitle}
       >
         <form onSubmit={save} className="max-h-[75vh] space-y-3.5 overflow-y-auto pr-1">
-          <Field label="Skill / Technical Topic">
+          <Field label={t.projects.selfLearning.fieldTopic}>
             <Input
               required
               value={form.skill_topic}
               onChange={(e) => setForm({ ...form, skill_topic: e.target.value })}
-              placeholder="e.g. Next.js App Router, Docker, Go"
+              placeholder={t.projects.selfLearning.topicPlaceholder}
             />
           </Field>
-          <Field label="Concrete Objective / Milestone">
+          <Field label={t.projects.selfLearning.fieldGoal}>
             <Input
               value={form.goal}
               onChange={(e) => setForm({ ...form, goal: e.target.value })}
-              placeholder="e.g. Ship 1 production-ready REST API"
+              placeholder={t.projects.selfLearning.goalPlaceholder}
             />
           </Field>
-          <Field label="Strategic Motivation / Why">
+          <Field label={t.projects.selfLearning.fieldReason}>
             <Input
               value={form.reason}
               onChange={(e) => setForm({ ...form, reason: e.target.value })}
-              placeholder="e.g. Required for high-impact internship"
+              placeholder={t.projects.selfLearning.reasonPlaceholder}
             />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Status">
+            <Field label={t.projects.selfLearning.fieldStatus}>
               <Select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as LearningStatus })}>
-                {STATUSES.map((s) => (
+                {STATUS_META.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.label}
+                    {t.projects.selfLearning.statuses[s.id]}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label={`Progress (${form.progress}%)`}>
+            <Field label={t.projects.selfLearning.fieldProgress(form.progress)}>
               <Input
                 type="number"
                 min={0}
@@ -260,22 +274,22 @@ export default function SelfLearningTab() {
               />
             </Field>
           </div>
-          <Field label="Learning Resources / Documentation">
+          <Field label={t.projects.selfLearning.fieldResources}>
             <Input
               value={form.resources}
               onChange={(e) => setForm({ ...form, resources: e.target.value })}
-              placeholder="e.g. Official Docs, Course, Technical Book"
+              placeholder={t.projects.selfLearning.resourcesPlaceholder}
             />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Start Date">
+            <Field label={t.projects.selfLearning.fieldStartDate}>
               <Input
                 type="date"
                 value={form.start_date}
                 onChange={(e) => setForm({ ...form, start_date: e.target.value })}
               />
             </Field>
-            <Field label="Target Completion Date">
+            <Field label={t.projects.selfLearning.fieldTargetDate}>
               <Input
                 type="date"
                 value={form.target_date}
@@ -283,7 +297,7 @@ export default function SelfLearningTab() {
               />
             </Field>
           </div>
-          <Field label="Additional Notes & Insights">
+          <Field label={t.projects.selfLearning.fieldNotes}>
             <Textarea
               rows={3}
               value={form.notes}
@@ -292,10 +306,10 @@ export default function SelfLearningTab() {
           </Field>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              Save Learning Item
+              {t.projects.selfLearning.saveBtn}
             </Button>
           </div>
         </form>
@@ -304,9 +318,9 @@ export default function SelfLearningTab() {
       <ConfirmModal
         open={Boolean(confirmDeleteId)}
         onClose={() => setConfirmDeleteId(null)}
-        title="Hapus Item Self-Learning"
-        description="Item skill ini akan dihapus dari daftar target pembelajaran Anda."
-        confirmLabel="Ya, Hapus Item"
+        title={t.projects.selfLearning.deleteTitle}
+        description={t.projects.selfLearning.deleteDesc}
+        confirmLabel={t.projects.selfLearning.deleteBtn}
         onConfirm={async () => {
           if (confirmDeleteId) await remove(confirmDeleteId);
         }}

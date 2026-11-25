@@ -42,7 +42,178 @@ export const DEFAULT_PROVIDER_MODELS: Record<AiProvider, string> = {
   groq: "llama-3.3-70b-versatile",
 };
 
-const GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
+const PROVIDER_FALLBACK_MODELS: Record<AiProvider, string[]> = {
+  gemini: ["gemini-2.5-flash-lite", "gemini-2.0-flash"],
+  openrouter: ["google/gemini-2.0-flash-001", "meta-llama/llama-3.3-70b-instruct:free"],
+  groq: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+};
+
+export interface DiscoveredAiModel {
+  id: string;
+  label: string;
+  isFree?: boolean;
+}
+
+const GEMINI_EXCLUDED_PATTERNS = [
+  "embedding",
+  "imagen",
+  "veo",
+  "tts",
+  "live",
+  "gemma",
+  "robotics",
+  "omni",
+  "aqa",
+  "computer-use",
+  "deep-research",
+];
+
+const GROQ_EXCLUDED_PATTERNS = ["whisper", "tts", "guard", "safeguard", "playai"];
+
+export async function fetchAvailableModels(
+  provider: AiProvider,
+  apiKeyRaw: string
+): Promise<DiscoveredAiModel[]> {
+  const apiKey = apiKeyRaw.trim();
+  if (!apiKey && provider !== "openrouter") {
+    throw new AiServiceError("NO_API_KEY", "API Key is required to detect models.");
+  }
+
+  if (provider === "gemini") {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new AiServiceError(
+        "API_ERROR",
+        `Gemini models HTTP ${res.status}: ${errText.slice(0, 180)}`
+      );
+    }
+    const data = (await res.json()) as {
+      models?: Array<{
+        name?: string;
+        displayName?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+    };
+    const models = (data.models ?? [])
+      .filter((m) => {
+        const methods = m.supportedGenerationMethods ?? [];
+        if (!methods.includes("generateContent")) return false;
+        const id = (m.name ?? "").replace(/^models\//, "").toLowerCase();
+        if (!id) return false;
+        return !GEMINI_EXCLUDED_PATTERNS.some((pat) => id.includes(pat));
+      })
+      .map((m) => {
+        const id = (m.name ?? "").replace(/^models\//, "");
+        return {
+          id,
+          label: m.displayName ? `${m.displayName} (${id})` : id,
+        };
+      });
+
+    models.sort((a, b) => {
+      const score = (id: string) => {
+        let s = 0;
+        if (id.includes("2.5")) s += 40;
+        else if (id.includes("2.0")) s += 30;
+        else if (id.includes("1.5")) s += 20;
+        if (id.includes("flash-lite")) s += 8;
+        else if (id.includes("flash")) s += 6;
+        else if (id.includes("pro")) s += 4;
+        if (id.includes("exp") || id.includes("preview")) s -= 2;
+        return s;
+      };
+      return score(b.id) - score(a.id) || a.id.localeCompare(b.id);
+    });
+    return models;
+  }
+
+  if (provider === "openrouter") {
+    const headers: Record<string, string> = {};
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+    const res = await fetch("https://openrouter.ai/api/v1/models", { headers });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new AiServiceError(
+        "API_ERROR",
+        `OpenRouter models HTTP ${res.status}: ${errText.slice(0, 180)}`
+      );
+    }
+    const data = (await res.json()) as {
+      data?: Array<{
+        id?: string;
+        name?: string;
+        pricing?: { prompt?: string; completion?: string };
+      }>;
+    };
+    const POPULAR_NEEDLES = [
+      "gemini-2",
+      "llama-3.3",
+      "deepseek",
+      "qwen",
+      "claude-3",
+      "gpt-4o",
+      "mistral",
+    ];
+    const models = (data.data ?? [])
+      .filter((m) => Boolean(m.id))
+      .map((m) => {
+        const id = m.id!;
+        const isFree =
+          id.endsWith(":free") ||
+          (m.pricing?.prompt === "0" && m.pricing?.completion === "0");
+        return {
+          id,
+          label: isFree ? `[FREE] ${m.name || id}` : m.name || id,
+          isFree,
+        };
+      });
+
+    models.sort((a, b) => {
+      const rank = (m: DiscoveredAiModel) => {
+        let s = m.isFree ? 100 : 0;
+        const lower = m.id.toLowerCase();
+        if (POPULAR_NEEDLES.some((n) => lower.includes(n))) s += 25;
+        return s;
+      };
+      return rank(b) - rank(a) || a.id.localeCompare(b.id);
+    });
+
+    return models.slice(0, 80);
+  }
+
+  // Groq
+  const res = await fetch("https://api.groq.com/openai/v1/models", {
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+    },
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new AiServiceError(
+      "API_ERROR",
+      `Groq models HTTP ${res.status}: ${errText.slice(0, 180)}`
+    );
+  }
+  const data = (await res.json()) as {
+    data?: Array<{ id?: string; owned_by?: string }>;
+  };
+  return (data.data ?? [])
+    .filter((m) => {
+      const id = (m.id ?? "").toLowerCase();
+      if (!id) return false;
+      return !GROQ_EXCLUDED_PATTERNS.some((pat) => id.includes(pat));
+    })
+    .map((m) => ({
+      id: m.id!,
+      label: m.owned_by ? `${m.id} (${m.owned_by})` : m.id!,
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
 
 const EMPTY_CONFIG: AiConfig = {
   provider: "gemini",
@@ -205,9 +376,7 @@ async function callOpenAiCompatible(
 }
 
 /**
- * Uniform multi-provider BYOK text generator.
- * - Gemini v1beta: defaults to gemini-2.5-flash-lite with automatic fallback to gemini-2.0-flash.
- * - OpenRouter & Groq: OpenAI-compatible chat completions.
+ * Uniform multi-provider BYOK text generator with automatic fallback models on 404/rate-limit.
  */
 export async function generateAiText(
   opts: AiGenerateOptions
@@ -218,49 +387,53 @@ export async function generateAiText(
   if (!apiKey) {
     throw new AiServiceError(
       "NO_API_KEY",
-      "API Key AI belum dikonfigurasi. Silakan atur di halaman Pengaturan."
+      "AI API Key is not configured."
     );
   }
 
   const customModel = config.models[config.provider]?.trim();
   const primaryModel = customModel || DEFAULT_PROVIDER_MODELS[config.provider];
+  const candidates = [
+    primaryModel,
+    ...PROVIDER_FALLBACK_MODELS[config.provider].filter((m) => m !== primaryModel),
+  ];
 
-  if (config.provider === "gemini") {
+  const invokeModel = async (model: string): Promise<string> => {
+    if (config.provider === "gemini") {
+      return callGeminiModel(apiKey, model, opts);
+    }
+    if (config.provider === "openrouter") {
+      const referer =
+        typeof window !== "undefined" ? window.location.origin : "https://kuliah-hub.local";
+      return callOpenAiCompatible(
+        "https://openrouter.ai/api/v1/chat/completions",
+        apiKey,
+        model,
+        opts,
+        {
+          "HTTP-Referer": referer,
+          "X-Title": "Kuliah Hub (College System)",
+        }
+      );
+    }
+    return callOpenAiCompatible(
+      "https://api.groq.com/openai/v1/chat/completions",
+      apiKey,
+      model,
+      opts
+    );
+  };
+
+  let lastErr: unknown;
+  for (const model of candidates) {
     try {
-      const text = await callGeminiModel(apiKey, primaryModel, opts);
-      return { text, provider: "gemini", model: primaryModel };
-    } catch (primaryErr) {
-      if (primaryModel !== GEMINI_FALLBACK_MODEL) {
-        const text = await callGeminiModel(apiKey, GEMINI_FALLBACK_MODEL, opts);
-        return { text, provider: "gemini", model: GEMINI_FALLBACK_MODEL };
-      }
-      throw primaryErr;
+      const text = await invokeModel(model);
+      return { text, provider: config.provider, model };
+    } catch (err) {
+      lastErr = err;
     }
   }
-
-  if (config.provider === "openrouter") {
-    const referer =
-      typeof window !== "undefined" ? window.location.origin : "https://kuliah-hub.local";
-    const text = await callOpenAiCompatible(
-      "https://openrouter.ai/api/v1/chat/completions",
-      apiKey,
-      primaryModel,
-      opts,
-      {
-        "HTTP-Referer": referer,
-        "X-Title": "Kuliah Hub (College System)",
-      }
-    );
-    return { text, provider: "openrouter", model: primaryModel };
-  }
-
-  const text = await callOpenAiCompatible(
-    "https://api.groq.com/openai/v1/chat/completions",
-    apiKey,
-    primaryModel,
-    opts
-  );
-  return { text, provider: "groq", model: primaryModel };
+  throw lastErr;
 }
 
 function extractJsonObject<T>(raw: string): T {

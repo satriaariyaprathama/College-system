@@ -26,6 +26,10 @@ export interface I18nDictionary {
     universityPortals: string;
     semesterLabel: string;
     sessionExpired: string;
+    selectActiveSemesterFirst: string;
+    tbd: string;
+    close: string;
+    dismissNotification: string;
   };
   nav: {
     brandSubtitle: string;
@@ -127,6 +131,7 @@ export interface I18nDictionary {
     degreeSubtitleWithInfo: (info: string) => string;
     targetIpkLabel: string;
     targetIpkSublabel: string;
+    courseTargetAvgSublabel: (avg: string) => string;
     actualSksLabel: string;
     plannedSksNote: (planned: number) => string;
     activeCoursesLabel: string;
@@ -460,6 +465,404 @@ export interface I18nDictionary {
     deleteSemesterTitle: string;
     deleteSemesterDesc: string;
     deleteSemesterBtn: string;
+    toastResetSemesterErr: string;
+    toastUpdateSemesterErr: string;
+    toastSemesterUpdated: string;
+    toastAddSemesterErr: string;
+    toastSemesterAdded: string;
+    toastDeleteSemesterErr: string;
+    toastSemesterDeleted: string;
+  };
+  loginPage: {
+    subtitle: string;
+    signInTab: string;
+    registerTab: string;
+    fullNameLabel: string;
+    fullNamePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    passwordLabel: string;
+    signInBtn: string;
+    createAccountBtn: string;
+    signupNotice: string;
+    footer: string;
+  };
+  projects: {
+    loadingPage: string;
+    newProjectBtn: string;
+    tabProjectsShort: string;
+    tabProjectsFull: string;
+    tabSkillsShort: string;
+    tabSkillsFull: string;
+    tabPortfolioShort: string;
+    tabPortfolioFull: string;
+    allStatuses: string;
+    loadingProjects: string;
+    emptyProjects: string;
+    statuses: Record<"idea" | "planned" | "in_progress" | "completed" | "archived", string>;
+    portfolioBadge: (val: string) => string;
+    linkLabel: string;
+    taskProgress: string;
+    noTasks: string;
+    tasksDoneProgress: (done: number, total: number, pct: number) => string;
+    detailFallbackTitle: string;
+    relatedTasksTitle: string;
+    noRelatedTasks: string;
+    tasksCompletedSummary: (done: number, total: number, pct: number) => string;
+    updateLogTitle: string;
+    updatePlaceholder: string;
+    addUpdateBtn: string;
+    emptyUpdates: string;
+    deleteUpdateTitle: string;
+    modalEditTitle: string;
+    modalCreateTitle: string;
+    fieldName: string;
+    fieldCategory: string;
+    categoryPlaceholder: string;
+    fieldStatus: string;
+    fieldDescription: string;
+    fieldStartDate: string;
+    fieldTargetDate: string;
+    fieldRelatedSkill: string;
+    skillPlaceholder: string;
+    fieldRelatedCourse: string;
+    noCourseOption: string;
+    legacyCourseSuffix: string;
+    fieldRepoUrl: string;
+    fieldNotes: string;
+    fieldPortfolioShowcase: string;
+    portfolioNo: string;
+    portfolioMaybe: string;
+    portfolioYes: string;
+    saveProjectBtn: string;
+    deleteModalTitle: string;
+    deleteModalDesc: string;
+    deleteModalBtn: string;
+    toastUpdateErr: string;
+    toastUpdated: string;
+    toastAddErr: string;
+    toastAdded: string;
+    toastAddUpdateErr: string;
+    toastUpdateAdded: string;
+    toastDeleteUpdateErr: string;
+    toastDeleteErr: string;
+    toastDeleted: string;
+    selfLearning: {
+      statuses: Record<"planned" | "learning" | "paused" | "completed", string>;
+      allStatuses: string;
+      newBtn: string;
+      loading: string;
+      empty: string;
+      whyPrefix: string;
+      progressLabel: string;
+      resourcesPrefix: string;
+      startedPrefix: string;
+      targetPrefix: string;
+      modalEditTitle: string;
+      modalCreateTitle: string;
+      fieldTopic: string;
+      topicPlaceholder: string;
+      fieldGoal: string;
+      goalPlaceholder: string;
+      fieldReason: string;
+      reasonPlaceholder: string;
+      fieldStatus: string;
+      fieldProgress: (pct: string) => string;
+      fieldResources: string;
+      resourcesPlaceholder: string;
+      fieldStartDate: string;
+      fieldTargetDate: string;
+      fieldNotes: string;
+      saveBtn: string;
+      deleteTitle: string;
+      deleteDesc: string;
+      deleteBtn: string;
+      toastUpdateErr: string;
+      toastUpdated: string;
+      toastAddErr: string;
+      toastAdded: string;
+      toastDeleteErr: string;
+      toastDeleted: string;
+    };
+    portfolio: {
+      intro: string;
+      filterReady: string;
+      filterDraft: string;
+      filterAll: string;
+      loading: string;
+      empty: string;
+      badgeReady: string;
+      badgeDraft: string;
+      statusPrefix: string;
+      openLink: string;
+    };
+  };
+  review: {
+    loadingPage: string;
+    tabWeekly: string;
+    tabMonthly: string;
+    tabSemester: string;
+    tabTimeline: string;
+    weekly: {
+      selectWeekLabel: string;
+      mondayPrefix: (date: string) => string;
+      setPlanBtn: string;
+      logReviewBtn: string;
+      weekPeriodLabel: string;
+      loading: string;
+      planTitle: string;
+      planSubtitle: string;
+      editPlanBtn: string;
+      planEmptyTitle: string;
+      planEmptyDesc: string;
+      setTargetsBtn: string;
+      topPrioritiesTitle: string;
+      keyAssignmentsTitle: string;
+      deadlinePrefix: string;
+      studyFocusTitle: string;
+      reviewTitle: string;
+      reviewSubtitle: string;
+      editReviewBtn: string;
+      reviewEmptyTitle: string;
+      reviewEmptyDesc: string;
+      logReviewShortBtn: string;
+      winsTitle: string;
+      blockersTitle: string;
+      pendingPrefix: string;
+      improveTitle: string;
+      modalPlanTitle: string;
+      modalPlanHint: string;
+      fieldPriorities: string;
+      prioritiesPlaceholder: string;
+      fieldTasksOpen: string;
+      tasksOpenPlaceholder: string;
+      fieldDeadline: string;
+      deadlinePlaceholder: string;
+      fieldLearning: string;
+      learningPlaceholder: string;
+      savePlanBtn: string;
+      modalReviewTitle: string;
+      modalReviewHint: string;
+      fieldDone: string;
+      donePlaceholder: string;
+      fieldUnclear: string;
+      unclearPlaceholder: string;
+      fieldPending: string;
+      pendingPlaceholder: string;
+      fieldImprove: string;
+      improvePlaceholder: string;
+      saveReviewBtn: string;
+      toastLoadErr: string;
+      toastSavePlanErr: string;
+      toastPlanSaved: string;
+      toastSaveReviewErr: string;
+      toastReviewSaved: string;
+    };
+    monthly: {
+      months: string[];
+      selectMonthLabel: string;
+      setPlanBtn: string;
+      logReviewBtn: string;
+      monthlyPeriodLabel: string;
+      loading: string;
+      planTitle: string;
+      planSubtitle: string;
+      editPlanBtn: string;
+      planEmptyTitle: (month: string) => string;
+      planEmptyDesc: string;
+      formulatePlanBtn: string;
+      primaryFocusTitle: string;
+      academicGoalsTitle: string;
+      projectGoalsTitle: string;
+      prioritiesNotesTitle: string;
+      reviewTitle: string;
+      reviewSubtitle: string;
+      editReviewBtn: string;
+      reviewEmptyTitle: (month: string) => string;
+      reviewEmptyDesc: string;
+      logReviewShortBtn: string;
+      accomplishmentsTitle: string;
+      skillPrefix: string;
+      projectPrefix: string;
+      obstaclesTitle: string;
+      solutionPrefix: string;
+      unresolvedPrefix: string;
+      nextFocusTitle: string;
+      modalPlanTitle: string;
+      fieldFocus: string;
+      focusPlaceholder: string;
+      fieldAcademicGoals: string;
+      academicGoalsPlaceholder: string;
+      fieldProjectGoals: string;
+      projectGoalsPlaceholder: string;
+      fieldPriorities: string;
+      prioritiesPlaceholder: string;
+      savePlanBtn: string;
+      modalReviewTitle: string;
+      fieldDone: string;
+      donePlaceholder: string;
+      fieldLearningSummary: string;
+      learningSummaryPlaceholder: string;
+      fieldProblems: string;
+      problemsPlaceholder: string;
+      fieldImprovements: string;
+      improvementsPlaceholder: string;
+      fieldNextFocus: string;
+      nextFocusPlaceholder: string;
+      saveReviewBtn: string;
+      toastSavePlanErr: string;
+      toastPlanSaved: string;
+      toastSaveReviewErr: string;
+      toastReviewSaved: string;
+    };
+    semester: {
+      compassTitle: string;
+      compassDesc: string;
+      configureCompassBtn: string;
+      coreFocusBadge: (smt: number) => string;
+      compassEmptyFocus: string;
+      branchAcademic: string;
+      branchAcademicMobile: string;
+      noAcademicTargets: string;
+      branchSkills: string;
+      noSkillsTargets: string;
+      branchProjects: string;
+      noProjectsTargets: string;
+      branchDiscipline: string;
+      branchDisciplineMobile: string;
+      noDisciplineTargets: string;
+      roadmapTitle: string;
+      roadmapDesc: string;
+      projectedGpaLabel: string;
+      targetSksLabel: (total: number, goal: number) => string;
+      cardTooltip: string;
+      statusActive: string;
+      statusDone: string;
+      statusPlan: string;
+      cumulLabel: (cumul: number, goal: number) => string;
+      targetIpkShort: (ipk: string) => string;
+      retroTitle: string;
+      retroDesc: string;
+      editReviewBtn: string;
+      createReviewBtn: string;
+      selectSemesterHint: string;
+      loadingReview: string;
+      emptyRetroTitle: (smt: number) => string;
+      emptyRetroDesc: string;
+      createRetroNowBtn: string;
+      retroSavedBadge: string;
+      targetGpaBadge: (ipk: string) => string;
+      catalogGpaBadge: (ipk: string) => string;
+      enrolledSksText: (sks: number) => string;
+      retroReportTitle: string;
+      pillarAcademicTitle: string;
+      pillarAcademicLabel: string;
+      notRecorded: string;
+      pillarSkillsTitle: string;
+      pillarSkillsLabel: string;
+      pillarPortfolioLabel: string;
+      pillarEvalTitle: string;
+      pillarProblemsLabel: string;
+      noProblems: string;
+      pillarImprovementsLabel: string;
+      pillarNextFocusLabel: string;
+      modalCompassTitle: (smt: number) => string;
+      fieldCoreFocus: string;
+      coreFocusHint: string;
+      coreFocusPlaceholder: string;
+      fieldAcademicTarget: string;
+      bulletsHint: string;
+      academicTargetPlaceholder: string;
+      fieldSkillsTarget: string;
+      skillsHint: string;
+      skillsTargetPlaceholder: string;
+      fieldProjectsTarget: string;
+      projectsHint: string;
+      projectsTargetPlaceholder: string;
+      fieldDisciplineTarget: string;
+      disciplineHint: string;
+      disciplineTargetPlaceholder: string;
+      saveCompassBtn: string;
+      modalSimTitle: (smt: number) => string;
+      simDesc: (smt: number, goal: number) => string;
+      fieldSimSks: string;
+      fieldSimGpa: string;
+      applySimBtn: string;
+      modalRetroTitle: (smt: number) => string;
+      fieldRetroAcademic: string;
+      retroAcademicPlaceholder: string;
+      fieldRetroSkills: string;
+      retroSkillsPlaceholder: string;
+      fieldRetroProjects: string;
+      retroProjectsPlaceholder: string;
+      fieldRetroProblems: string;
+      retroProblemsPlaceholder: string;
+      fieldRetroImprovements: string;
+      retroImprovementsPlaceholder: string;
+      fieldRetroNextFocus: string;
+      retroNextFocusPlaceholder: string;
+      saveRetroBtn: string;
+      toastSaveCompassErr: string;
+      toastCompassSaved: string;
+      toastSaveReviewErr: string;
+      toastReviewSaved: string;
+    };
+    calendar: {
+      prevMonthAria: string;
+      nextMonthAria: string;
+      academicMilestoneLegend: string;
+      dpaTitle: string;
+      dpaDesc: string;
+      dpaProgress: (done: number) => string;
+      dpaMeetingBadge: (num: number) => string;
+      dpaCompleted: string;
+      dpaMarkCompleted: string;
+      dpaDateUnrecorded: string;
+      dpaAdvisorNotes: string;
+      dpaEditDetailsBtn: string;
+      dpaTopics: Record<number, string>;
+      timelineTitle: string;
+      timelineDesc: string;
+      allTypes: string;
+      eventTypes: Record<string, string>;
+      newMilestoneBtn: string;
+      loadingMilestones: string;
+      emptyMilestones: string;
+      toDateSeparator: string;
+      officialSourceLink: string;
+      modalDpaTitle: (num: number) => string;
+      fieldDpaTopic: string;
+      dpaTopicPlaceholder: string;
+      fieldDpaDate: string;
+      fieldDpaNotes: string;
+      dpaNotesPlaceholder: string;
+      dpaCompletedCheckbox: string;
+      saveDpaBtn: string;
+      modalEventEditTitle: string;
+      modalEventNewTitle: string;
+      fieldEventName: string;
+      eventNamePlaceholder: string;
+      fieldEventType: string;
+      fieldEventStart: string;
+      fieldEventEnd: string;
+      fieldEventNotes: string;
+      eventNotesPlaceholder: string;
+      fieldEventLink: string;
+      saveMilestoneBtn: string;
+      deleteTitle: string;
+      deleteDesc: string;
+      deleteBtn: string;
+      toastDpaToggleErr: string;
+      toastDpaUpdated: string;
+      toastDpaSaveErr: string;
+      toastDpaSaved: string;
+      toastEventUpdateErr: string;
+      toastEventUpdated: string;
+      toastEventAddErr: string;
+      toastEventAdded: string;
+      toastEventDeleteErr: string;
+      toastEventDeleted: string;
+    };
   };
   ai: {
     noKeyTitle: string;
@@ -485,6 +888,17 @@ export interface I18nDictionary {
       testError: string;
       statusConfigured: string;
       statusNotSet: string;
+      detectBtn: string;
+      detectingBtn: string;
+      detectSuccess: (count: number) => string;
+      detectError: string;
+      customModelOption: string;
+      customModelLabel: string;
+      modelDefaultOption: (model: string) => string;
+      toggleApiKeyAria: string;
+      providerGeminiLabel: string;
+      providerOpenRouterLabel: string;
+      providerGroqLabel: string;
     };
     copilot: {
       analyzeBtn: string;
@@ -546,6 +960,10 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       universityPortals: "Portal Kampus",
       semesterLabel: "Semester",
       sessionExpired: "Sesi login berakhir. Silakan masuk kembali.",
+      selectActiveSemesterFirst: "Pilih semester aktif pada sidebar terlebih dahulu.",
+      tbd: "Belum ditentukan",
+      close: "Tutup",
+      dismissNotification: "Tutup notifikasi",
     },
     nav: {
       brandSubtitle: "Pusat Kendali Akademik",
@@ -666,6 +1084,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       degreeSubtitleWithInfo: (info) => `Peta akumulasi SKS menuju kelulusan — ${info}`,
       targetIpkLabel: "Target IPK",
       targetIpkSublabel: "Skala 4.00",
+      courseTargetAvgSublabel: (avg) => `Proyeksi MK: ${avg}`,
       actualSksLabel: "SKS Terdaftar Aktual",
       plannedSksNote: (planned) => `(Rencana: ${planned})`,
       activeCoursesLabel: "Mata Kuliah Aktif",
@@ -1027,6 +1446,430 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       deleteSemesterTitle: "Hapus Semester",
       deleteSemesterDesc: "Hapus semester ini? Data terkait (tugas, catatan, mata kuliah) akan dilepaskan tautannya dari semester ini.",
       deleteSemesterBtn: "Ya, Hapus Semester",
+      toastResetSemesterErr: "Gagal mengatur ulang semester aktif",
+      toastUpdateSemesterErr: "Gagal memperbarui semester",
+      toastSemesterUpdated: "Semester berhasil diperbarui.",
+      toastAddSemesterErr: "Gagal menambah semester",
+      toastSemesterAdded: "Semester baru ditambahkan.",
+      toastDeleteSemesterErr: "Gagal menghapus semester",
+      toastSemesterDeleted: "Semester dihapus.",
+    },
+    loginPage: {
+      subtitle: "Pusat Kendali Akademik Mahasiswa",
+      signInTab: "Masuk",
+      registerTab: "Daftar",
+      fullNameLabel: "Nama Lengkap",
+      fullNamePlaceholder: "mis. Budi Santoso",
+      emailLabel: "Alamat Email",
+      emailPlaceholder: "mahasiswa@kampus.ac.id",
+      passwordLabel: "Kata Sandi",
+      signInBtn: "Masuk",
+      createAccountBtn: "Buat Akun",
+      signupNotice: "Akun berhasil dibuat. Silakan cek email untuk verifikasi, lalu masuk.",
+      footer: "Pusat kendali akademik & sistem manajemen perkuliahan personal.",
+    },
+    projects: {
+      loadingPage: "Memuat Proyek...",
+      newProjectBtn: "Proyek Baru",
+      tabProjectsShort: "Proyek",
+      tabProjectsFull: "Semua Proyek",
+      tabSkillsShort: "Keahlian",
+      tabSkillsFull: "Pengembangan Diri & Skill",
+      tabPortfolioShort: "Portofolio",
+      tabPortfolioFull: "Etalase Portofolio",
+      allStatuses: "Semua Status",
+      loadingProjects: "Memuat daftar proyek...",
+      emptyProjects: "Belum ada proyek yang ditemukan.",
+      statuses: {
+        idea: "Ide",
+        planned: "Terencana",
+        in_progress: "Dikerjakan",
+        completed: "Selesai",
+        archived: "Diarsipkan",
+      },
+      portfolioBadge: (val) => `Portofolio: ${val}`,
+      linkLabel: "Tautan",
+      taskProgress: "Progres Tugas",
+      noTasks: "Belum ada tugas",
+      tasksDoneProgress: (done, total, pct) => `${done} / ${total} selesai — ${pct}%`,
+      detailFallbackTitle: "Detail Proyek",
+      relatedTasksTitle: "Tugas Terkait",
+      noRelatedTasks: "Belum ada tugas yang ditautkan ke proyek ini.",
+      tasksCompletedSummary: (done, total, pct) => `${done} / ${total} tugas tuntas — ${pct}%`,
+      updateLogTitle: "Log Perkembangan Proyek",
+      updatePlaceholder: "mis. Skema basis data selesai dan endpoint API siap diuji",
+      addUpdateBtn: "Tambah Log",
+      emptyUpdates: "Belum ada catatan perkembangan proyek.",
+      deleteUpdateTitle: "Hapus log",
+      modalEditTitle: "Ubah Proyek",
+      modalCreateTitle: "Proyek Baru",
+      fieldName: "Nama Proyek",
+      fieldCategory: "Kategori",
+      categoryPlaceholder: "Kuliah / Pribadi / Komunitas",
+      fieldStatus: "Status",
+      fieldDescription: "Deskripsi",
+      fieldStartDate: "Tanggal Mulai",
+      fieldTargetDate: "Target Selesai",
+      fieldRelatedSkill: "Keahlian Terkait",
+      skillPlaceholder: "mis. Next.js, PyTorch",
+      fieldRelatedCourse: "Mata Kuliah Terkait",
+      noCourseOption: "Tidak Ada / Proyek Mandiri",
+      legacyCourseSuffix: "(Kustom / Lama)",
+      fieldRepoUrl: "URL Repositori / Demo",
+      fieldNotes: "Catatan",
+      fieldPortfolioShowcase: "Etalase Portofolio",
+      portfolioNo: "Tidak",
+      portfolioMaybe: "Mungkin (Draf Etalase)",
+      portfolioYes: "Ya (Portofolio Unggulan)",
+      saveProjectBtn: "Simpan Proyek",
+      deleteModalTitle: "Hapus Proyek",
+      deleteModalDesc: "Proyek dan riwayat update terkait akan dihapus permanen.",
+      deleteModalBtn: "Ya, Hapus Proyek",
+      toastUpdateErr: "Gagal memperbarui proyek",
+      toastUpdated: "Proyek diperbarui.",
+      toastAddErr: "Gagal menambah proyek",
+      toastAdded: "Proyek baru ditambahkan.",
+      toastAddUpdateErr: "Gagal menambah log perkembangan",
+      toastUpdateAdded: "Perkembangan proyek ditambahkan.",
+      toastDeleteUpdateErr: "Gagal menghapus log",
+      toastDeleteErr: "Gagal menghapus proyek",
+      toastDeleted: "Proyek dihapus.",
+      selfLearning: {
+        statuses: {
+          planned: "Terencana",
+          learning: "Sedang Dipelajari",
+          paused: "Dijeda",
+          completed: "Selesai",
+        },
+        allStatuses: "Semua Status",
+        newBtn: "Target Belajar Baru",
+        loading: "Memuat daftar pembelajaran mandiri...",
+        empty: "Belum ada target belajar mandiri. Tentukan keahlian teknis di luar kurikulum kelas yang ingin dikuasai.",
+        whyPrefix: "Alasan:",
+        progressLabel: "Progres",
+        resourcesPrefix: "Sumber:",
+        startedPrefix: "Mulai:",
+        targetPrefix: "Target:",
+        modalEditTitle: "Ubah Target Belajar Mandiri",
+        modalCreateTitle: "Target Belajar Mandiri Baru",
+        fieldTopic: "Keahlian / Topik Teknis",
+        topicPlaceholder: "mis. Next.js App Router, Docker, Go",
+        fieldGoal: "Target / Capaian Konkret",
+        goalPlaceholder: "mis. Membangun 1 REST API siap produksi",
+        fieldReason: "Motivasi Strategis / Alasan",
+        reasonPlaceholder: "mis. Dibutuhkan untuk persiapan magang",
+        fieldStatus: "Status",
+        fieldProgress: (pct) => `Progres (${pct}%)`,
+        fieldResources: "Sumber Belajar / Dokumentasi",
+        resourcesPlaceholder: "mis. Dokumentasi Resmi, Kursus, Buku Teknis",
+        fieldStartDate: "Tanggal Mulai",
+        fieldTargetDate: "Target Selesai",
+        fieldNotes: "Catatan & Rangkuman Tambahan",
+        saveBtn: "Simpan Target Belajar",
+        deleteTitle: "Hapus Item Self-Learning",
+        deleteDesc: "Item keahlian ini akan dihapus dari daftar target pembelajaran Anda.",
+        deleteBtn: "Ya, Hapus Item",
+        toastUpdateErr: "Gagal memperbarui item belajar",
+        toastUpdated: "Item keahlian diperbarui.",
+        toastAddErr: "Gagal membuat item belajar",
+        toastAdded: "Item keahlian ditambahkan.",
+        toastDeleteErr: "Gagal menghapus item",
+        toastDeleted: "Item keahlian dihapus.",
+      },
+      portfolio: {
+        intro: "Koleksi proyek unggulan terkurasi untuk lamaran magang dan etalase portofolio profesional.",
+        filterReady: "Status: Siap Tampil",
+        filterDraft: "Status: Draf Portofolio",
+        filterAll: "Semua Proyek Etalase",
+        loading: "Memuat etalase portofolio...",
+        empty: "Belum ada item portofolio. Tandai status portofolio proyek sebagai 'Ya' atau 'Mungkin' di tab Semua Proyek.",
+        badgeReady: "Siap Tampil",
+        badgeDraft: "Draf Portofolio",
+        statusPrefix: "Status:",
+        openLink: "Buka Tautan",
+      },
+    },
+    review: {
+      loadingPage: "Memuat Rencana & Evaluasi...",
+      tabWeekly: "Rencana Mingguan",
+      tabMonthly: "Rencana Bulanan",
+      tabSemester: "Semester & Kompas",
+      tabTimeline: "Kalender & DPA",
+      weekly: {
+        selectWeekLabel: "Pilih Minggu Evaluasi",
+        mondayPrefix: (date) => `(Senin: ${date})`,
+        setPlanBtn: "Atur Rencana Mingguan",
+        logReviewBtn: "Catat Evaluasi Mingguan",
+        weekPeriodLabel: "Periode Minggu:",
+        loading: "Memuat data mingguan...",
+        planTitle: "Rencana Mingguan (Target Awal Pekan)",
+        planSubtitle: "Disusun setiap Senin pagi",
+        editPlanBtn: "Ubah Rencana",
+        planEmptyTitle: "Belum ada rencana strategis untuk minggu ini",
+        planEmptyDesc: "Tetapkan sasaran dan prioritas utama di awal pekan untuk mengarahkan fokus belajar Anda.",
+        setTargetsBtn: "+ Atur Target Mingguan",
+        topPrioritiesTitle: "3 Prioritas Strategis Utama",
+        keyAssignmentsTitle: "Tugas & Tenggat Utama:",
+        deadlinePrefix: "Tenggat:",
+        studyFocusTitle: "Fokus Belajar Mandiri & Konsep:",
+        reviewTitle: "Evaluasi Mingguan (Refleksi & Capaian)",
+        reviewSubtitle: "Dievaluasi setiap Minggu malam",
+        editReviewBtn: "Ubah Evaluasi",
+        reviewEmptyTitle: "Belum ada evaluasi mingguan tercatat",
+        reviewEmptyDesc: "Bandingkan hasil nyata dengan target di sebelah kiri untuk refleksi yang objektif.",
+        logReviewShortBtn: "+ Catat Evaluasi Mingguan",
+        winsTitle: "Capaian & Keberhasilan Pekan Ini",
+        blockersTitle: "Hambatan & Materi Belum Paham",
+        pendingPrefix: "Tertunda:",
+        improveTitle: "Komitmen Perbaikan Diri:",
+        modalPlanTitle: "Rencana Strategis Mingguan (Target Awal Pekan)",
+        modalPlanHint: "Tetapkan 3 prioritas inti dan tenggat mendesak di awal pekan agar jadwal belajar Anda tetap terarah.",
+        fieldPriorities: "3 Prioritas Strategis Minggu Ini",
+        prioritiesPlaceholder: "1. Selesaikan draf laporan praktikum sebelum Kamis\n2. Konsultasi perwalian dengan DPA\n3. Pendalaman algoritma graf",
+        fieldTasksOpen: "Tugas Utama & Kewajiban Terbuka",
+        tasksOpenPlaceholder: "Tugas yang perlu dikerjakan, laporan kuliah, atau proyek yang jatuh tempo pekan ini...",
+        fieldDeadline: "Tenggat Mendekat (Opsional)",
+        deadlinePlaceholder: "mis. Rabu 23:59 WIB - Kuis Online E-Learning",
+        fieldLearning: "Fokus Belajar Mandiri & Penguasaan Konsep",
+        learningPlaceholder: "Keterampilan teknis, bab materi, atau konsep yang ingin dikuasai pekan ini...",
+        savePlanBtn: "Simpan Rencana Mingguan",
+        modalReviewTitle: "Refleksi Mingguan (Evaluasi Capaian)",
+        modalReviewHint: "Evaluasi hasil akhir pekan: materi yang dikuasai, kendala konseptual, dan perbaikan ke depan.",
+        fieldDone: "Tugas Selesai & Konsep Dikuasai",
+        donePlaceholder: "Tugas praktikum terkumpul, nilai kuis, struktur data pohon dipahami...",
+        fieldUnclear: "Materi Belum Paham & Kendala Konseptual",
+        unclearPlaceholder: "Konsep teoritis yang masih membingungkan dan butuh arahan dosen/asisten...",
+        fieldPending: "Tugas Tertunda & Hambatan",
+        pendingPlaceholder: "Tugas atau target proyek yang tertunda atau terhambat pekan ini...",
+        fieldImprove: "Komitmen Perbaikan untuk Minggu Depan",
+        improvePlaceholder: "Kebiasaan yang perlu diperbaiki: hindari begadang, mulai kerjakan tugas sejak Senin...",
+        saveReviewBtn: "Simpan Evaluasi Mingguan",
+        toastLoadErr: "Gagal memuat Evaluasi Mingguan",
+        toastSavePlanErr: "Gagal menyimpan Rencana Mingguan",
+        toastPlanSaved: "Rencana Mingguan tersimpan.",
+        toastSaveReviewErr: "Gagal menyimpan Evaluasi Mingguan",
+        toastReviewSaved: "Evaluasi Mingguan tersimpan.",
+      },
+      monthly: {
+        months: [
+          "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+          "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+        ],
+        selectMonthLabel: "Pilih Bulan Evaluasi",
+        setPlanBtn: "Atur Rencana Bulanan",
+        logReviewBtn: "Catat Evaluasi Bulanan",
+        monthlyPeriodLabel: "Periode Bulan:",
+        loading: "Memuat data bulanan...",
+        planTitle: "Rencana Bulanan (Sasaran Strategis)",
+        planSubtitle: "Dirumuskan pada awal bulan",
+        editPlanBtn: "Ubah Rencana",
+        planEmptyTitle: (month) => `Belum ada sasaran strategis untuk ${month}`,
+        planEmptyDesc: "Tetapkan fokus utama, target perkuliahan, dan capaian proyek untuk bulan ini.",
+        formulatePlanBtn: "+ Susun Rencana Bulanan",
+        primaryFocusTitle: "Fokus Utama Bulan Ini",
+        academicGoalsTitle: "Target Akademik & Perkuliahan",
+        projectGoalsTitle: "Capaian Proyek & Keahlian",
+        prioritiesNotesTitle: "Prioritas Strategis & Catatan:",
+        reviewTitle: "Evaluasi Bulanan (Refleksi Akhir Bulan)",
+        reviewSubtitle: "Dievaluasi pada akhir bulan",
+        editReviewBtn: "Ubah Evaluasi",
+        reviewEmptyTitle: (month) => `Belum ada evaluasi tercatat untuk ${month}`,
+        reviewEmptyDesc: "Bandingkan pencapaian nyata dengan sasaran strategis di sebelah kiri.",
+        logReviewShortBtn: "+ Catat Evaluasi Bulanan",
+        accomplishmentsTitle: "Capaian Akademik & Belajar Mandiri",
+        skillPrefix: "Keahlian:",
+        projectPrefix: "Proyek:",
+        obstaclesTitle: "Kendala & Langkah Perbaikan",
+        solutionPrefix: "Solusi:",
+        unresolvedPrefix: "Materi belum paham:",
+        nextFocusTitle: "Komitmen & Fokus Bulan Berikutnya",
+        modalPlanTitle: "Rencana Strategis Bulanan (Perumusan Target)",
+        fieldFocus: "Fokus Utama Bulan Ini",
+        focusPlaceholder: "mis. Kuasai SQL Lanjutan & Selesaikan Proyek Rekayasa Web",
+        fieldAcademicGoals: "Target Akademik & Perkuliahan",
+        academicGoalsPlaceholder: "Target nilai kuis, persiapan UTS/UAS, kehadiran kuliah 100%...",
+        fieldProjectGoals: "Capaian Proyek & Keahlian",
+        projectGoalsPlaceholder: "Fitur utama proyek yang dirilis, teknologi baru yang dipelajari...",
+        fieldPriorities: "Prioritas Strategis & Langkah Aksi",
+        prioritiesPlaceholder: "Deliverable prioritas utama bulan ini...",
+        savePlanBtn: "Simpan Rencana Bulanan",
+        modalReviewTitle: "Refleksi Bulanan (Evaluasi & Tinjauan)",
+        fieldDone: "Capaian Akademik & Konsep Dikuasai",
+        donePlaceholder: "Bab perkuliahan yang selesai, UTS/kuis yang berhasil ditempuh...",
+        fieldLearningSummary: "Ringkasan Belajar Mandiri & Proyek",
+        learningSummaryPlaceholder: "Keahlian teknis baru yang dikuasai, repositori GitHub/proyek selesai...",
+        fieldProblems: "Tantangan & Kendala yang Dihadapi",
+        problemsPlaceholder: "Kendala manajemen waktu, topik teoretis yang menantang...",
+        fieldImprovements: "Solusi & Penyesuaian Strategis",
+        improvementsPlaceholder: "Langkah taktis mengatasi kendala dan menjaga ritme belajar...",
+        fieldNextFocus: "Komitmen & Fokus Utama Bulan Depan",
+        nextFocusPlaceholder: "Fokus strategis utama untuk bulan berikutnya...",
+        saveReviewBtn: "Simpan Evaluasi Bulanan",
+        toastSavePlanErr: "Gagal menyimpan Rencana Bulanan",
+        toastPlanSaved: "Rencana Bulanan tersimpan.",
+        toastSaveReviewErr: "Gagal menyimpan Evaluasi Bulanan",
+        toastReviewSaved: "Evaluasi Bulanan tersimpan.",
+      },
+      semester: {
+        compassTitle: "Peta Pikiran Kompas Semester",
+        compassDesc: "Arsitektur kompas strategis: fokus utama, target akademik, penguasaan keahlian, dan capaian portofolio.",
+        configureCompassBtn: "Atur Kompas Semester",
+        coreFocusBadge: (smt) => `FOKUS INTI SEMESTER ${smt}`,
+        compassEmptyFocus: "Klik 'Atur Kompas Semester' untuk menentukan fokus strategis utama semester ini",
+        branchAcademic: "Akademik & Nilai",
+        branchAcademicMobile: "Target Akademik & Nilai",
+        noAcademicTargets: "Belum ada target akademik.",
+        branchSkills: "Keahlian & Belajar Mandiri",
+        noSkillsTargets: "Belum ada target keahlian.",
+        branchProjects: "Proyek & Portofolio",
+        noProjectsTargets: "Belum ada target proyek.",
+        branchDiscipline: "Disiplin & DPA",
+        branchDisciplineMobile: "Disiplin & Bimbingan DPA",
+        noDisciplineTargets: "Belum ada komitmen disiplin.",
+        roadmapTitle: "Peta Jalan Kelulusan (Rencana Sarjana 8 Semester)",
+        roadmapDesc: "Ketuk kartu semester mana saja untuk menyimulasikan target SKS & IPK.",
+        projectedGpaLabel: "Proyeksi IPK:",
+        targetSksLabel: (total, goal) => `Target: ${total}/${goal} SKS`,
+        cardTooltip: "Ketuk untuk menyesuaikan target SKS dan IPK semester ini",
+        statusActive: "Aktif",
+        statusDone: "Lulus",
+        statusPlan: "Rencana",
+        cumulLabel: (cumul, goal) => `Kumul: ${cumul}/${goal}`,
+        targetIpkShort: (ipk) => `Target: ${ipk}`,
+        retroTitle: "Retrospektif & Capaian Semester",
+        retroDesc: "Evaluasi menyeluruh performa akademik, perkembangan keahlian, hasil portofolio, dan komitmen perbaikan.",
+        editReviewBtn: "Ubah Evaluasi Semester",
+        createReviewBtn: "Evaluasi Semester Ini",
+        selectSemesterHint: "Pilih semester di header/sidebar untuk melihat dan mencatat evaluasi.",
+        loadingReview: "Memuat evaluasi semester...",
+        emptyRetroTitle: (smt) => `Retrospektif Semester ${smt} belum dicatat`,
+        emptyRetroDesc: "Lengkapi evaluasi akhir semester untuk mengarsipkan capaian IPK, portofolio, dan komitmen semester berikutnya.",
+        createRetroNowBtn: "Buat Evaluasi Semester Sekarang",
+        retroSavedBadge: "Retrospektif Tersimpan",
+        targetGpaBadge: (ipk) => `Target IPK: ${ipk}`,
+        catalogGpaBadge: (ipk) => `Proyeksi MK: ${ipk}`,
+        enrolledSksText: (sks) => `${sks} SKS Terdaftar`,
+        retroReportTitle: "Laporan Retrospektif:",
+        pillarAcademicTitle: "Penguasaan & Performa Akademik",
+        pillarAcademicLabel: "Progres Kuliah & Capaian Nilai:",
+        notRecorded: "Belum dicatat.",
+        pillarSkillsTitle: "Keahlian & Portofolio Proyek",
+        pillarSkillsLabel: "Pertumbuhan Keahlian Mandiri:",
+        pillarPortfolioLabel: "Ringkasan Portofolio & Proyek:",
+        pillarEvalTitle: "Evaluasi & Langkah Perbaikan",
+        pillarProblemsLabel: "Kendala yang Dihadapi:",
+        noProblems: "Tidak ada kendala besar yang dilaporkan.",
+        pillarImprovementsLabel: "Langkah Perbaikan Diri:",
+        pillarNextFocusLabel: "Fokus Strategis Semester Depan:",
+        modalCompassTitle: (smt) => `Atur Kompas Semester ${smt}`,
+        fieldCoreFocus: "Fokus Inti Semester (Pusat Peta)",
+        coreFocusHint: "Tuliskan 1 kalimat visi atau tema strategis utama semester ini.",
+        coreFocusPlaceholder: "mis. Menguasai Fondasi Rekayasa Perangkat Lunak & Meraih Magang Riset",
+        fieldAcademicTarget: "1. Target Akademik & Nilai (Maks 2–3 Poin)",
+        bulletsHint: "Gunakan baris baru atau tanda '-' untuk memisahkan poin ringkas.",
+        academicTargetPlaceholder: "- Target IPS ≥ 3.85\n- Nilai A di semua mata kuliah praktikum\n- Menguasai kompleksitas algoritma dasar",
+        fieldSkillsTarget: "2. Keahlian & Belajar Mandiri (Maks 2–3 Poin)",
+        skillsHint: "Kemahiran teknis di luar kurikulum kelas (mis. Docker, Go, Next.js).",
+        skillsTargetPlaceholder: "- Menguasai containerization Docker\n- Arsitektur Next.js App Router\n- Peta jalan sertifikasi cloud",
+        fieldProjectsTarget: "3. Capaian Proyek & Portofolio (Maks 2–3 Poin)",
+        projectsHint: "Proyek perangkat lunak unggulan untuk dipublikasikan di portofolio / GitHub.",
+        projectsTargetPlaceholder: "- Merilis platform Kuliah Hub ke produksi\n- Membangun etalase portofolio pribadi\n- Membuat utilitas CLI open-source",
+        fieldDisciplineTarget: "4. Komitmen Disiplin & Bimbingan DPA (Maks 2–3 Poin)",
+        disciplineHint: "Standar kehadiran kuliah dan konsultasi pembimbing akademik.",
+        disciplineTargetPlaceholder: "- Kehadiran kuliah 100%\n- 3x konsultasi DPA tepat waktu\n- Unggah tugas 24 jam sebelum tenggat",
+        saveCompassBtn: "Simpan Kompas Semester",
+        modalSimTitle: (smt) => `Simulator Rencana Studi: Semester ${smt}`,
+        simDesc: (smt, goal) => `Sesuaikan rencana beban SKS dan target IPK untuk Semester ${smt}. Sistem akan memperbarui proyeksi kelulusan ${goal} SKS secara otomatis.`,
+        fieldSimSks: "Target Beban SKS",
+        fieldSimGpa: "Target IPK Semester",
+        applySimBtn: "Terapkan Simulasi",
+        modalRetroTitle: (smt) => `Retrospektif Semester ${smt}`,
+        fieldRetroAcademic: "Performa Perkuliahan & Penguasaan Materi",
+        retroAcademicPlaceholder: "Ringkasan capaian belajar di seluruh mata kuliah, target IPK yang diraih...",
+        fieldRetroSkills: "Keahlian Teknis & Kompetensi yang Diperoleh",
+        retroSkillsPlaceholder: "Framework baru, arsitektur, sertifikasi, atau bahasa pemrograman yang dikuasai...",
+        fieldRetroProjects: "Proyek & Karya Portofolio yang Dirilis",
+        retroProjectsPlaceholder: "Proyek unggulan semester ini yang layak masuk etalase profesional...",
+        fieldRetroProblems: "Tantangan & Kendala yang Dihadapi",
+        retroProblemsPlaceholder: "Hambatan alokasi waktu, dinamika kerja tim, topik teori yang sulit...",
+        fieldRetroImprovements: "Langkah Perbaikan Diri yang Konkret",
+        retroImprovementsPlaceholder: "Peningkatan pola belajar, disiplin presensi, manajemen tenggat proaktif...",
+        fieldRetroNextFocus: "Sasaran Strategis Semester Berikutnya",
+        retroNextFocusPlaceholder: "Target beban SKS, mata kuliah pilihan, atau rencana magang industri...",
+        saveRetroBtn: "Simpan Evaluasi Semester",
+        toastSaveCompassErr: "Gagal menyimpan Kompas Semester",
+        toastCompassSaved: "Kompas Semester tersimpan.",
+        toastSaveReviewErr: "Gagal menyimpan Evaluasi Semester",
+        toastReviewSaved: "Evaluasi Semester tersimpan.",
+      },
+      calendar: {
+        prevMonthAria: "Bulan sebelumnya",
+        nextMonthAria: "Bulan berikutnya",
+        academicMilestoneLegend: "Agenda akademik",
+        dpaTitle: "Bimbingan DPA (Dosen Pembimbing Akademik)",
+        dpaDesc: "Protokol standar perwalian: 3 sesi konsultasi wajib per semester (Perwalian KRS, Evaluasi Tengah Semester, dan Evaluasi Akhir Semester).",
+        dpaProgress: (done) => `Progres: ${done} dari 3 Selesai`,
+        dpaMeetingBadge: (num) => `Pertemuan DPA #${num}`,
+        dpaCompleted: "Selesai",
+        dpaMarkCompleted: "Tandai Selesai",
+        dpaDateUnrecorded: "Tanggal belum dicatat",
+        dpaAdvisorNotes: "Catatan Dosen Pembimbing:",
+        dpaEditDetailsBtn: "Ubah Detail & Catatan",
+        dpaTopics: {
+          1: "Perwalian KRS & Rencana Studi Awal Semester",
+          2: "Evaluasi Tengah Semester (Pasca-UTS) & Tinjauan Target SKS",
+          3: "Evaluasi Akhir Semester, Hasil Studi & Refleksi IPK",
+        },
+        timelineTitle: "Kalender Akademik & Agenda Semester",
+        timelineDesc: "Jadwal UTS, UAS, pengisian KRS, pembayaran UKT, dan hari libur resmi kampus.",
+        allTypes: "Semua Jenis",
+        eventTypes: {
+          "Midterm (UTS)": "Ujian Tengah Semester (UTS)",
+          "Final Exam (UAS)": "Ujian Akhir Semester (UAS)",
+          "Course Registration (KRS)": "Pengisian KRS",
+          "Tuition Payment": "Pembayaran UKT",
+          "Holiday": "Hari Libur",
+          "Administrative": "Administratif",
+          "Other": "Lainnya",
+        },
+        newMilestoneBtn: "Agenda Baru",
+        loadingMilestones: "Memuat agenda akademik...",
+        emptyMilestones: "Belum ada agenda akademik terjadwal pada semester ini.",
+        toDateSeparator: "s.d.",
+        officialSourceLink: "Sumber Resmi / Pengumuman",
+        modalDpaTitle: (num) => `Konsultasi Dosen Pembimbing #${num}`,
+        fieldDpaTopic: "Topik Konsultasi",
+        dpaTopicPlaceholder: "mis. Rencana Studi Awal & Pengisian KRS",
+        fieldDpaDate: "Tanggal Konsultasi",
+        fieldDpaNotes: "Masukan & Arahan Dosen Pembimbing",
+        dpaNotesPlaceholder: "Arahan dosen mengenai mata kuliah pilihan, target IPK, atau kendala studi...",
+        dpaCompletedCheckbox: "Tandai konsultasi ini sudah selesai",
+        saveDpaBtn: "Simpan Konsultasi",
+        modalEventEditTitle: "Ubah Agenda Akademik",
+        modalEventNewTitle: "Agenda Akademik Baru",
+        fieldEventName: "Nama Agenda / Kegiatan",
+        eventNamePlaceholder: "mis. Ujian Tengah Semester (UTS)",
+        fieldEventType: "Jenis Agenda",
+        fieldEventStart: "Tanggal Mulai",
+        fieldEventEnd: "Tanggal Selesai (Opsional)",
+        fieldEventNotes: "Catatan & Keterangan",
+        eventNotesPlaceholder: "Syarat minimal kehadiran, tata tertib ujian...",
+        fieldEventLink: "Tautan Sumber Resmi / Pengumuman",
+        saveMilestoneBtn: "Simpan Agenda",
+        deleteTitle: "Hapus Milestone Akademik",
+        deleteDesc: "Agenda kalender akademik ini akan dihapus permanen.",
+        deleteBtn: "Ya, Hapus Milestone",
+        toastDpaToggleErr: "Gagal memperbarui status DPA",
+        toastDpaUpdated: "Status bimbingan DPA diperbarui.",
+        toastDpaSaveErr: "Gagal menyimpan konsultasi DPA",
+        toastDpaSaved: "Catatan bimbingan DPA tersimpan.",
+        toastEventUpdateErr: "Gagal memperbarui agenda",
+        toastEventUpdated: "Agenda akademik diperbarui.",
+        toastEventAddErr: "Gagal membuat agenda",
+        toastEventAdded: "Agenda akademik ditambahkan.",
+        toastEventDeleteErr: "Gagal menghapus agenda",
+        toastEventDeleted: "Agenda akademik dihapus.",
+      },
     },
     ai: {
       noKeyTitle: "API Key AI Belum Diatur",
@@ -1052,6 +1895,17 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         testError: "Koneksi AI gagal",
         statusConfigured: "Aktif",
         statusNotSet: "Belum Diatur",
+        detectBtn: "Deteksi Model",
+        detectingBtn: "Mendeteksi...",
+        detectSuccess: (count) => `${count} model terdeteksi otomatis.`,
+        detectError: "Gagal mendeteksi daftar model",
+        customModelOption: "Model Kustom...",
+        customModelLabel: "Nama Model Kustom",
+        modelDefaultOption: (model) => `Default Rekomendasi (${model})`,
+        toggleApiKeyAria: "Tampilkan atau sembunyikan API Key",
+        providerGeminiLabel: "Google Gemini (v1beta · Auto-Fallback)",
+        providerOpenRouterLabel: "OpenRouter (Multi-Model)",
+        providerGroqLabel: "Groq (Inferensi Cepat Llama)",
       },
       copilot: {
         analyzeBtn: "Bedah dengan AI",
@@ -1111,6 +1965,10 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       universityPortals: "Campus Portals",
       semesterLabel: "Semester",
       sessionExpired: "Session expired. Please sign in again.",
+      selectActiveSemesterFirst: "Please select an active semester in the sidebar first.",
+      tbd: "TBD",
+      close: "Close",
+      dismissNotification: "Dismiss notification",
     },
     nav: {
       brandSubtitle: "Academic Flight Deck",
@@ -1231,6 +2089,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       degreeSubtitleWithInfo: (info) => `Cumulative credit roadmap toward graduation — ${info}`,
       targetIpkLabel: "Target GPA",
       targetIpkSublabel: "4.00 Scale",
+      courseTargetAvgSublabel: (avg) => `Course Target Avg: ${avg}`,
       actualSksLabel: "Enrolled Credits",
       plannedSksNote: (planned) => `(Planned: ${planned})`,
       activeCoursesLabel: "Active Courses",
@@ -1590,6 +2449,430 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       deleteSemesterTitle: "Delete Semester",
       deleteSemesterDesc: "Delete this semester? Linked tasks, notes, and courses will be unlinked from this term.",
       deleteSemesterBtn: "Yes, Delete Semester",
+      toastResetSemesterErr: "Failed to reset active semester",
+      toastUpdateSemesterErr: "Failed to update semester",
+      toastSemesterUpdated: "Semester updated.",
+      toastAddSemesterErr: "Failed to add semester",
+      toastSemesterAdded: "Semester added.",
+      toastDeleteSemesterErr: "Failed to delete semester",
+      toastSemesterDeleted: "Semester deleted.",
+    },
+    loginPage: {
+      subtitle: "Executive Academic Flight Deck",
+      signInTab: "Sign In",
+      registerTab: "Register",
+      fullNameLabel: "Full Name",
+      fullNamePlaceholder: "e.g. John Doe",
+      emailLabel: "Email Address",
+      emailPlaceholder: "student@university.edu",
+      passwordLabel: "Password",
+      signInBtn: "Sign In",
+      createAccountBtn: "Create Account",
+      signupNotice: "Account created. Please check your email for confirmation, then log in.",
+      footer: "Executive academic flight deck & personal college management system.",
+    },
+    projects: {
+      loadingPage: "Loading Projects...",
+      newProjectBtn: "New Project",
+      tabProjectsShort: "Projects",
+      tabProjectsFull: "All Projects",
+      tabSkillsShort: "Skills",
+      tabSkillsFull: "Self-Learning & Skills",
+      tabPortfolioShort: "Portfolio",
+      tabPortfolioFull: "Portfolio Showcase",
+      allStatuses: "All Statuses",
+      loadingProjects: "Loading projects...",
+      emptyProjects: "No projects found.",
+      statuses: {
+        idea: "Idea",
+        planned: "Planned",
+        in_progress: "In Progress",
+        completed: "Completed",
+        archived: "Archived",
+      },
+      portfolioBadge: (val) => `portfolio: ${val}`,
+      linkLabel: "link",
+      taskProgress: "Task Progress",
+      noTasks: "No tasks",
+      tasksDoneProgress: (done, total, pct) => `${done} / ${total} done — ${pct}%`,
+      detailFallbackTitle: "Project",
+      relatedTasksTitle: "Related Tasks",
+      noRelatedTasks: "No tasks associated with this project yet.",
+      tasksCompletedSummary: (done, total, pct) => `${done} / ${total} tasks completed — ${pct}%`,
+      updateLogTitle: "Project Update Log",
+      updatePlaceholder: "e.g. Database schema finalized and API endpoints ready",
+      addUpdateBtn: "Add Update",
+      emptyUpdates: "No project updates logged yet.",
+      deleteUpdateTitle: "Delete update",
+      modalEditTitle: "Edit Project",
+      modalCreateTitle: "New Project",
+      fieldName: "Project Name",
+      fieldCategory: "Category",
+      categoryPlaceholder: "Coursework / Personal / Community",
+      fieldStatus: "Status",
+      fieldDescription: "Description",
+      fieldStartDate: "Start Date",
+      fieldTargetDate: "Target Date",
+      fieldRelatedSkill: "Related Skill",
+      skillPlaceholder: "e.g. Next.js, PyTorch",
+      fieldRelatedCourse: "Related Course",
+      noCourseOption: "None / Independent Project",
+      legacyCourseSuffix: "(Custom / Legacy)",
+      fieldRepoUrl: "Repository / Live URL",
+      fieldNotes: "Notes",
+      fieldPortfolioShowcase: "Portfolio Showcase",
+      portfolioNo: "No",
+      portfolioMaybe: "Maybe (Draft Showcase)",
+      portfolioYes: "Yes (Flagship Portfolio)",
+      saveProjectBtn: "Save Project",
+      deleteModalTitle: "Delete Project",
+      deleteModalDesc: "This project and its update history will be permanently deleted.",
+      deleteModalBtn: "Yes, Delete Project",
+      toastUpdateErr: "Failed to update project",
+      toastUpdated: "Project updated.",
+      toastAddErr: "Failed to add project",
+      toastAdded: "New project added.",
+      toastAddUpdateErr: "Failed to add project update",
+      toastUpdateAdded: "Project update added.",
+      toastDeleteUpdateErr: "Failed to delete update",
+      toastDeleteErr: "Failed to delete project",
+      toastDeleted: "Project deleted.",
+      selfLearning: {
+        statuses: {
+          planned: "Planned",
+          learning: "Learning",
+          paused: "Paused",
+          completed: "Completed",
+        },
+        allStatuses: "All Statuses",
+        newBtn: "New Learning Item",
+        loading: "Loading self-learning items...",
+        empty: "No self-learning items found. Define technical skills to master beyond the core curriculum.",
+        whyPrefix: "Why:",
+        progressLabel: "Progress",
+        resourcesPrefix: "Resources:",
+        startedPrefix: "Started:",
+        targetPrefix: "Target:",
+        modalEditTitle: "Edit Self-Learning Item",
+        modalCreateTitle: "New Self-Learning Item",
+        fieldTopic: "Skill / Technical Topic",
+        topicPlaceholder: "e.g. Next.js App Router, Docker, Go",
+        fieldGoal: "Concrete Objective / Milestone",
+        goalPlaceholder: "e.g. Ship 1 production-ready REST API",
+        fieldReason: "Strategic Motivation / Why",
+        reasonPlaceholder: "e.g. Required for high-impact internship",
+        fieldStatus: "Status",
+        fieldProgress: (pct) => `Progress (${pct}%)`,
+        fieldResources: "Learning Resources / Documentation",
+        resourcesPlaceholder: "e.g. Official Docs, Course, Technical Book",
+        fieldStartDate: "Start Date",
+        fieldTargetDate: "Target Completion Date",
+        fieldNotes: "Additional Notes & Insights",
+        saveBtn: "Save Learning Item",
+        deleteTitle: "Delete Self-Learning Item",
+        deleteDesc: "This skill item will be removed from your learning target list.",
+        deleteBtn: "Yes, Delete Item",
+        toastUpdateErr: "Failed to update learning item",
+        toastUpdated: "Skill item updated.",
+        toastAddErr: "Failed to create learning item",
+        toastAdded: "Skill item added.",
+        toastDeleteErr: "Failed to delete item",
+        toastDeleted: "Skill item deleted.",
+      },
+      portfolio: {
+        intro: "Curated collection of flagship projects spotlighted for internship applications and professional career showcases.",
+        filterReady: "Status: Showcase Ready",
+        filterDraft: "Status: Draft Portfolio",
+        filterAll: "All Showcase Projects",
+        loading: "Loading portfolio showcase...",
+        empty: "No portfolio showcase items yet. Mark project portfolio status as 'Yes' or 'Maybe' on the All Projects tab.",
+        badgeReady: "Showcase Ready",
+        badgeDraft: "Draft Portfolio",
+        statusPrefix: "Status:",
+        openLink: "Open Link",
+      },
+    },
+    review: {
+      loadingPage: "Loading Plan & Review...",
+      tabWeekly: "Weekly Plan",
+      tabMonthly: "Monthly Plan",
+      tabSemester: "Semester & Compass",
+      tabTimeline: "Calendar & DPA",
+      weekly: {
+        selectWeekLabel: "Select Evaluation Week",
+        mondayPrefix: (date) => `(Monday: ${date})`,
+        setPlanBtn: "Set Weekly Plan",
+        logReviewBtn: "Log Weekly Review",
+        weekPeriodLabel: "Week Period:",
+        loading: "Loading weekly data...",
+        planTitle: "Weekly Plan (Early Week Targets)",
+        planSubtitle: "Formulated every Monday morning",
+        editPlanBtn: "Edit Plan",
+        planEmptyTitle: "No strategic plan set for this week",
+        planEmptyDesc: "Define core objectives and priorities early to guide your academic focus throughout the week.",
+        setTargetsBtn: "+ Set Weekly Targets",
+        topPrioritiesTitle: "Top 3 Strategic Priorities",
+        keyAssignmentsTitle: "Key Assignments & Deadlines:",
+        deadlinePrefix: "Deadline:",
+        studyFocusTitle: "Self-Study & Conceptual Focus:",
+        reviewTitle: "Weekly Review (Retrospective & Outcomes)",
+        reviewSubtitle: "Evaluated every Sunday evening",
+        editReviewBtn: "Edit Review",
+        reviewEmptyTitle: "No weekly review logged yet",
+        reviewEmptyDesc: "Compare realized outcomes against the targeted objectives on the left for objective reflection.",
+        logReviewShortBtn: "+ Log Weekly Review",
+        winsTitle: "Weekly Wins & Milestones",
+        blockersTitle: "Roadblocks & Unresolved Topics",
+        pendingPrefix: "Pending:",
+        improveTitle: "Self-Improvement Commitment:",
+        modalPlanTitle: "Weekly Strategic Plan (Early Week Targets)",
+        modalPlanHint: "Define 3 core priorities and impending deadlines early in the week to structure your study schedule with executive focus.",
+        fieldPriorities: "Top 3 Strategic Priorities This Week",
+        prioritiesPlaceholder: "1. Complete lab report draft before Thursday\n2. Semester advisory consultation with DPA\n3. Deep-dive into graph algorithms",
+        fieldTasksOpen: "Key Assignments & Open Obligations",
+        tasksOpenPlaceholder: "Assignments to draft, coursework deliverables, or projects due this week...",
+        fieldDeadline: "Imminent Deadlines (Optional)",
+        deadlinePlaceholder: "e.g. Wednesday 11:59 PM - E-Learning Online Quiz",
+        fieldLearning: "Self-Study & Conceptual Focus",
+        learningPlaceholder: "Technical skills, chapters, or concepts to master this week...",
+        savePlanBtn: "Save Weekly Plan",
+        modalReviewTitle: "Weekly Retrospective (Outcomes Evaluation)",
+        modalReviewHint: "Reflect on week-ending outcomes: mastery achieved, conceptual roadblocks, and honest self-critique.",
+        fieldDone: "Completed Tasks & Mastered Concepts",
+        donePlaceholder: "Lab tasks submitted, quiz distinctions, tree data structures understood...",
+        fieldUnclear: "Unresolved Topics & Conceptual Roadblocks",
+        unclearPlaceholder: "Theoretical concepts that remain unclear and require lecturer/TA guidance...",
+        fieldPending: "Deferred Tasks & Blockers",
+        pendingPlaceholder: "Assignments or project deliverables postponed or obstructed this week...",
+        fieldImprove: "Self-Improvement Commitments for Next Week",
+        improvePlaceholder: "Habits to refine: avoid late nights, commence assignments early on Monday...",
+        saveReviewBtn: "Save Weekly Review",
+        toastLoadErr: "Failed to load Weekly Review",
+        toastSavePlanErr: "Failed to save Weekly Plan",
+        toastPlanSaved: "Weekly Plan saved.",
+        toastSaveReviewErr: "Failed to save Weekly Review",
+        toastReviewSaved: "Weekly Review saved.",
+      },
+      monthly: {
+        months: [
+          "January", "February", "March", "April", "May", "June",
+          "July", "August", "September", "October", "November", "December",
+        ],
+        selectMonthLabel: "Select Review Month",
+        setPlanBtn: "Set Monthly Plan",
+        logReviewBtn: "Log Monthly Review",
+        monthlyPeriodLabel: "Monthly Period:",
+        loading: "Loading monthly data...",
+        planTitle: "Monthly Plan (Strategic Objectives)",
+        planSubtitle: "Formulated at the start of the month",
+        editPlanBtn: "Edit Plan",
+        planEmptyTitle: (month) => `No strategic objectives set for ${month}`,
+        planEmptyDesc: "Define your primary focus, coursework milestones, and project deliverables for the upcoming month.",
+        formulatePlanBtn: "+ Formulate Monthly Plan",
+        primaryFocusTitle: "Primary Monthly Focus",
+        academicGoalsTitle: "Academic & Coursework Goals",
+        projectGoalsTitle: "Projects & Skill Milestones",
+        prioritiesNotesTitle: "Strategic Priorities & Notes:",
+        reviewTitle: "Monthly Review (End-of-Month Retrospective)",
+        reviewSubtitle: "Evaluated at month end",
+        editReviewBtn: "Edit Review",
+        reviewEmptyTitle: (month) => `No review logged for ${month} yet`,
+        reviewEmptyDesc: "Compare realized achievements against targeted objectives on the left for strategic reflection.",
+        logReviewShortBtn: "+ Log Monthly Review",
+        accomplishmentsTitle: "Academic Accomplishments & Self-Study",
+        skillPrefix: "Skill:",
+        projectPrefix: "Project:",
+        obstaclesTitle: "Obstacles & Improvement Actions",
+        solutionPrefix: "Solution:",
+        unresolvedPrefix: "Unresolved topics:",
+        nextFocusTitle: "Next Month Commitment & Focus",
+        modalPlanTitle: "Monthly Strategic Plan (Target Formulation)",
+        fieldFocus: "Primary Monthly Focus",
+        focusPlaceholder: "e.g. Master Complex SQL & Ship Web Engineering Project",
+        fieldAcademicGoals: "Academic & Coursework Goals",
+        academicGoalsPlaceholder: "Quiz score targets, Midterm/Final preparation, 100% lecture attendance...",
+        fieldProjectGoals: "Projects & Skill Milestones",
+        projectGoalsPlaceholder: "Key product features to ship, new technologies to research...",
+        fieldPriorities: "Strategic Priorities & Action Steps",
+        prioritiesPlaceholder: "Key priority deliverables this month...",
+        savePlanBtn: "Save Monthly Plan",
+        modalReviewTitle: "Monthly Retrospective (Evaluation & Review)",
+        fieldDone: "Academic Milestones & Mastered Concepts",
+        donePlaceholder: "Completed coursework chapters, exams/quizzes successfully taken...",
+        fieldLearningSummary: "Self-Study & Project Deliverables Summary",
+        learningSummaryPlaceholder: "New technical skills acquired, GitHub repositories/projects completed...",
+        fieldProblems: "Challenges & Obstacles Encountered",
+        problemsPlaceholder: "Time management bottlenecks, complex theoretical concepts...",
+        fieldImprovements: "Solutions & Strategic Adjustments",
+        improvementsPlaceholder: "Tactical adjustments to overcome difficulties and maintain velocity...",
+        fieldNextFocus: "Commitments & Key Focus for Next Month",
+        nextFocusPlaceholder: "Core strategic focal points for the upcoming month...",
+        saveReviewBtn: "Save Monthly Review",
+        toastSavePlanErr: "Failed to save Monthly Plan",
+        toastPlanSaved: "Monthly Plan saved.",
+        toastSaveReviewErr: "Failed to save Monthly Review",
+        toastReviewSaved: "Monthly Review saved.",
+      },
+      semester: {
+        compassTitle: "Semester Compass Mind Map",
+        compassDesc: "Strategic compass architecture: primary focus, academic targets, skill acquisition, and tangible portfolio milestones.",
+        configureCompassBtn: "Configure Semester Compass",
+        coreFocusBadge: (smt) => `SEMESTER ${smt} CORE FOCUS`,
+        compassEmptyFocus: "Click 'Configure Semester Compass' to define the primary strategic focus for this semester",
+        branchAcademic: "Academic & Grades",
+        branchAcademicMobile: "Academic & Grades Target",
+        noAcademicTargets: "No academic targets defined.",
+        branchSkills: "Skills & Self-Study",
+        noSkillsTargets: "No technical skills defined.",
+        branchProjects: "Projects & Portfolio",
+        noProjectsTargets: "No project targets defined.",
+        branchDiscipline: "Discipline & DPA",
+        branchDisciplineMobile: "Discipline & DPA Guidance",
+        noDisciplineTargets: "No discipline commitments defined.",
+        roadmapTitle: "Academic Graduation Roadmap (8-Semester Bachelor Plan)",
+        roadmapDesc: "Tap any semester card to simulate SKS & GPA targets.",
+        projectedGpaLabel: "Projected GPA:",
+        targetSksLabel: (total, goal) => `Target: ${total}/${goal} SKS`,
+        cardTooltip: "Tap to adjust targeted SKS and GPA for this semester",
+        statusActive: "Active",
+        statusDone: "Done",
+        statusPlan: "Plan",
+        cumulLabel: (cumul, goal) => `Cumul: ${cumul}/${goal}`,
+        targetIpkShort: (ipk) => `Target: ${ipk}`,
+        retroTitle: "Semester Retrospective & Outcomes",
+        retroDesc: "Comprehensive evaluation of academic performance, skill growth, portfolio deliverables, and strategic improvement commitments.",
+        editReviewBtn: "Edit Semester Review",
+        createReviewBtn: "Review This Semester",
+        selectSemesterHint: "Please select a semester in the header/sidebar to view and log reviews.",
+        loadingReview: "Loading semester review...",
+        emptyRetroTitle: (smt) => `Semester ${smt} retrospective not logged yet`,
+        emptyRetroDesc: "Complete the end-of-semester evaluation to archive GPA achievements, portfolio growth, and strategic commitments for the upcoming semester.",
+        createRetroNowBtn: "Create Semester Review Now",
+        retroSavedBadge: "Retrospective Saved",
+        targetGpaBadge: (ipk) => `Target GPA: ${ipk}`,
+        catalogGpaBadge: (ipk) => `Course Target Avg: ${ipk}`,
+        enrolledSksText: (sks) => `${sks} SKS Enrolled`,
+        retroReportTitle: "Retrospective Report:",
+        pillarAcademicTitle: "Academic Mastery & Performance",
+        pillarAcademicLabel: "Coursework Progress & Grade Trajectory:",
+        notRecorded: "Not recorded.",
+        pillarSkillsTitle: "Skills & Project Portfolio",
+        pillarSkillsLabel: "Independent Skill Growth:",
+        pillarPortfolioLabel: "Portfolio & Project Summary:",
+        pillarEvalTitle: "Evaluation & Actionable Improvements",
+        pillarProblemsLabel: "Roadblocks Encountered:",
+        noProblems: "No major obstacles reported.",
+        pillarImprovementsLabel: "Actionable Self-Improvements:",
+        pillarNextFocusLabel: "Next Semester Strategic Focus:",
+        modalCompassTitle: (smt) => `Configure Semester ${smt} Compass`,
+        fieldCoreFocus: "Semester Core Focus (Center Hub)",
+        coreFocusHint: "Provide a 1-sentence overarching vision or strategic theme for this semester.",
+        coreFocusPlaceholder: "e.g. Master Software Engineering Foundations & Secure High-Impact Research Internship",
+        fieldAcademicTarget: "1. Academic & Grades Target (Max 2-3 Bullet Points)",
+        bulletsHint: "Use newlines or hyphen '-' to separate concise bullet points.",
+        academicTargetPlaceholder: "- Target Semester GPA ≥ 3.85\n- Grade A across all lab courses\n- Master core algorithm complexities",
+        fieldSkillsTarget: "2. Skills & Self-Study (Max 2-3 Bullet Points)",
+        skillsHint: "Technical proficiencies outside class curriculum (e.g. Docker, Go, Next.js).",
+        skillsTargetPlaceholder: "- Master Docker containerization\n- Next.js 16 App Router architecture\n- Cloud certification roadmap",
+        fieldProjectsTarget: "3. Projects & Portfolio Milestones (Max 2-3 Bullet Points)",
+        projectsHint: "Flagship software projects to publish on your public portfolio / GitHub.",
+        projectsTargetPlaceholder: "- Ship Kuliah Hub platform to production\n- Deploy personal portfolio showcase\n- Build open-source CLI utility",
+        fieldDisciplineTarget: "4. Discipline & DPA Guidance Commitments (Max 2-3 Bullet Points)",
+        disciplineHint: "Lecture attendance standards and academic advisory consultations.",
+        disciplineTargetPlaceholder: "- 100% lecture attendance\n- 3x timely DPA advisor meetings\n- Submit assignments 24h before deadline",
+        saveCompassBtn: "Save Semester Compass",
+        modalSimTitle: (smt) => `Study Plan Simulator: Semester ${smt}`,
+        simDesc: (smt, goal) => `Adjust the planned SKS credit allocation and targeted GPA for Semester ${smt}. The system dynamically updates your ${goal}-SKS graduation projection.`,
+        fieldSimSks: "Targeted Credit Load (SKS)",
+        fieldSimGpa: "Targeted Semester GPA",
+        applySimBtn: "Apply Simulation",
+        modalRetroTitle: (smt) => `Semester ${smt} Retrospective`,
+        fieldRetroAcademic: "Coursework Performance & Subject Mastery",
+        retroAcademicPlaceholder: "Summary of learning outcomes across enrolled courses, GPA milestones achieved...",
+        fieldRetroSkills: "Acquired Technical Skills & Competencies",
+        retroSkillsPlaceholder: "New frameworks, architectures, certifications, or programming languages mastered...",
+        fieldRetroProjects: "Shipped Projects & Portfolio Deliverables",
+        retroProjectsPlaceholder: "Flagship projects developed this semester worthy of professional showcase...",
+        fieldRetroProblems: "Challenges & Roadblocks Encountered",
+        retroProblemsPlaceholder: "Time allocation bottlenecks, team collaboration frictions, complex theoretical topics...",
+        fieldRetroImprovements: "Actionable Self-Improvements",
+        retroImprovementsPlaceholder: "Study regimen enhancements, attendance discipline, proactive deadline staging...",
+        fieldRetroNextFocus: "Next Semester Strategic Objectives",
+        retroNextFocusPlaceholder: "Target SKS load, elective courses to pursue, industry internship aspirations...",
+        saveRetroBtn: "Save Semester Review",
+        toastSaveCompassErr: "Failed to save Semester Compass",
+        toastCompassSaved: "Semester Compass saved.",
+        toastSaveReviewErr: "Failed to save Semester Review",
+        toastReviewSaved: "Semester Review saved.",
+      },
+      calendar: {
+        prevMonthAria: "Previous month",
+        nextMonthAria: "Next month",
+        academicMilestoneLegend: "Academic milestone",
+        dpaTitle: "Academic Advisor (DPA) Guidance Milestones",
+        dpaDesc: "Standard academic advisory protocol: 3 mandatory consultations per semester (KRS Consultation, Midterm Progress Review, and Post-Final Exam Evaluation).",
+        dpaProgress: (done) => `Progress: ${done} of 3 Completed`,
+        dpaMeetingBadge: (num) => `Advisory Meeting #${num}`,
+        dpaCompleted: "Completed",
+        dpaMarkCompleted: "Mark as Completed",
+        dpaDateUnrecorded: "Date not recorded",
+        dpaAdvisorNotes: "Advisor Notes:",
+        dpaEditDetailsBtn: "Edit Details & Notes",
+        dpaTopics: {
+          1: "Course Registration (KRS) & Initial Study Plan",
+          2: "Midterm Evaluation (Post-UTS) & Credit Target Review",
+          3: "Final Semester Evaluation, Exam Results & GPA Reflection",
+        },
+        timelineTitle: "Academic Calendar & Semester Milestones",
+        timelineDesc: "Schedule of Midterm, Final Exams, KRS registration, tuition payment, and official university holidays.",
+        allTypes: "All Types",
+        eventTypes: {
+          "Midterm (UTS)": "Midterm (UTS)",
+          "Final Exam (UAS)": "Final Exam (UAS)",
+          "Course Registration (KRS)": "Course Registration (KRS)",
+          "Tuition Payment": "Tuition Payment",
+          "Holiday": "Holiday",
+          "Administrative": "Administrative",
+          "Other": "Other",
+        },
+        newMilestoneBtn: "New Milestone",
+        loadingMilestones: "Loading academic milestones...",
+        emptyMilestones: "No academic milestones scheduled for this semester.",
+        toDateSeparator: "to",
+        officialSourceLink: "Official Source / Announcement",
+        modalDpaTitle: (num) => `Academic Advisor Consultation #${num}`,
+        fieldDpaTopic: "Consultation Topic",
+        dpaTopicPlaceholder: "e.g. Initial Study Plan & Course Registration (KRS)",
+        fieldDpaDate: "Consultation Date",
+        fieldDpaNotes: "Advisor Feedback & Recommendations",
+        dpaNotesPlaceholder: "Advisor counsel on elective courses, GPA targets, or study challenges...",
+        dpaCompletedCheckbox: "Mark this consultation as completed",
+        saveDpaBtn: "Save Consultation",
+        modalEventEditTitle: "Edit Academic Milestone",
+        modalEventNewTitle: "New Academic Milestone",
+        fieldEventName: "Milestone / Event Name",
+        eventNamePlaceholder: "e.g. Midterm Examination (UTS)",
+        fieldEventType: "Event Type",
+        fieldEventStart: "Start Date",
+        fieldEventEnd: "End Date (Optional)",
+        fieldEventNotes: "Notes & Remarks",
+        eventNotesPlaceholder: "Minimum attendance requirements, examination guidelines...",
+        fieldEventLink: "Official Source / Announcement Link",
+        saveMilestoneBtn: "Save Milestone",
+        deleteTitle: "Delete Academic Milestone",
+        deleteDesc: "This academic calendar milestone will be permanently deleted.",
+        deleteBtn: "Yes, Delete Milestone",
+        toastDpaToggleErr: "Failed to update DPA status",
+        toastDpaUpdated: "Academic advisor status updated.",
+        toastDpaSaveErr: "Failed to save DPA consultation",
+        toastDpaSaved: "Academic advisor notes saved.",
+        toastEventUpdateErr: "Failed to update milestone",
+        toastEventUpdated: "Academic milestone updated.",
+        toastEventAddErr: "Failed to create milestone",
+        toastEventAdded: "Academic milestone added.",
+        toastEventDeleteErr: "Failed to delete milestone",
+        toastEventDeleted: "Academic milestone deleted.",
+      },
     },
     ai: {
       noKeyTitle: "AI API Key Not Configured",
@@ -1615,6 +2898,17 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         testError: "AI connection failed",
         statusConfigured: "Configured",
         statusNotSet: "Not Set",
+        detectBtn: "Detect Models",
+        detectingBtn: "Detecting...",
+        detectSuccess: (count) => `Detected ${count} model(s).`,
+        detectError: "Failed to detect models",
+        customModelOption: "Custom Model...",
+        customModelLabel: "Custom Model ID",
+        modelDefaultOption: (model) => `Recommended Default (${model})`,
+        toggleApiKeyAria: "Toggle API Key visibility",
+        providerGeminiLabel: "Google Gemini (v1beta · Auto-Fallback)",
+        providerOpenRouterLabel: "OpenRouter (Multi-Model)",
+        providerGroqLabel: "Groq (Llama Fast Inference)",
       },
       copilot: {
         analyzeBtn: "Analyze with AI",

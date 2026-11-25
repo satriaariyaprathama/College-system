@@ -22,11 +22,13 @@ import {
 } from "@/components/ui";
 import {
   DEFAULT_PROVIDER_MODELS,
+  fetchAvailableModels,
   getAiConfig,
   saveAiConfig,
   testAiConnection,
   type AiConfig,
   type AiProvider,
+  type DiscoveredAiModel,
 } from "@/lib/aiService";
 import {
   Plus,
@@ -40,6 +42,7 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
+  RefreshCw,
 } from "lucide-react";
 
 const emptyForm = {
@@ -84,10 +87,57 @@ export default function SettingsPage() {
   });
   const [showApiKey, setShowApiKey] = useState(false);
   const [testingAi, setTestingAi] = useState(false);
+  const [detectingModels, setDetectingModels] = useState(false);
+  const [detectedModels, setDetectedModels] = useState<Partial<Record<AiProvider, DiscoveredAiModel[]>>>({});
+  const [customModelMode, setCustomModelMode] = useState<Partial<Record<AiProvider, boolean>>>({});
 
   useEffect(() => {
     setAiConfig(getAiConfig());
   }, []);
+
+  function isLikelyValidKey(provider: AiProvider, key: string): boolean {
+    const k = key.trim();
+    if (!k) return false;
+    if (provider === "gemini") return k.startsWith("AIza") && k.length >= 30;
+    if (provider === "openrouter") return k.startsWith("sk-or-") && k.length >= 24;
+    return k.startsWith("gsk_") && k.length >= 24;
+  }
+
+  async function handleDetectModels(
+    providerOverride?: AiProvider,
+    keyOverride?: string,
+    silent = false
+  ) {
+    const prov = providerOverride ?? aiConfig.provider;
+    const key = keyOverride ?? aiConfig.apiKeys[prov] ?? "";
+    setDetectingModels(true);
+    try {
+      const models = await fetchAvailableModels(prov, key);
+      setDetectedModels((prev) => ({ ...prev, [prov]: models }));
+      if (!silent) {
+        toast.success(t.ai.settings.detectSuccess(models.length));
+      }
+    } catch (err) {
+      if (!silent) {
+        const msg = err instanceof Error ? err.message : t.ai.genericError;
+        toast.error(`${t.ai.settings.detectError}: ${msg}`);
+      }
+    } finally {
+      setDetectingModels(false);
+    }
+  }
+
+  useEffect(() => {
+    const prov = aiConfig.provider;
+    const key = aiConfig.apiKeys[prov] ?? "";
+    if (!isLikelyValidKey(prov, key)) return;
+    if (detectedModels[prov]?.length) return;
+    const timer = setTimeout(() => {
+      handleDetectModels(prov, key, true);
+    }, 500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiConfig.provider, aiConfig.apiKeys]);
 
   function handleSaveAiConfig(e: React.FormEvent) {
     e.preventDefault();
@@ -109,7 +159,10 @@ export default function SettingsPage() {
     saveAiConfig(aiConfig);
     setTestingAi(true);
     try {
-      const res = await testAiConnection();
+      const [res] = await Promise.all([
+        testAiConnection(),
+        handleDetectModels(aiConfig.provider, aiConfig.apiKeys[aiConfig.provider], true),
+      ]);
       toast.success(t.ai.settings.testSuccess(res.provider, res.model));
     } catch (err) {
       const msg = err instanceof Error ? err.message : t.ai.genericError;
@@ -210,7 +263,7 @@ export default function SettingsPage() {
         .update({ is_current: false })
         .neq("id", form.id || "00000000-0000-0000-0000-000000000000");
       if (resetCurrentError) {
-        toast.error(`Failed to reset active semester: ${resetCurrentError.message}`);
+        toast.error(`${t.settingsPage.toastResetSemesterErr}: ${resetCurrentError.message}`);
         return;
       }
     }
@@ -218,10 +271,10 @@ export default function SettingsPage() {
     if (form.id) {
       const { error } = await supabase.from("semesters").update(payload).eq("id", form.id);
       if (error) {
-        toast.error(`Failed to update semester: ${error.message}`);
+        toast.error(`${t.settingsPage.toastUpdateSemesterErr}: ${error.message}`);
         return;
       }
-      toast.success("Semester updated.");
+      toast.success(t.settingsPage.toastSemesterUpdated);
     } else {
       const {
         data: { user },
@@ -232,10 +285,10 @@ export default function SettingsPage() {
       }
       const { error } = await supabase.from("semesters").insert({ ...payload, user_id: user.id });
       if (error) {
-        toast.error(`Failed to add semester: ${error.message}`);
+        toast.error(`${t.settingsPage.toastAddSemesterErr}: ${error.message}`);
         return;
       }
-      toast.success("Semester added.");
+      toast.success(t.settingsPage.toastSemesterAdded);
     }
     setModalOpen(false);
     refresh();
@@ -244,10 +297,10 @@ export default function SettingsPage() {
   async function remove(id: string) {
     const { error } = await supabase.from("semesters").delete().eq("id", id);
     if (error) {
-      toast.error(`Failed to delete semester: ${error.message}`);
+      toast.error(`${t.settingsPage.toastDeleteSemesterErr}: ${error.message}`);
       return;
     }
-    toast.success("Semester deleted.");
+    toast.success(t.settingsPage.toastSemesterDeleted);
     refresh();
   }
 
@@ -429,26 +482,101 @@ export default function SettingsPage() {
                   })
                 }
               >
-                <option value="gemini">Google Gemini (v1beta · 2.5-flash-lite → 2.0-flash)</option>
-                <option value="openrouter">OpenRouter (Multi-Model)</option>
-                <option value="groq">Groq (Llama 3.3 Fast Inference)</option>
+                <option value="gemini">{t.ai.settings.providerGeminiLabel}</option>
+                <option value="openrouter">{t.ai.settings.providerOpenRouterLabel}</option>
+                <option value="groq">{t.ai.settings.providerGroqLabel}</option>
               </Select>
             </Field>
 
             <Field label={t.ai.settings.modelLabel}>
-              <Input
-                value={aiConfig.models[aiConfig.provider] ?? ""}
-                onChange={(e) =>
-                  setAiConfig({
-                    ...aiConfig,
-                    models: {
-                      ...aiConfig.models,
-                      [aiConfig.provider]: e.target.value,
-                    },
-                  })
-                }
-                placeholder={`${t.ai.settings.modelPlaceholder} (${DEFAULT_PROVIDER_MODELS[aiConfig.provider]})`}
-              />
+              {(() => {
+                const prov = aiConfig.provider;
+                const currentModel = aiConfig.models[prov] ?? "";
+                const modelList = detectedModels[prov] ?? [];
+                const inDetectedList = modelList.some((m) => m.id === currentModel);
+                const isCustom =
+                  Boolean(customModelMode[prov]) ||
+                  (currentModel.trim().length > 0 && modelList.length > 0 && !inDetectedList);
+
+                return (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={isCustom ? "__custom__" : currentModel}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === "__custom__") {
+                            setCustomModelMode((prev) => ({ ...prev, [prov]: true }));
+                          } else {
+                            setCustomModelMode((prev) => ({ ...prev, [prov]: false }));
+                            setAiConfig({
+                              ...aiConfig,
+                              models: {
+                                ...aiConfig.models,
+                                [prov]: val,
+                              },
+                            });
+                          }
+                        }}
+                      >
+                        <option value="">
+                          {t.ai.settings.modelDefaultOption(DEFAULT_PROVIDER_MODELS[prov])}
+                        </option>
+                        {modelList.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                        {currentModel.trim().length > 0 &&
+                          modelList.length === 0 &&
+                          !isCustom && (
+                            <option value={currentModel}>{currentModel}</option>
+                          )}
+                        <option value="__custom__">{t.ai.settings.customModelOption}</option>
+                      </Select>
+
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => handleDetectModels()}
+                        disabled={
+                          detectingModels ||
+                          (!aiConfig.apiKeys[prov]?.trim() && prov !== "openrouter")
+                        }
+                        className="shrink-0"
+                        title={t.ai.settings.detectBtn}
+                      >
+                        <RefreshCw
+                          size={14}
+                          className={detectingModels ? "animate-spin" : ""}
+                        />
+                        <span className="hidden sm:inline">
+                          {detectingModels
+                            ? t.ai.settings.detectingBtn
+                            : t.ai.settings.detectBtn}
+                        </span>
+                      </Button>
+                    </div>
+
+                    {isCustom && (
+                      <Input
+                        value={currentModel}
+                        onChange={(e) =>
+                          setAiConfig({
+                            ...aiConfig,
+                            models: {
+                              ...aiConfig.models,
+                              [prov]: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder={`${t.ai.settings.customModelLabel} (${DEFAULT_PROVIDER_MODELS[prov]})`}
+                        className="font-mono text-xs"
+                      />
+                    )}
+                  </div>
+                );
+              })()}
             </Field>
           </div>
 
@@ -473,7 +601,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => setShowApiKey((v) => !v)}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
-                aria-label="Toggle API Key visibility"
+                aria-label={t.ai.settings.toggleApiKeyAria}
               >
                 {showApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
@@ -537,7 +665,7 @@ export default function SettingsPage() {
                     {s.label || `${s.academic_year} · ${t.common.semesterLabel} ${s.semester_number}`}
                   </p>
                   <p className="text-xs text-slate-400 font-mono tabular-nums truncate">
-                    {s.start_date ?? "TBD"} — {s.end_date ?? "TBD"}
+                    {s.start_date ?? t.common.tbd} — {s.end_date ?? t.common.tbd}
                   </p>
                 </div>
                 {s.is_current && <Badge color="blue">{t.settingsPage.activeBadge}</Badge>}

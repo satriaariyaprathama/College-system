@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   Badge,
   Button,
@@ -17,7 +18,9 @@ import {
   useToast,
 } from "@/components/ui";
 import type { AcademicEvent, DpaGuidance } from "@/lib/types";
-import { formatLocalDateKey, formatMonthLabel } from "@/lib/date";
+import { formatLocalDateKey } from "@/lib/date";
+import { format } from "date-fns";
+import { enUS, id as idLocale } from "date-fns/locale";
 import {
   Plus,
   Pencil,
@@ -82,6 +85,7 @@ function AcademicCalendar({
   month: Date;
   setMonth: (date: Date) => void;
 }) {
+  const { lang, t } = useLanguage();
   const year = month.getFullYear();
   const monthIndex = month.getMonth();
 
@@ -117,26 +121,26 @@ function AcademicCalendar({
         <button
           onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}
           className="rounded-lg p-1.5 hover:bg-slate-800 text-slate-300 transition cursor-pointer"
-          aria-label="Previous month"
+          aria-label={t.review.calendar.prevMonthAria}
         >
           <ChevronLeft size={17} />
         </button>
 
         <p className="text-sm font-semibold text-slate-100">
-          {formatMonthLabel(month)}
+          {format(month, "MMMM yyyy", { locale: lang === "id" ? idLocale : enUS })}
         </p>
 
         <button
           onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}
           className="rounded-lg p-1.5 hover:bg-slate-800 text-slate-300 transition cursor-pointer"
-          aria-label="Next month"
+          aria-label={t.review.calendar.nextMonthAria}
         >
           <ChevronRight size={17} />
         </button>
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-slate-400">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+        {t.weekdaysShort.map((day) => (
           <div key={day} className="py-1">
             {day}
           </div>
@@ -179,7 +183,7 @@ function AcademicCalendar({
 
       <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-400">
         <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-        Academic milestone
+        {t.review.calendar.academicMilestoneLegend}
       </div>
     </Card>
   );
@@ -189,6 +193,7 @@ export default function CalendarDpaTab() {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId } = useSemesters();
+  const { lang, t } = useLanguage();
   const [confirmDeleteEventId, setConfirmDeleteEventId] = useState<string | null>(null);
 
   // DPA Guidance state
@@ -258,7 +263,7 @@ export default function CalendarDpaTab() {
   // DPA handlers
   async function toggleDpaComplete(meetingNumber: number) {
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
+      toast.error(t.common.selectActiveSemesterFirst);
       return;
     }
 
@@ -269,7 +274,7 @@ export default function CalendarDpaTab() {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -278,7 +283,7 @@ export default function CalendarDpaTab() {
         user_id: user.id,
         semester_id: currentSemesterId,
         meeting_number: meetingNumber,
-        topic: existing?.topic || DEFAULT_DPA_TOPICS[meetingNumber],
+        topic: existing?.topic || t.review.calendar.dpaTopics[meetingNumber] || DEFAULT_DPA_TOPICS[meetingNumber],
         guidance_date:
           existing?.guidance_date || formatLocalDateKey(new Date()),
         notes: existing?.notes || null,
@@ -288,11 +293,11 @@ export default function CalendarDpaTab() {
     );
 
     if (error) {
-      toast.error(`Gagal memperbarui status DPA: ${error.message}`);
+      toast.error(`${t.review.calendar.toastDpaToggleErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Status bimbingan DPA diperbarui.");
+    toast.success(t.review.calendar.toastDpaUpdated);
     loadData();
   }
 
@@ -301,7 +306,7 @@ export default function CalendarDpaTab() {
     setEditingDpa({
       meeting_number: meetingNumber,
       guidance_date: existing?.guidance_date ?? formatLocalDateKey(new Date()),
-      topic: existing?.topic ?? DEFAULT_DPA_TOPICS[meetingNumber],
+      topic: existing?.topic ?? t.review.calendar.dpaTopics[meetingNumber] ?? DEFAULT_DPA_TOPICS[meetingNumber],
       notes: existing?.notes ?? "",
       is_completed: existing?.is_completed ?? false,
     });
@@ -311,7 +316,7 @@ export default function CalendarDpaTab() {
   async function saveDpa(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
+      toast.error(t.common.selectActiveSemesterFirst);
       return;
     }
 
@@ -320,7 +325,7 @@ export default function CalendarDpaTab() {
     } = await supabase.auth.getUser();
 
     if (!user) {
-      toast.error("Sesi berakhir. Silakan login kembali.");
+      toast.error(t.common.sessionExpired);
       return;
     }
 
@@ -338,11 +343,11 @@ export default function CalendarDpaTab() {
     );
 
     if (error) {
-      toast.error(`Gagal menyimpan konsultasi DPA: ${error.message}`);
+      toast.error(`${t.review.calendar.toastDpaSaveErr}: ${error.message}`);
       return;
     }
 
-    toast.success("Catatan bimbingan DPA tersimpan.");
+    toast.success(t.review.calendar.toastDpaSaved);
     setDpaModalOpen(false);
     loadData();
   }
@@ -384,26 +389,26 @@ export default function CalendarDpaTab() {
         .update(payload)
         .eq("id", eventForm.id);
       if (error) {
-        toast.error(`Gagal memperbarui event: ${error.message}`);
+        toast.error(`${t.review.calendar.toastEventUpdateErr}: ${error.message}`);
         return;
       }
-      toast.success("Milestone akademik diperbarui.");
+      toast.success(t.review.calendar.toastEventUpdated);
     } else {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        toast.error("Sesi berakhir. Silakan login kembali.");
+        toast.error(t.common.sessionExpired);
         return;
       }
       const { error } = await supabase
         .from("academic_events")
         .insert({ ...payload, user_id: user.id });
       if (error) {
-        toast.error(`Gagal membuat event: ${error.message}`);
+        toast.error(`${t.review.calendar.toastEventAddErr}: ${error.message}`);
         return;
       }
-      toast.success("Milestone akademik ditambahkan.");
+      toast.success(t.review.calendar.toastEventAdded);
     }
 
     setEventModalOpen(false);
@@ -416,10 +421,10 @@ export default function CalendarDpaTab() {
       .delete()
       .eq("id", id);
     if (error) {
-      toast.error(`Gagal menghapus event: ${error.message}`);
+      toast.error(`${t.review.calendar.toastEventDeleteErr}: ${error.message}`);
       return;
     }
-    toast.success("Milestone akademik dihapus.");
+    toast.success(t.review.calendar.toastEventDeleted);
     loadData();
   }
 
@@ -444,17 +449,16 @@ export default function CalendarDpaTab() {
             <div className="flex items-center gap-2">
               <CalendarCheck2 className="text-blue-400 shrink-0" size={18} />
               <h2 className="text-sm sm:text-base font-bold text-slate-100">
-                Academic Advisor (DPA) Guidance Milestones
+                {t.review.calendar.dpaTitle}
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Standard academic advisory protocol: 3 mandatory consultations per semester
-              (KRS Consultation, Midterm Progress Review, and Post-Final Exam Evaluation).
+              {t.review.calendar.dpaDesc}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-xs font-semibold text-slate-300">
-              Progress: {completedDpaCount} of 3 Completed
+              {t.review.calendar.dpaProgress(completedDpaCount)}
             </span>
             <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
               <div
@@ -473,7 +477,7 @@ export default function CalendarDpaTab() {
           {[1, 2, 3].map((num) => {
             const dpa = dpaList.find((d) => d.meeting_number === num);
             const isDone = dpa?.is_completed ?? false;
-            const topic = dpa?.topic || DEFAULT_DPA_TOPICS[num];
+            const topic = dpa?.topic || t.review.calendar.dpaTopics[num] || DEFAULT_DPA_TOPICS[num];
 
             return (
               <Card
@@ -487,7 +491,7 @@ export default function CalendarDpaTab() {
                 <div className="min-w-0">
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-bold text-slate-200 shrink-0">
-                      Advisory Meeting #{num}
+                      {t.review.calendar.dpaMeetingBadge(num)}
                     </span>
                     <button
                       onClick={() => toggleDpaComplete(num)}
@@ -498,7 +502,7 @@ export default function CalendarDpaTab() {
                       }`}
                     >
                       <CheckCircle2 size={13} className="shrink-0" />
-                      {isDone ? "Completed" : "Mark as Completed"}
+                      {isDone ? t.review.calendar.dpaCompleted : t.review.calendar.dpaMarkCompleted}
                     </button>
                   </div>
 
@@ -512,19 +516,19 @@ export default function CalendarDpaTab() {
                       {dpa?.guidance_date
                         ? new Date(
                             `${dpa.guidance_date}T00:00:00`
-                          ).toLocaleDateString("en-US", {
+                          ).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
                             day: "2-digit",
                             month: "short",
                             year: "numeric",
                           })
-                        : "Date not recorded"}
+                        : t.review.calendar.dpaDateUnrecorded}
                     </span>
                   </div>
 
                   {dpa?.notes && (
                     <div className="mt-2.5 rounded-md bg-slate-900/80 p-2 border border-slate-800 text-xs text-slate-300">
                       <span className="font-semibold text-blue-400 block mb-0.5 text-[11px]">
-                        Advisor Notes:
+                        {t.review.calendar.dpaAdvisorNotes}
                       </span>
                       <p className="line-clamp-3 whitespace-pre-wrap">{dpa.notes}</p>
                     </div>
@@ -536,7 +540,7 @@ export default function CalendarDpaTab() {
                     onClick={() => openEditDpa(num)}
                     className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:underline cursor-pointer"
                   >
-                    <Pencil size={12} className="shrink-0" /> Edit Details & Notes
+                    <Pencil size={12} className="shrink-0" /> {t.review.calendar.dpaEditDetailsBtn}
                   </button>
                 </div>
               </Card>
@@ -552,11 +556,11 @@ export default function CalendarDpaTab() {
             <div className="flex items-center gap-2">
               <CalendarIcon className="text-blue-400 shrink-0" size={18} />
               <h2 className="text-sm sm:text-base font-bold text-slate-100">
-                Academic Calendar & Semester Milestones
+                {t.review.calendar.timelineTitle}
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Schedule of Midterm, Final Exams, KRS registration, tuition payment, and official university holidays.
+              {t.review.calendar.timelineDesc}
             </p>
           </div>
 
@@ -566,23 +570,25 @@ export default function CalendarDpaTab() {
               onChange={(e) => setTypeFilter(e.target.value)}
               className="!w-auto !text-xs !py-1.5"
             >
-              {EVENT_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t === "All" ? "All Types" : t}
+              {EVENT_TYPES.map((typeKey) => (
+                <option key={typeKey} value={typeKey}>
+                  {typeKey === "All"
+                    ? t.review.calendar.allTypes
+                    : t.review.calendar.eventTypes[typeKey] ?? typeKey}
                 </option>
               ))}
             </Select>
 
             <Button onClick={openCreateEvent} className="!text-xs !py-1.5 shrink-0 whitespace-nowrap">
-              <Plus size={14} className="shrink-0" /> New Milestone
+              <Plus size={14} className="shrink-0" /> {t.review.calendar.newMilestoneBtn}
             </Button>
           </div>
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-400">Loading academic milestones...</p>
+          <p className="text-sm text-slate-400">{t.review.calendar.loadingMilestones}</p>
         ) : events.length === 0 ? (
-          <EmptyState text="No academic milestones scheduled for this semester." />
+          <EmptyState text={t.review.calendar.emptyMilestones} />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-5">
@@ -600,7 +606,8 @@ export default function CalendarDpaTab() {
                     ? ev.end_date < today
                     : ev.start_date < today;
 
-                  const displayType = formatEventType(ev.type);
+                  const normalizedType = formatEventType(ev.type);
+                  const displayType = t.review.calendar.eventTypes[normalizedType] ?? normalizedType;
 
                   return (
                     <div key={ev.id} className="relative">
@@ -622,7 +629,7 @@ export default function CalendarDpaTab() {
                           <p className="mt-1 text-xs text-slate-400 flex items-center gap-1.5">
                             <CalendarIcon size={12} className="text-slate-400" />
                             {ev.start_date}
-                            {ev.end_date ? ` to ${ev.end_date}` : ""}
+                            {ev.end_date ? ` ${t.review.calendar.toDateSeparator} ${ev.end_date}` : ""}
                           </p>
                           {ev.notes && (
                             <p className="mt-1.5 text-xs text-slate-300">
@@ -636,7 +643,7 @@ export default function CalendarDpaTab() {
                               rel="noreferrer"
                               className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-400 hover:underline"
                             >
-                              <LinkIcon size={11} /> Official Source / Announcement
+                              <LinkIcon size={11} /> {t.review.calendar.officialSourceLink}
                             </a>
                           )}
                         </div>
@@ -645,14 +652,14 @@ export default function CalendarDpaTab() {
                           <button
                             onClick={() => openEditEvent(ev)}
                             className="p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
-                            title="Edit"
+                            title={t.common.edit}
                           >
                             <Pencil size={14} />
                           </button>
                           <button
                             onClick={() => setConfirmDeleteEventId(ev.id)}
                             className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
-                            title="Delete"
+                            title={t.common.delete}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -671,21 +678,21 @@ export default function CalendarDpaTab() {
       <Modal
         open={dpaModalOpen}
         onClose={() => setDpaModalOpen(false)}
-        title={`Academic Advisor Consultation #${editingDpa.meeting_number}`}
+        title={t.review.calendar.modalDpaTitle(editingDpa.meeting_number)}
       >
         <form onSubmit={saveDpa} className="space-y-3">
-          <Field label="Consultation Topic">
+          <Field label={t.review.calendar.fieldDpaTopic}>
             <Input
               value={editingDpa.topic}
               onChange={(e) =>
                 setEditingDpa({ ...editingDpa, topic: e.target.value })
               }
-              placeholder="e.g. Initial Study Plan & Course Registration (KRS)"
+              placeholder={t.review.calendar.dpaTopicPlaceholder}
               required
             />
           </Field>
 
-          <Field label="Consultation Date">
+          <Field label={t.review.calendar.fieldDpaDate}>
             <Input
               type="date"
               value={editingDpa.guidance_date}
@@ -695,14 +702,14 @@ export default function CalendarDpaTab() {
             />
           </Field>
 
-          <Field label="Advisor Feedback & Recommendations">
+          <Field label={t.review.calendar.fieldDpaNotes}>
             <Textarea
               rows={4}
               value={editingDpa.notes}
               onChange={(e) =>
                 setEditingDpa({ ...editingDpa, notes: e.target.value })
               }
-              placeholder="Advisor counsel on elective courses, GPA targets, or study challenges..."
+              placeholder={t.review.calendar.dpaNotesPlaceholder}
             />
           </Field>
 
@@ -723,7 +730,7 @@ export default function CalendarDpaTab() {
               htmlFor="dpa_completed_check"
               className="text-xs font-medium text-slate-200"
             >
-              Mark this consultation as completed
+              {t.review.calendar.dpaCompletedCheckbox}
             </label>
           </div>
 
@@ -733,10 +740,10 @@ export default function CalendarDpaTab() {
               variant="secondary"
               onClick={() => setDpaModalOpen(false)}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit">
-              <FileCheck size={14} /> Save Consultation
+              <FileCheck size={14} /> {t.review.calendar.saveDpaBtn}
             </Button>
           </div>
         </form>
@@ -746,37 +753,37 @@ export default function CalendarDpaTab() {
       <Modal
         open={eventModalOpen}
         onClose={() => setEventModalOpen(false)}
-        title={eventForm.id ? "Edit Academic Milestone" : "New Academic Milestone"}
+        title={eventForm.id ? t.review.calendar.modalEventEditTitle : t.review.calendar.modalEventNewTitle}
       >
         <form onSubmit={saveEvent} className="space-y-3">
-          <Field label="Milestone / Event Name">
+          <Field label={t.review.calendar.fieldEventName}>
             <Input
               value={eventForm.name}
               onChange={(e) =>
                 setEventForm({ ...eventForm, name: e.target.value })
               }
-              placeholder="e.g. Midterm Examination (UTS)"
+              placeholder={t.review.calendar.eventNamePlaceholder}
               required
             />
           </Field>
 
-          <Field label="Event Type">
+          <Field label={t.review.calendar.fieldEventType}>
             <Select
               value={eventForm.type}
               onChange={(e) =>
                 setEventForm({ ...eventForm, type: e.target.value })
               }
             >
-              {EVENT_TYPES.filter((t) => t !== "All").map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              {EVENT_TYPES.filter((typeKey) => typeKey !== "All").map((typeKey) => (
+                <option key={typeKey} value={typeKey}>
+                  {t.review.calendar.eventTypes[typeKey] ?? typeKey}
                 </option>
               ))}
             </Select>
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Start Date">
+            <Field label={t.review.calendar.fieldEventStart}>
               <Input
                 type="date"
                 value={eventForm.start_date}
@@ -787,7 +794,7 @@ export default function CalendarDpaTab() {
               />
             </Field>
 
-            <Field label="End Date (Optional)">
+            <Field label={t.review.calendar.fieldEventEnd}>
               <Input
                 type="date"
                 value={eventForm.end_date}
@@ -798,18 +805,18 @@ export default function CalendarDpaTab() {
             </Field>
           </div>
 
-          <Field label="Notes & Remarks">
+          <Field label={t.review.calendar.fieldEventNotes}>
             <Textarea
               rows={2}
               value={eventForm.notes}
               onChange={(e) =>
                 setEventForm({ ...eventForm, notes: e.target.value })
               }
-              placeholder="Minimum attendance requirements, examination guidelines..."
+              placeholder={t.review.calendar.eventNotesPlaceholder}
             />
           </Field>
 
-          <Field label="Official Source / Announcement Link">
+          <Field label={t.review.calendar.fieldEventLink}>
             <Input
               value={eventForm.source_link}
               onChange={(e) =>
@@ -830,12 +837,12 @@ export default function CalendarDpaTab() {
                   setConfirmDeleteEventId(idToDelete);
                 }}
               >
-                <Trash2 size={14} /> Delete
+                <Trash2 size={14} /> {t.common.delete}
               </Button>
             ) : (
               <span />
             )}
-            <Button type="submit">Save Milestone</Button>
+            <Button type="submit">{t.review.calendar.saveMilestoneBtn}</Button>
           </div>
         </form>
       </Modal>
@@ -843,9 +850,9 @@ export default function CalendarDpaTab() {
       <ConfirmModal
         open={Boolean(confirmDeleteEventId)}
         onClose={() => setConfirmDeleteEventId(null)}
-        title="Hapus Milestone Akademik"
-        description="Agenda kalender akademik ini akan dihapus permanen."
-        confirmLabel="Ya, Hapus Milestone"
+        title={t.review.calendar.deleteTitle}
+        description={t.review.calendar.deleteDesc}
+        confirmLabel={t.review.calendar.deleteBtn}
         onConfirm={async () => {
           if (confirmDeleteEventId) await removeEvent(confirmDeleteEventId);
         }}
