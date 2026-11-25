@@ -93,7 +93,7 @@ export default function PortfolioShowcaseTab() {
                     </p>
                   )}
                   <div className="mt-3 flex flex-wrap gap-1.5 min-w-0">
-                    {p.related_skill && <Badge>{p.related_skill}</Badge>}
+                    {p.related_course && <Badge color="zinc">{p.related_course}</Badge>}
                     {p.category && <Badge color="zinc">{p.category}</Badge>}
                   </div>
                 </div>

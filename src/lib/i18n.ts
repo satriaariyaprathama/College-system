@@ -492,8 +492,6 @@ export interface I18nDictionary {
     newProjectBtn: string;
     tabProjectsShort: string;
     tabProjectsFull: string;
-    tabSkillsShort: string;
-    tabSkillsFull: string;
     tabPortfolioShort: string;
     tabPortfolioFull: string;
     allStatuses: string;
@@ -523,8 +521,6 @@ export interface I18nDictionary {
     fieldDescription: string;
     fieldStartDate: string;
     fieldTargetDate: string;
-    fieldRelatedSkill: string;
-    skillPlaceholder: string;
     fieldRelatedCourse: string;
     noCourseOption: string;
     legacyCourseSuffix: string;
@@ -547,43 +543,6 @@ export interface I18nDictionary {
     toastDeleteUpdateErr: string;
     toastDeleteErr: string;
     toastDeleted: string;
-    selfLearning: {
-      statuses: Record<"planned" | "learning" | "paused" | "completed", string>;
-      allStatuses: string;
-      newBtn: string;
-      loading: string;
-      empty: string;
-      whyPrefix: string;
-      progressLabel: string;
-      resourcesPrefix: string;
-      startedPrefix: string;
-      targetPrefix: string;
-      modalEditTitle: string;
-      modalCreateTitle: string;
-      fieldTopic: string;
-      topicPlaceholder: string;
-      fieldGoal: string;
-      goalPlaceholder: string;
-      fieldReason: string;
-      reasonPlaceholder: string;
-      fieldStatus: string;
-      fieldProgress: (pct: string) => string;
-      fieldResources: string;
-      resourcesPlaceholder: string;
-      fieldStartDate: string;
-      fieldTargetDate: string;
-      fieldNotes: string;
-      saveBtn: string;
-      deleteTitle: string;
-      deleteDesc: string;
-      deleteBtn: string;
-      toastUpdateErr: string;
-      toastUpdated: string;
-      toastAddErr: string;
-      toastAdded: string;
-      toastDeleteErr: string;
-      toastDeleted: string;
-    };
     portfolio: {
       intro: string;
       filterReady: string;
@@ -1394,7 +1353,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     },
     projectsPage: {
       title: "Proyek & Portofolio",
-      desc: "Kelola proyek kuliah, riset mandiri, dan karya portofolio Anda.",
+      desc: "Kelola proyek mata kuliah, capstone, dan etalase portofolio Anda.",
     },
     reviewPage: {
       title: "Rencana & Evaluasi",
@@ -1473,8 +1432,6 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       newProjectBtn: "Proyek Baru",
       tabProjectsShort: "Proyek",
       tabProjectsFull: "Semua Proyek",
-      tabSkillsShort: "Keahlian",
-      tabSkillsFull: "Pengembangan Diri & Skill",
       tabPortfolioShort: "Portofolio",
       tabPortfolioFull: "Etalase Portofolio",
       allStatuses: "Semua Status",
@@ -1505,13 +1462,11 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       modalCreateTitle: "Proyek Baru",
       fieldName: "Nama Proyek",
       fieldCategory: "Kategori",
-      categoryPlaceholder: "Kuliah / Pribadi / Komunitas",
+      categoryPlaceholder: "Mata Kuliah / Capstone / Portofolio",
       fieldStatus: "Status",
       fieldDescription: "Deskripsi",
       fieldStartDate: "Tanggal Mulai",
       fieldTargetDate: "Target Selesai",
-      fieldRelatedSkill: "Keahlian Terkait",
-      skillPlaceholder: "mis. Next.js, PyTorch",
       fieldRelatedCourse: "Mata Kuliah Terkait",
       noCourseOption: "Tidak Ada / Proyek Mandiri",
       legacyCourseSuffix: "(Kustom / Lama)",
@@ -1534,48 +1489,6 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       toastDeleteUpdateErr: "Gagal menghapus log",
       toastDeleteErr: "Gagal menghapus proyek",
       toastDeleted: "Proyek dihapus.",
-      selfLearning: {
-        statuses: {
-          planned: "Terencana",
-          learning: "Sedang Dipelajari",
-          paused: "Dijeda",
-          completed: "Selesai",
-        },
-        allStatuses: "Semua Status",
-        newBtn: "Target Belajar Baru",
-        loading: "Memuat daftar pembelajaran mandiri...",
-        empty: "Belum ada target belajar mandiri. Tentukan keahlian teknis di luar kurikulum kelas yang ingin dikuasai.",
-        whyPrefix: "Alasan:",
-        progressLabel: "Progres",
-        resourcesPrefix: "Sumber:",
-        startedPrefix: "Mulai:",
-        targetPrefix: "Target:",
-        modalEditTitle: "Ubah Target Belajar Mandiri",
-        modalCreateTitle: "Target Belajar Mandiri Baru",
-        fieldTopic: "Keahlian / Topik Teknis",
-        topicPlaceholder: "mis. Next.js App Router, Docker, Go",
-        fieldGoal: "Target / Capaian Konkret",
-        goalPlaceholder: "mis. Membangun 1 REST API siap produksi",
-        fieldReason: "Motivasi Strategis / Alasan",
-        reasonPlaceholder: "mis. Dibutuhkan untuk persiapan magang",
-        fieldStatus: "Status",
-        fieldProgress: (pct) => `Progres (${pct}%)`,
-        fieldResources: "Sumber Belajar / Dokumentasi",
-        resourcesPlaceholder: "mis. Dokumentasi Resmi, Kursus, Buku Teknis",
-        fieldStartDate: "Tanggal Mulai",
-        fieldTargetDate: "Target Selesai",
-        fieldNotes: "Catatan & Rangkuman Tambahan",
-        saveBtn: "Simpan Target Belajar",
-        deleteTitle: "Hapus Item Self-Learning",
-        deleteDesc: "Item keahlian ini akan dihapus dari daftar target pembelajaran Anda.",
-        deleteBtn: "Ya, Hapus Item",
-        toastUpdateErr: "Gagal memperbarui item belajar",
-        toastUpdated: "Item keahlian diperbarui.",
-        toastAddErr: "Gagal membuat item belajar",
-        toastAdded: "Item keahlian ditambahkan.",
-        toastDeleteErr: "Gagal menghapus item",
-        toastDeleted: "Item keahlian dihapus.",
-      },
       portfolio: {
         intro: "Koleksi proyek unggulan terkurasi untuk lamaran magang dan etalase portofolio profesional.",
         filterReady: "Status: Siap Tampil",
@@ -2397,7 +2310,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
     },
     projectsPage: {
       title: "Projects & Portfolio",
-      desc: "Manage coursework projects, self-learning builds, and your portfolio showcase.",
+      desc: "Manage coursework projects, capstone builds, and your portfolio showcase.",
     },
     reviewPage: {
       title: "Plan & Review",
@@ -2476,8 +2389,6 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       newProjectBtn: "New Project",
       tabProjectsShort: "Projects",
       tabProjectsFull: "All Projects",
-      tabSkillsShort: "Skills",
-      tabSkillsFull: "Self-Learning & Skills",
       tabPortfolioShort: "Portfolio",
       tabPortfolioFull: "Portfolio Showcase",
       allStatuses: "All Statuses",
@@ -2508,13 +2419,11 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       modalCreateTitle: "New Project",
       fieldName: "Project Name",
       fieldCategory: "Category",
-      categoryPlaceholder: "Coursework / Personal / Community",
+      categoryPlaceholder: "Coursework / Capstone / Portfolio",
       fieldStatus: "Status",
       fieldDescription: "Description",
       fieldStartDate: "Start Date",
       fieldTargetDate: "Target Date",
-      fieldRelatedSkill: "Related Skill",
-      skillPlaceholder: "e.g. Next.js, PyTorch",
       fieldRelatedCourse: "Related Course",
       noCourseOption: "None / Independent Project",
       legacyCourseSuffix: "(Custom / Legacy)",
@@ -2537,48 +2446,6 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       toastDeleteUpdateErr: "Failed to delete update",
       toastDeleteErr: "Failed to delete project",
       toastDeleted: "Project deleted.",
-      selfLearning: {
-        statuses: {
-          planned: "Planned",
-          learning: "Learning",
-          paused: "Paused",
-          completed: "Completed",
-        },
-        allStatuses: "All Statuses",
-        newBtn: "New Learning Item",
-        loading: "Loading self-learning items...",
-        empty: "No self-learning items found. Define technical skills to master beyond the core curriculum.",
-        whyPrefix: "Why:",
-        progressLabel: "Progress",
-        resourcesPrefix: "Resources:",
-        startedPrefix: "Started:",
-        targetPrefix: "Target:",
-        modalEditTitle: "Edit Self-Learning Item",
-        modalCreateTitle: "New Self-Learning Item",
-        fieldTopic: "Skill / Technical Topic",
-        topicPlaceholder: "e.g. Next.js App Router, Docker, Go",
-        fieldGoal: "Concrete Objective / Milestone",
-        goalPlaceholder: "e.g. Ship 1 production-ready REST API",
-        fieldReason: "Strategic Motivation / Why",
-        reasonPlaceholder: "e.g. Required for high-impact internship",
-        fieldStatus: "Status",
-        fieldProgress: (pct) => `Progress (${pct}%)`,
-        fieldResources: "Learning Resources / Documentation",
-        resourcesPlaceholder: "e.g. Official Docs, Course, Technical Book",
-        fieldStartDate: "Start Date",
-        fieldTargetDate: "Target Completion Date",
-        fieldNotes: "Additional Notes & Insights",
-        saveBtn: "Save Learning Item",
-        deleteTitle: "Delete Self-Learning Item",
-        deleteDesc: "This skill item will be removed from your learning target list.",
-        deleteBtn: "Yes, Delete Item",
-        toastUpdateErr: "Failed to update learning item",
-        toastUpdated: "Skill item updated.",
-        toastAddErr: "Failed to create learning item",
-        toastAdded: "Skill item added.",
-        toastDeleteErr: "Failed to delete item",
-        toastDeleted: "Skill item deleted.",
-      },
       portfolio: {
         intro: "Curated collection of flagship projects spotlighted for internship applications and professional career showcases.",
         filterReady: "Status: Showcase Ready",

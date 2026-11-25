@@ -29,8 +29,7 @@ import type {
 } from "@/lib/types";
 import { sanitizeUrl } from "@/lib/utils";
 import { formatLocalDateKey } from "@/lib/date";
-import { Plus, Pencil, Trash2, Link as LinkIcon, X, FolderKanban, GraduationCap, Star } from "lucide-react";
-import SelfLearningTab from "./components/SelfLearningTab";
+import { Plus, Pencil, Trash2, Link as LinkIcon, X, FolderKanban, Star } from "lucide-react";
 import PortfolioShowcaseTab from "./components/PortfolioShowcaseTab";
 
 const STATUS_META: {
@@ -52,7 +51,6 @@ const emptyForm = {
   status: "idea" as ProjectStatus,
   start_date: "",
   target_date: "",
-  related_skill: "",
   related_course: "",
   link: "",
   notes: "",
@@ -72,16 +70,16 @@ function ProjectsContent() {
   const supabase = createClient();
   const toast = useToast();
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get("tab") as "projects" | "learning" | "portfolio") || "projects";
+  const initialTab = searchParams.get("tab") === "portfolio" ? "portfolio" : "projects";
 
   const { currentSemesterId } = useSemesters();
   const { lang, t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"projects" | "learning" | "portfolio">(initialTab);
+  const [activeTab, setActiveTab] = useState<"projects" | "portfolio">(initialTab);
   const [confirmDeleteProjectId, setConfirmDeleteProjectId] = useState<string | null>(null);
 
   useEffect(() => {
-    const tabParam = searchParams.get("tab") as "projects" | "learning" | "portfolio";
-    if (tabParam && (tabParam === "projects" || tabParam === "learning" || tabParam === "portfolio")) {
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "projects" || tabParam === "portfolio") {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
@@ -200,7 +198,6 @@ function ProjectsContent() {
       status: project.status,
       start_date: project.start_date ?? "",
       target_date: project.target_date ?? "",
-      related_skill: project.related_skill ?? "",
       related_course: resolvedCourse,
       link: project.link ?? "",
       notes: project.notes ?? "",
@@ -229,7 +226,6 @@ function ProjectsContent() {
       status: form.status,
       start_date: form.start_date || null,
       target_date: form.target_date || null,
-      related_skill: form.related_skill || null,
       related_course: form.related_course || null,
       link: form.link || null,
       notes: form.notes || null,
@@ -340,11 +336,11 @@ function ProjectsContent() {
         )}
       </div>
 
-      {/* Tab Switcher: 3 Full Columns on Mobile, Flex on Desktop */}
-      <div className="grid grid-cols-3 sm:flex sm:w-fit rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
+      {/* Tab Switcher: 2 Columns on Mobile, Flex on Desktop */}
+      <div className="grid grid-cols-2 sm:flex sm:w-fit rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
         <button
           onClick={() => setActiveTab("projects")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate cursor-pointer ${
             activeTab === "projects"
               ? "bg-blue-600 text-white font-semibold shadow-xs"
               : "text-slate-400 hover:text-slate-100"
@@ -355,20 +351,8 @@ function ProjectsContent() {
           <span className="hidden sm:inline">{t.projects.tabProjectsFull}</span>
         </button>
         <button
-          onClick={() => setActiveTab("learning")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
-            activeTab === "learning"
-              ? "bg-blue-600 text-white font-semibold shadow-xs"
-              : "text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <GraduationCap size={14} className="shrink-0" />
-          <span className="sm:hidden">{t.projects.tabSkillsShort}</span>
-          <span className="hidden sm:inline">{t.projects.tabSkillsFull}</span>
-        </button>
-        <button
           onClick={() => setActiveTab("portfolio")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate ${
+          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate cursor-pointer ${
             activeTab === "portfolio"
               ? "bg-blue-600 text-white font-semibold shadow-xs"
               : "text-slate-400 hover:text-slate-100"
@@ -380,7 +364,6 @@ function ProjectsContent() {
         </button>
       </div>
 
-      {activeTab === "learning" && <SelfLearningTab />}
       {activeTab === "portfolio" && <PortfolioShowcaseTab />}
 
       {activeTab === "projects" && (
@@ -455,6 +438,10 @@ function ProjectsContent() {
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 min-w-0">
                       <Badge color={status.color}>{t.projects.statuses[status.id]}</Badge>
+
+                      {project.related_course && (
+                        <Badge color="zinc">{project.related_course}</Badge>
+                      )}
 
                       {project.portfolio_status !== "no" && (
                         <Badge
@@ -534,6 +521,10 @@ function ProjectsContent() {
                     >
                       {t.projects.statuses[selectedProject.status] ?? selectedProject.status}
                     </Badge>
+
+                    {selectedProject.related_course && (
+                      <Badge color="zinc">{selectedProject.related_course}</Badge>
+                    )}
 
                     {selectedProject.category && (
                       <span className="text-xs text-slate-400">
@@ -754,16 +745,6 @@ function ProjectsContent() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label={t.projects.fieldRelatedSkill}>
-                  <Input
-                    value={form.related_skill}
-                    onChange={(e) =>
-                      setForm({ ...form, related_skill: e.target.value })
-                    }
-                    placeholder={t.projects.skillPlaceholder}
-                  />
-                </Field>
-
                 {/* Strict Course Picker from courses catalog */}
                 <Field label={t.projects.fieldRelatedCourse}>
                   <Select
@@ -791,6 +772,22 @@ function ProjectsContent() {
                       )}
                   </Select>
                 </Field>
+
+                <Field label={t.projects.fieldPortfolioShowcase}>
+                  <Select
+                    value={form.portfolio_status}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        portfolio_status: e.target.value as PortfolioStatus,
+                      })
+                    }
+                  >
+                    <option value="no">{t.projects.portfolioNo}</option>
+                    <option value="maybe">{t.projects.portfolioMaybe}</option>
+                    <option value="yes">{t.projects.portfolioYes}</option>
+                  </Select>
+                </Field>
               </div>
 
               <Field label={t.projects.fieldRepoUrl}>
@@ -811,22 +808,6 @@ function ProjectsContent() {
                     setForm({ ...form, notes: e.target.value })
                   }
                 />
-              </Field>
-
-              <Field label={t.projects.fieldPortfolioShowcase}>
-                <Select
-                  value={form.portfolio_status}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      portfolio_status: e.target.value as PortfolioStatus,
-                    })
-                  }
-                >
-                  <option value="no">{t.projects.portfolioNo}</option>
-                  <option value="maybe">{t.projects.portfolioMaybe}</option>
-                  <option value="yes">{t.projects.portfolioYes}</option>
-                </Select>
               </Field>
 
               <div className="flex justify-between pt-2">
