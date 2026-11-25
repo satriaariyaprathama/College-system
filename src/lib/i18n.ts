@@ -17,6 +17,9 @@ export interface I18nDictionary {
     minutesShort: string;
     noDeadline: string;
     languageSwitch: string;
+    languageLabel: string;
+    activeTermLabel: string;
+    navSectionLabel: string;
     settings: string;
     logout: string;
     menuAndPortals: string;
@@ -435,6 +438,9 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       minutesShort: "mnt",
       noDeadline: "Tanpa tenggat",
       languageSwitch: "Pilih Bahasa",
+      languageLabel: "Bahasa",
+      activeTermLabel: "Semester Aktif",
+      navSectionLabel: "Menu Utama",
       settings: "Pengaturan",
       logout: "Keluar",
       menuAndPortals: "Menu & Portal UAD",
@@ -899,6 +905,9 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       minutesShort: "min",
       noDeadline: "No deadline",
       languageSwitch: "Switch Language",
+      languageLabel: "Language",
+      activeTermLabel: "Active Term",
+      navSectionLabel: "Navigation",
       settings: "Settings",
       logout: "Logout",
       menuAndPortals: "Menu & Portals",

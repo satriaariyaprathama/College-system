@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   Compass,
+  Globe,
 } from "lucide-react";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -45,7 +46,7 @@ function FlagId() {
   return (
     <svg
       viewBox="0 0 16 12"
-      className="h-3 w-4 shrink-0 overflow-hidden rounded-[2px] border border-slate-700/70"
+      className="h-2.5 w-3.5 shrink-0 overflow-hidden rounded-[2px] border border-slate-700/70"
       aria-hidden="true"
     >
       <rect width="16" height="6" fill="#DC2626" />
@@ -58,7 +59,7 @@ function FlagEn() {
   return (
     <svg
       viewBox="0 0 16 12"
-      className="h-3 w-4 shrink-0 overflow-hidden rounded-[2px] border border-slate-700/70"
+      className="h-2.5 w-3.5 shrink-0 overflow-hidden rounded-[2px] border border-slate-700/70"
       aria-hidden="true"
     >
       <rect width="16" height="12" fill="#012169" />
@@ -70,43 +71,50 @@ function FlagEn() {
   );
 }
 
-function LanguageSwitch() {
+function LanguageSwitchRow() {
   const { lang, setLang, t } = useLanguage();
 
   return (
-    <div
-      role="group"
-      aria-label={t.common.languageSwitch}
-      className="grid grid-cols-2 gap-1 rounded-lg border border-slate-800 bg-[#070B14] p-1 my-1"
-    >
-      <button
-        type="button"
-        onClick={() => setLang("id")}
-        data-testid="lang-switch-id"
-        aria-pressed={lang === "id"}
-        className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition cursor-pointer ${
-          lang === "id"
-            ? "bg-blue-600/20 text-blue-300 border border-blue-500/40 shadow-2xs"
-            : "text-slate-400 hover:text-slate-200 border border-transparent"
-        }`}
+    <div className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-slate-400">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <Globe size={16} className="shrink-0 text-slate-400" />
+        <span className="font-medium truncate">{t.common.languageLabel}</span>
+      </div>
+
+      <div
+        role="group"
+        aria-label={t.common.languageSwitch}
+        className="inline-flex items-center gap-0.5 rounded-md border border-slate-800 bg-[#070B14] p-0.5 shrink-0"
       >
-        <FlagId />
-        <span>ID</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => setLang("en")}
-        data-testid="lang-switch-en"
-        aria-pressed={lang === "en"}
-        className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition cursor-pointer ${
-          lang === "en"
-            ? "bg-blue-600/20 text-blue-300 border border-blue-500/40 shadow-2xs"
-            : "text-slate-400 hover:text-slate-200 border border-transparent"
-        }`}
-      >
-        <FlagEn />
-        <span>EN</span>
-      </button>
+        <button
+          type="button"
+          onClick={() => setLang("id")}
+          data-testid="lang-switch-id"
+          aria-pressed={lang === "id"}
+          className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+            lang === "id"
+              ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
+              : "text-slate-400 hover:text-slate-200 border border-transparent"
+          }`}
+        >
+          <FlagId />
+          <span>ID</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setLang("en")}
+          data-testid="lang-switch-en"
+          aria-pressed={lang === "en"}
+          className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+            lang === "en"
+              ? "bg-blue-600/25 text-blue-300 border border-blue-500/40"
+              : "text-slate-400 hover:text-slate-200 border border-transparent"
+          }`}
+        >
+          <FlagEn />
+          <span>EN</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -148,55 +156,73 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[#070B14] text-slate-100">
       {/* Desktop sidebar (Deep Oxford Navy #0B1120) */}
-      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:h-dvh md:overflow-y-auto border-r border-slate-800/80 bg-[#0B1120] px-3.5 py-5 select-none">
-        <div className="mb-4 px-2">
+      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:h-dvh md:overflow-y-auto border-r border-slate-800/80 bg-[#0B1120] px-3.5 py-4 select-none [scrollbar-width:thin] [scrollbar-color:#1e293b_transparent]">
+        {/* Brand Header */}
+        <div className="mb-3.5 px-1.5">
           <div className="flex items-center gap-2.5">
             <BrandLogo size={32} className="drop-shadow-sm" />
             <div className="min-w-0">
               <p className="text-sm font-bold tracking-tight text-white leading-none">
                 Kuliah Hub
               </p>
-              <p className="text-[10px] text-slate-400 font-medium mt-0.5 truncate">
+              <p className="text-[10px] text-slate-400 font-medium mt-1 truncate">
                 {t.nav.brandSubtitle}
               </p>
             </div>
           </div>
         </div>
 
-        <SemesterSelect
-          semesters={semesters}
-          value={currentSemesterId}
-          onChange={setCurrentSemesterId}
-          allSemestersLabel={t.common.allSemesters}
-        />
+        {/* Active Semester Context Selector */}
+        <div className="mb-4 rounded-xl border border-slate-800/80 bg-[#070B14]/75 p-2">
+          <p className="mb-1 px-1 text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+            {t.common.activeTermLabel}
+          </p>
+          <SemesterSelect
+            semesters={semesters}
+            value={currentSemesterId}
+            onChange={setCurrentSemesterId}
+            allSemestersLabel={t.common.allSemesters}
+          />
+        </div>
 
-        {/* Navigation Pillars */}
-        <nav className="mt-4 flex-1 space-y-1">
-          {mainNav.map((item) => {
-            const active =
-              pathname === item.href || pathname.startsWith(item.href + "/");
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
-                  active
-                    ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold shadow-2xs"
-                    : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
-                }`}
-              >
-                <Icon size={17} className={`shrink-0 ${active ? "text-blue-400" : "text-slate-400"}`} />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Primary Navigation Section */}
+        <div>
+          <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            {t.common.navSectionLabel}
+          </p>
+          <nav className="space-y-0.5">
+            {mainNav.map((item) => {
+              const active =
+                pathname === item.href || pathname.startsWith(item.href + "/");
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
+                    active
+                      ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold shadow-2xs"
+                      : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
+                  }`}
+                >
+                  {active && (
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-blue-400" />
+                  )}
+                  <Icon
+                    size={16}
+                    className={`shrink-0 ${active ? "text-blue-400" : "text-slate-400"}`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
 
-        {/* University Portals */}
-        <div className="border-t border-slate-800/80 pt-3 pb-2">
-          <div className="mb-1.5 flex items-center gap-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            <Compass size={12} />
+        {/* University Portals (Grouped naturally below navigation) */}
+        <div className="mt-4 border-t border-slate-800/70 pt-3.5">
+          <div className="mb-1.5 flex items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            <Compass size={11} />
             <span>{t.common.universityPortals}</span>
           </div>
           <div className="space-y-0.5">
@@ -206,38 +232,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={link.href}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
+                className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
               >
                 <span>{link.label}</span>
-                <ExternalLink size={12} className="text-slate-600" />
+                <ExternalLink size={11} className="text-slate-600" />
               </a>
             ))}
           </div>
         </div>
 
-        {/* Settings, Language Switch & Logout */}
-        <div className="space-y-1 border-t border-slate-800/80 pt-2">
+        {/* Flexible Spacer */}
+        <div className="flex-1 min-h-4" />
+
+        {/* Bottom Preferences & Account Dock */}
+        <div className="border-t border-slate-800/80 pt-2.5 space-y-0.5">
           <Link
             href="/settings"
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
+            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
               pathname === "/settings"
                 ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold"
                 : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
             }`}
           >
             <Settings size={16} />
-            {t.common.settings}
+            <span>{t.common.settings}</span>
           </Link>
 
-          <LanguageSwitch />
+          <LanguageSwitchRow />
 
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-rose-400 transition hover:bg-rose-950/40 hover:text-rose-300 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer"
-          >
-            <LogOut size={16} />
-            {t.common.logout}
-          </button>
+          <div className="pt-1 mt-1 border-t border-slate-800/60">
+            <button
+              onClick={handleLogout}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-rose-400 transition hover:bg-rose-950/40 hover:text-rose-300 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer"
+            >
+              <LogOut size={16} />
+              <span>{t.common.logout}</span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -324,29 +355,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="border-t border-slate-800/80 pt-3 space-y-1.5">
+            <div className="border-t border-slate-800/80 pt-3 space-y-1">
               <Link
                 href="/settings"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition outline-none focus:outline-none ${
+                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition outline-none focus:outline-none ${
                   pathname === "/settings"
                     ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold"
                     : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
                 }`}
               >
-                <Settings size={17} />
-                {t.common.settings}
+                <Settings size={16} />
+                <span>{t.common.settings}</span>
               </Link>
 
-              <LanguageSwitch />
+              <LanguageSwitchRow />
 
-              <button
-                onClick={handleLogout}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition outline-none focus:outline-none cursor-pointer"
-              >
-                <LogOut size={17} />
-                {t.common.logout}
-              </button>
+              <div className="pt-1 mt-1 border-t border-slate-800/60">
+                <button
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition outline-none focus:outline-none cursor-pointer"
+                >
+                  <LogOut size={16} />
+                  <span>{t.common.logout}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -406,7 +439,7 @@ function SemesterSelect({
     <select
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value || null)}
-      className="w-full rounded-lg border border-slate-800 bg-[#070B14] px-2.5 py-1.5 text-xs font-medium text-slate-200 shadow-2xs focus:border-blue-500 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
+      className="w-full rounded-lg border border-slate-800/90 bg-[#0B1120] px-2 py-1.5 text-xs font-medium text-slate-200 shadow-2xs focus:border-blue-500 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer"
     >
       <option value="">{allSemestersLabel}</option>
       {semesters.map((s) => (
