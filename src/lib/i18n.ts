@@ -765,6 +765,8 @@ export interface I18nDictionary {
       toastCompassSaved: string;
       toastSaveReviewErr: string;
       toastReviewSaved: string;
+      toastSimSaved: string;
+      toastSimSaveErr: string;
     };
     calendar: {
       prevMonthAria: string;
@@ -1714,6 +1716,8 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         toastCompassSaved: "Kompas Semester tersimpan.",
         toastSaveReviewErr: "Gagal menyimpan Evaluasi Semester",
         toastReviewSaved: "Evaluasi Semester tersimpan.",
+        toastSimSaved: "Target SKS & IPK berhasil disimpan dan disinkronkan.",
+        toastSimSaveErr: "Gagal menyinkronkan target ke cloud",
       },
       calendar: {
         prevMonthAria: "Bulan sebelumnya",
@@ -2671,6 +2675,8 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         toastCompassSaved: "Semester Compass saved.",
         toastSaveReviewErr: "Failed to save Semester Review",
         toastReviewSaved: "Semester Review saved.",
+        toastSimSaved: "Target Credits & GPA saved and synced successfully.",
+        toastSimSaveErr: "Failed to sync target to cloud",
       },
       calendar: {
         prevMonthAria: "Previous month",

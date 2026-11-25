@@ -14,6 +14,9 @@ import {
   evaluateSksWorkload,
   resolveSemesterTargetGpa,
   DEFAULT_SEMESTER_SKS,
+  getRoadmapConfig,
+  fetchSyncedRoadmapConfig,
+  persistRoadmapConfig,
 } from "@/lib/gpa";
 import {
   Pencil,
@@ -120,21 +123,19 @@ export default function SemesterReviewTab() {
 
     if (user) {
       setUserId(user.id);
-      // Load saved simulator roadmap SKS from localStorage
-      try {
-        const saved = localStorage.getItem(`kh_roadmap_sks_${user.id}`);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && typeof parsed === "object") {
-            setCustomSks((prev) => ({ ...prev, ...parsed.sks }));
-            if (parsed.ipk) {
-              setCustomTargetIpk(parsed.ipk);
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load local roadmap configuration:", err);
-      }
+      // 1. Baca localStorage terlebih dahulu untuk render cepat
+      const localRoadmap = getRoadmapConfig(user.id);
+      setCustomSks(localRoadmap.sks);
+      setCustomTargetIpk(localRoadmap.ipk);
+
+      // 2. Sinkronkan dari user.user_metadata?.graduation_roadmap (jika ada di cloud)
+      const syncedRoadmap = await fetchSyncedRoadmapConfig(
+        supabase,
+        user.id,
+        user.user_metadata?.graduation_roadmap
+      );
+      setCustomSks(syncedRoadmap.sks);
+      setCustomTargetIpk(syncedRoadmap.ipk);
     }
 
     let reviewQuery = supabase
@@ -226,7 +227,7 @@ export default function SemesterReviewTab() {
   }
 
   // Save simulator changes
-  function saveSimulator(e: React.FormEvent) {
+  async function saveSimulator(e: React.FormEvent) {
     e.preventDefault();
     const updatedSks = {
       ...customSks,
@@ -239,19 +240,30 @@ export default function SemesterReviewTab() {
 
     setCustomSks(updatedSks);
     setCustomTargetIpk(updatedIpk);
+    setSimulatorModalOpen(false);
 
-    if (userId) {
-      try {
-        localStorage.setItem(
-          `kh_roadmap_sks_${userId}`,
-          JSON.stringify({ sks: updatedSks, ipk: updatedIpk })
-        );
-      } catch (err) {
-        console.error("Failed to save roadmap config locally:", err);
+    let targetUserId = userId;
+    if (!targetUserId) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        targetUserId = user.id;
+        setUserId(user.id);
       }
     }
 
-    setSimulatorModalOpen(false);
+    if (targetUserId) {
+      const res = await persistRoadmapConfig(supabase, targetUserId, {
+        sks: updatedSks,
+        ipk: updatedIpk,
+      });
+      if (res.ok) {
+        toast.success(t.review.semester.toastSimSaved);
+      } else {
+        toast.error(`${t.review.semester.toastSimSaveErr}: ${res.error}`);
+      }
+    }
   }
 
   // Cumulative SKS calculation (via SSOT helper in src/lib/gpa.ts)

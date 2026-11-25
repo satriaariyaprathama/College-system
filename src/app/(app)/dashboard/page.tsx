@@ -23,6 +23,7 @@ import {
   resolveSemesterTargetGpa,
   DEFAULT_SEMESTER_SKS,
   getRoadmapConfig,
+  fetchSyncedRoadmapConfig,
 } from "@/lib/gpa";
 import { getCourseColor } from "@/lib/course-colors";
 import { getWibMondayKey, getWibSundayKey, parseDeadline } from "@/lib/date";
@@ -108,9 +109,17 @@ export default function DashboardPage() {
       return;
     }
 
-    const roadmapConfig = getRoadmapConfig(user.id);
-    setRoadmapSks(roadmapConfig.sks);
-    setRoadmapIpk(roadmapConfig.ipk);
+    const localRoadmap = getRoadmapConfig(user.id);
+    setRoadmapSks(localRoadmap.sks);
+    setRoadmapIpk(localRoadmap.ipk);
+
+    const syncedRoadmap = await fetchSyncedRoadmapConfig(
+      supabase,
+      user.id,
+      user.user_metadata?.graduation_roadmap
+    );
+    setRoadmapSks(syncedRoadmap.sks);
+    setRoadmapIpk(syncedRoadmap.ipk);
 
     const { data: profile } = await supabase
       .from("profiles")

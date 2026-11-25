@@ -1,5 +1,6 @@
 import type { Course } from "@/lib/types";
 import type { Lang } from "@/lib/i18n";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Official UAD Grading Scale (A=4.00, A-=3.67, B+=3.33, B=3.00, B-=2.67, C+=2.33, C=2.00, D=1.00, E=0.00).
@@ -247,13 +248,15 @@ export function calculateProjectedCumulativeGpa(
   };
 }
 
+export interface RoadmapConfig {
+  sks: Record<number, number>;
+  ipk: Record<number, string>;
+}
+
 /**
  * Reads user roadmap SKS and target IPK configuration from localStorage.
  */
-export function getRoadmapConfig(userId?: string): {
-  sks: Record<number, number>;
-  ipk: Record<number, string>;
-} {
+export function getRoadmapConfig(userId?: string): RoadmapConfig {
   if (typeof window === "undefined" || !userId) {
     return { sks: DEFAULT_SEMESTER_SKS, ipk: {} };
   }
@@ -286,5 +289,132 @@ export function saveRoadmapConfig(
     localStorage.setItem(`kh_roadmap_sks_${userId}`, JSON.stringify(config));
   } catch (err) {
     console.error("Failed to save roadmap config:", err);
+  }
+}
+
+/**
+ * Safely parses raw user_metadata.graduation_roadmap object into a typed RoadmapConfig.
+ */
+export function parseRoadmapMetadata(data: unknown): RoadmapConfig | null {
+  if (!data || typeof data !== "object") return null;
+  const raw = data as {
+    sks?: Record<string | number, unknown>;
+    ipk?: Record<string | number, unknown>;
+  };
+
+  const sks: Record<number, number> = { ...DEFAULT_SEMESTER_SKS };
+  let hasValidData = false;
+
+  if (raw.sks && typeof raw.sks === "object") {
+    for (const [k, v] of Object.entries(raw.sks)) {
+      const numKey = Number(k);
+      const val = Number(v);
+      if (!isNaN(numKey) && numKey >= 1 && numKey <= 8 && !isNaN(val) && val >= 0) {
+        sks[numKey] = val;
+        hasValidData = true;
+      }
+    }
+  }
+
+  const ipk: Record<number, string> = {};
+  if (raw.ipk && typeof raw.ipk === "object") {
+    for (const [k, v] of Object.entries(raw.ipk)) {
+      const numKey = Number(k);
+      if (!isNaN(numKey) && numKey >= 1 && numKey <= 8 && (typeof v === "string" || typeof v === "number")) {
+        const strVal = String(v).trim();
+        if (strVal) {
+          ipk[numKey] = strVal;
+          hasValidData = true;
+        }
+      }
+    }
+  }
+
+  if (!hasValidData) return null;
+  return { sks, ipk };
+}
+
+/**
+ * Reads user roadmap configuration from localStorage cache, then syncs with Supabase user_metadata.
+ * If cloud configuration exists, updates local cache and returns the synchronized config.
+ */
+export async function fetchSyncedRoadmapConfig(
+  supabase: SupabaseClient,
+  userId?: string,
+  initialMetadata?: unknown
+): Promise<RoadmapConfig> {
+  const localConfig = getRoadmapConfig(userId);
+  if (!userId) return localConfig;
+
+  try {
+    let cloudData = initialMetadata;
+    if (cloudData === undefined) {
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+      if (!error && user) {
+        cloudData = user.user_metadata?.graduation_roadmap;
+      }
+    }
+
+    const parsedCloud = parseRoadmapMetadata(cloudData);
+
+    if (parsedCloud) {
+      const syncedConfig: RoadmapConfig = {
+        sks: { ...DEFAULT_SEMESTER_SKS, ...localConfig.sks, ...parsedCloud.sks },
+        ipk: { ...localConfig.ipk, ...parsedCloud.ipk },
+      };
+      saveRoadmapConfig(userId, syncedConfig);
+      return syncedConfig;
+    } else if (
+      // If cloud has no roadmap yet, but local has customized IPK or non-default SKS, backfill to cloud
+      Object.keys(localConfig.ipk).length > 0 ||
+      Object.entries(localConfig.sks).some(([k, v]) => DEFAULT_SEMESTER_SKS[Number(k)] !== v)
+    ) {
+      persistRoadmapConfig(supabase, userId, localConfig).catch((err) => {
+        console.warn("Backfill roadmap config to Supabase failed:", err);
+      });
+    }
+  } catch (err) {
+    console.error("Failed to fetch synced roadmap config:", err);
+  }
+
+  return localConfig;
+}
+
+/**
+ * Persists user roadmap SKS and target IPK configuration to both localStorage (instant cache)
+ * and Supabase auth user_metadata (cross-device sync).
+ */
+export async function persistRoadmapConfig(
+  supabase: SupabaseClient,
+  userId: string,
+  config: { sks: Record<number, number>; ipk?: Record<number, string> }
+): Promise<{ ok: boolean; error?: string }> {
+  // 1. Instant local cache persistence
+  saveRoadmapConfig(userId, config);
+
+  // 2. Cloud sync via Supabase user_metadata
+  try {
+    const { error } = await supabase.auth.updateUser({
+      data: {
+        graduation_roadmap: {
+          sks: config.sks,
+          ipk: config.ipk ?? {},
+        },
+      },
+    });
+
+    if (error) {
+      console.error("Failed to persist roadmap config to Supabase:", error);
+      return { ok: false, error: error.message };
+    }
+
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unknown error";
+    console.error("Failed to persist roadmap config to Supabase:", err);
+    return { ok: false, error: msg };
   }
 }
