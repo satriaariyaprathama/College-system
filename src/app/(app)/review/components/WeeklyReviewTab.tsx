@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
-import { Button, Card, Field, Modal, Textarea } from "@/components/ui";
+import { Button, Card, Field, Modal, Textarea, useToast } from "@/components/ui";
 import type { WeeklyReview } from "@/lib/types";
 import { getMondayOfWeek } from "@/lib/date";
 import { format } from "date-fns";
@@ -37,6 +37,7 @@ const emptyWeekly = {
 
 export default function WeeklyReviewTab() {
   const supabase = createClient();
+  const toast = useToast();
   const { currentSemesterId } = useSemesters();
   const [items, setItems] = useState<WeeklyReview[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,8 +70,7 @@ export default function WeeklyReviewTab() {
     const { data, error } = await query;
 
     if (error) {
-      console.error("Failed to load Weekly Review:", error);
-      alert(`Failed to load Weekly Review: ${error.message}`);
+      toast.error(`Gagal memuat Weekly Review: ${error.message}`);
       setItems([]);
     } else {
       setItems((data as WeeklyReview[]) ?? []);
@@ -127,7 +127,7 @@ export default function WeeklyReviewTab() {
   async function savePlan(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Please select an active semester in the header.");
+      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
       return;
     }
 
@@ -137,7 +137,7 @@ export default function WeeklyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -163,9 +163,11 @@ export default function WeeklyReviewTab() {
     });
 
     if (error) {
-      alert(`Failed to save Weekly Plan: ${error.message}`);
+      toast.error(`Gagal menyimpan Weekly Plan: ${error.message}`);
       return;
     }
+
+    toast.success("Weekly Plan tersimpan.");
 
     setPlanModalOpen(false);
     await load();
@@ -174,7 +176,7 @@ export default function WeeklyReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Please select an active semester in the header.");
+      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
       return;
     }
 
@@ -184,7 +186,7 @@ export default function WeeklyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -210,9 +212,11 @@ export default function WeeklyReviewTab() {
     });
 
     if (error) {
-      alert(`Failed to save Weekly Review: ${error.message}`);
+      toast.error(`Gagal menyimpan Weekly Review: ${error.message}`);
       return;
     }
+
+    toast.success("Weekly Review tersimpan.");
 
     setReviewModalOpen(false);
     await load();
@@ -521,7 +525,7 @@ export default function WeeklyReviewTab() {
         title="Weekly Strategic Plan (Early Week Targets)"
       >
         <form onSubmit={savePlan} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <div className="rounded-lg bg-indigo-50 p-2.5 text-xs text-indigo-900 border border-indigo-100">
+          <div className="rounded-lg bg-blue-950/40 p-2.5 text-xs text-blue-200 border border-blue-500/30">
             Define 3 core priorities and impending deadlines early in the week to structure your study schedule with executive focus.
           </div>
 
@@ -570,7 +574,7 @@ export default function WeeklyReviewTab() {
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <Button
               type="button"
               variant="secondary"
@@ -594,7 +598,7 @@ export default function WeeklyReviewTab() {
         title="Weekly Retrospective (Outcomes Evaluation)"
       >
         <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <div className="rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-900 border border-emerald-100">
+          <div className="rounded-lg bg-emerald-950/40 p-2.5 text-xs text-emerald-200 border border-emerald-500/30">
             Reflect on week-ending outcomes: mastery achieved, conceptual roadblocks, and honest self-critique.
           </div>
 
@@ -643,7 +647,7 @@ export default function WeeklyReviewTab() {
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <Button
               type="button"
               variant="secondary"

@@ -4,7 +4,18 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmModal,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  useToast,
+} from "@/components/ui";
 import { Plus, Pencil, Trash2, Star } from "lucide-react";
 
 const emptyForm = {
@@ -20,10 +31,12 @@ const emptyForm = {
 export default function SettingsPage() {
   const router = useRouter();
   const supabase = createClient();
+  const toast = useToast();
   const { semesters, refresh, setCurrentSemesterId } = useSemesters();
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [email, setEmail] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
@@ -65,7 +78,7 @@ export default function SettingsPage() {
         .update({ is_current: false })
         .neq("id", form.id || "00000000-0000-0000-0000-000000000000");
       if (resetCurrentError) {
-        alert(`Failed to reset active semester status: ${resetCurrentError.message}`);
+        toast.error(`Gagal mereset status semester aktif: ${resetCurrentError.message}`);
         return;
       }
     }
@@ -73,32 +86,34 @@ export default function SettingsPage() {
     if (form.id) {
       const { error } = await supabase.from("semesters").update(payload).eq("id", form.id);
       if (error) {
-        alert(`Failed to update semester: ${error.message}`);
+        toast.error(`Gagal memperbarui semester: ${error.message}`);
         return;
       }
+      toast.success("Data semester diperbarui.");
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert("Session expired. Please log in again.");
+        toast.error("Sesi berakhir. Silakan masuk kembali.");
         return;
       }
       const { error } = await supabase.from("semesters").insert({ ...payload, user_id: user.id });
       if (error) {
-        alert(`Failed to add semester: ${error.message}`);
+        toast.error(`Gagal menambah semester: ${error.message}`);
         return;
       }
+      toast.success("Semester baru ditambahkan.");
     }
     setModalOpen(false);
     refresh();
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this semester? Associated data (tasks, notes, courses) will be preserved but unlinked from this semester.")) return;
     const { error } = await supabase.from("semesters").delete().eq("id", id);
     if (error) {
-      alert(`Failed to delete semester: ${error.message}`);
+      toast.error(`Gagal menghapus semester: ${error.message}`);
       return;
     }
+    toast.success("Semester dihapus.");
     refresh();
   }
 
@@ -111,12 +126,12 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings & System Configuration"
-        description="Manage active user account and multi-semester roadmap catalog."
+        description="Kelola akun mahasiswa dan katalog semester aktif."
       />
 
       <Card className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">User Account</p>
-        <p className="mt-1 text-sm font-medium text-slate-800">{email || "Authenticated Student"}</p>
+        <p className="mt-1 text-sm font-medium text-slate-100">{email || "Authenticated Student"}</p>
         <Button variant="secondary" className="mt-3" onClick={handleLogout}>
           Logout
         </Button>
@@ -124,8 +139,8 @@ export default function SettingsPage() {
 
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">Semester Catalog</h2>
-          <p className="text-xs text-slate-500">Configure academic semesters and timeline bounds.</p>
+          <h2 className="text-sm font-bold text-slate-100">Semester Catalog</h2>
+          <p className="text-xs text-slate-400">Konfigurasi semester akademik dan rentang tanggal perkuliahan.</p>
         </div>
         <Button onClick={openCreate}>
           <Plus size={15} /> Add Semester
@@ -151,6 +166,7 @@ export default function SettingsPage() {
               <button
                 onClick={() => {
                   setCurrentSemesterId(s.id);
+                  toast.info(`Beralih ke ${s.label || `Semester ${s.semester_number}`}.`);
                 }}
                 className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition cursor-pointer px-2 py-1"
               >
@@ -164,7 +180,7 @@ export default function SettingsPage() {
                 <Pencil size={15} />
               </button>
               <button
-                onClick={() => remove(s.id)}
+                onClick={() => setConfirmDeleteId(s.id)}
                 className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
                 title="Delete Semester"
               >
@@ -174,7 +190,7 @@ export default function SettingsPage() {
           </Card>
         ))}
         {semesters.length === 0 && (
-          <EmptyState text="No semesters recorded yet. Add your initial semester roadmap, e.g. &quot;2026/2027 — Semester 1&quot;." />
+          <EmptyState text='Belum ada semester tercatat. Tambahkan semester awal Anda, mis. "2026/2027 — Semester 1".' />
         )}
       </div>
 
@@ -204,7 +220,7 @@ export default function SettingsPage() {
             <Input
               value={form.label}
               onChange={(e) => setForm({ ...form, label: e.target.value })}
-              placeholder="e.g. Semester 1 - Odd"
+              placeholder="e.g. Semester 1 - Ganjil"
             />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -232,6 +248,17 @@ export default function SettingsPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+        title="Hapus Semester"
+        description="Hapus semester ini? Data terkait (tugas, catatan, mata kuliah) akan dilepaskan tautannya dari semester ini."
+        confirmLabel="Ya, Hapus Semester"
+        onConfirm={async () => {
+          if (confirmDeleteId) await remove(confirmDeleteId);
+        }}
+      />
     </div>
   );
 }

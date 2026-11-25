@@ -5,6 +5,7 @@ export type SubmissionState = "not_started" | "drafting" | "ready_to_upload" | "
 export type LearningStatus = "planned" | "learning" | "paused" | "completed";
 export type ProjectStatus = "idea" | "planned" | "in_progress" | "completed" | "archived";
 export type PortfolioStatus = "no" | "maybe" | "yes";
+export type StudySessionSource = "manual" | "activity_tracker";
 
 export interface Semester {
   id: string;
@@ -36,6 +37,21 @@ export interface Course {
   total_meetings: number;
   absent_count: number;
   target_grade: string | null;
+  weekly_study_target_hours?: number;
+  created_at: string;
+}
+
+export interface CourseStudySession {
+  id: string;
+  user_id: string;
+  course_id: string;
+  lecture_note_id: string | null;
+  study_date: string;
+  duration_minutes: number;
+  topic_covered: string;
+  notes: string | null;
+  is_unclear_resolved: boolean;
+  source: StudySessionSource;
   created_at: string;
 }
 

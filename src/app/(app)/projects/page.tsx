@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmModal,
   EmptyState,
   Field,
   Input,
@@ -15,6 +16,7 @@ import {
   PageHeader,
   Select,
   Textarea,
+  useToast,
 } from "@/components/ui";
 import type {
   Project,
@@ -59,7 +61,7 @@ const emptyForm = {
 
 export default function ProjectsPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-400 py-6">Loading Projects...</p>}>
+    <Suspense fallback={<p className="text-sm text-slate-400 py-6">Loading Projects...</p>}>
       <ProjectsContent />
     </Suspense>
   );
@@ -67,11 +69,13 @@ export default function ProjectsPage() {
 
 function ProjectsContent() {
   const supabase = createClient();
+  const toast = useToast();
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as "projects" | "learning" | "portfolio") || "projects";
 
   const { currentSemesterId } = useSemesters();
   const [activeTab, setActiveTab] = useState<"projects" | "learning" | "portfolio">(initialTab);
+  const [confirmDeleteProjectId, setConfirmDeleteProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     const tabParam = searchParams.get("tab") as "projects" | "learning" | "portfolio";
@@ -234,13 +238,14 @@ function ProjectsContent() {
     if (form.id) {
       const { error } = await supabase.from("projects").update(payload).eq("id", form.id);
       if (error) {
-        alert(`Failed to update project: ${error.message}`);
+        toast.error(`Gagal memperbarui proyek: ${error.message}`);
         return;
       }
+      toast.success("Proyek diperbarui.");
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert("Session expired. Please sign in again.");
+        toast.error("Sesi berakhir. Silakan login kembali.");
         return;
       }
 
@@ -250,9 +255,10 @@ function ProjectsContent() {
       });
 
       if (error) {
-        alert(`Failed to add project: ${error.message}`);
+        toast.error(`Gagal menambah proyek: ${error.message}`);
         return;
       }
+      toast.success("Proyek baru ditambahkan.");
     }
 
     setModalOpen(false);
@@ -266,7 +272,7 @@ function ProjectsContent() {
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      alert("Session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -278,10 +284,11 @@ function ProjectsContent() {
     });
 
     if (error) {
-      alert(`Failed to add update: ${error.message}`);
+      toast.error(`Gagal menambah log update: ${error.message}`);
       return;
     }
 
+    toast.success("Update proyek ditambahkan.");
     setUpdateContent("");
     await loadUpdates(selectedProject.id);
   }
@@ -289,7 +296,7 @@ function ProjectsContent() {
   async function deleteUpdate(id: string) {
     const { error } = await supabase.from("project_updates").delete().eq("id", id);
     if (error) {
-      alert(`Failed to delete update: ${error.message}`);
+      toast.error(`Gagal menghapus update: ${error.message}`);
       return;
     }
 
@@ -299,11 +306,9 @@ function ProjectsContent() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this project?")) return;
-
     const { error } = await supabase.from("projects").delete().eq("id", id);
     if (error) {
-      alert(`Failed to delete project: ${error.message}`);
+      toast.error(`Gagal menghapus proyek: ${error.message}`);
       return;
     }
 
@@ -312,6 +317,7 @@ function ProjectsContent() {
       setDetailOpen(false);
     }
 
+    toast.success("Proyek dihapus.");
     load();
   }
 
@@ -393,7 +399,7 @@ function ProjectsContent() {
           </div>
 
           {loading ? (
-            <p className="text-sm text-zinc-400">Loading projects...</p>
+            <p className="text-sm text-slate-400">Loading projects...</p>
           ) : filtered.length === 0 ? (
             <EmptyState text="No projects found." />
           ) : (
@@ -430,7 +436,7 @@ function ProjectsContent() {
                         </button>
 
                         <button
-                          onClick={() => remove(project.id)}
+                          onClick={() => setConfirmDeleteProjectId(project.id)}
                           className="text-slate-400 hover:text-rose-400 transition cursor-pointer"
                           title="Delete"
                         >
@@ -526,21 +532,21 @@ function ProjectsContent() {
                     </Badge>
 
                     {selectedProject.category && (
-                      <span className="text-xs text-zinc-500">
+                      <span className="text-xs text-slate-400">
                         {selectedProject.category}
                       </span>
                     )}
                   </div>
 
                   {selectedProject.description && (
-                    <p className="mt-2 text-sm text-zinc-600">
+                    <p className="mt-2 text-sm text-slate-300">
                       {selectedProject.description}
                     </p>
                   )}
                 </div>
 
                 <section>
-                  <h3 className="mb-2 text-sm font-semibold text-zinc-900">
+                  <h3 className="mb-2 text-sm font-semibold text-slate-100">
                     Related Tasks
                   </h3>
 
@@ -550,7 +556,7 @@ function ProjectsContent() {
 
                     if (related.length === 0) {
                       return (
-                        <p className="text-xs text-zinc-400">
+                        <p className="text-xs text-slate-400">
                           No tasks associated with this project yet.
                         </p>
                       );
@@ -558,7 +564,7 @@ function ProjectsContent() {
 
                     return (
                       <div>
-                        <div className="mb-2 text-xs text-zinc-500">
+                        <div className="mb-2 text-xs text-slate-400">
                           {progress.done} / {progress.total} tasks completed —{" "}
                           {progress.percent}%
                         </div>
@@ -567,13 +573,13 @@ function ProjectsContent() {
                           {related.map((task) => (
                             <div
                               key={task.id}
-                              className="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-2"
+                              className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2"
                             >
                               <span
                                 className={
                                   task.status === "done"
-                                    ? "text-xs text-zinc-400 line-through"
-                                    : "text-xs text-zinc-700"
+                                    ? "text-xs text-slate-500 line-through"
+                                    : "text-xs text-slate-200"
                                 }
                               >
                                 {task.title}
@@ -597,7 +603,7 @@ function ProjectsContent() {
                 </section>
 
                 <section>
-                  <h3 className="mb-2 text-sm font-semibold text-zinc-900">
+                  <h3 className="mb-2 text-sm font-semibold text-slate-100">
                     Project Update Log
                   </h3>
 
@@ -623,17 +629,17 @@ function ProjectsContent() {
 
                   <div className="mt-3 space-y-2">
                     {updates.length === 0 ? (
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-slate-400">
                         No project updates logged yet.
                       </p>
                     ) : (
                       updates.map((update) => (
                         <div
                           key={update.id}
-                          className="flex items-start justify-between gap-3 rounded-lg border border-zinc-100 px-3 py-2"
+                          className="flex items-start justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2"
                         >
                           <div>
-                            <p className="text-[11px] font-medium text-zinc-400">
+                            <p className="text-[11px] font-medium text-slate-400">
                               {new Date(
                                 update.update_date + "T00:00:00"
                               ).toLocaleDateString("en-US", {
@@ -643,14 +649,14 @@ function ProjectsContent() {
                               })}
                             </p>
 
-                            <p className="mt-0.5 text-xs text-zinc-700">
+                            <p className="mt-0.5 text-xs text-slate-200">
                               {update.content}
                             </p>
                           </div>
 
                           <button
                             onClick={() => deleteUpdate(update.id)}
-                            className="shrink-0 text-zinc-300 hover:text-red-500"
+                            className="shrink-0 text-slate-400 hover:text-rose-400 cursor-pointer"
                             title="Delete update"
                           >
                             <X size={14} />
@@ -828,8 +834,9 @@ function ProjectsContent() {
                     type="button"
                     variant="danger"
                     onClick={() => {
-                      remove(form.id!);
+                      const idToDelete = form.id!;
                       setModalOpen(false);
+                      setConfirmDeleteProjectId(idToDelete);
                     }}
                   >
                     <Trash2 size={14} /> Delete
@@ -844,6 +851,17 @@ function ProjectsContent() {
           </Modal>
         </>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteProjectId)}
+        onClose={() => setConfirmDeleteProjectId(null)}
+        title="Hapus Proyek"
+        description="Proyek dan riwayat update terkait akan dihapus permanen."
+        confirmLabel="Ya, Hapus Proyek"
+        onConfirm={async () => {
+          if (confirmDeleteProjectId) await remove(confirmDeleteProjectId);
+        }}
+      />
     </div>
   );
 }

@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
-import { Badge, Card, EmptyState } from "@/components/ui";
-import type { Task, Course, LectureNote, DpaGuidance, SubmissionState } from "@/lib/types";
-import { computeAcademicHeuristic } from "@/lib/heuristic";
+import { Badge, Button, Card, EmptyState, useToast } from "@/components/ui";
+import type {
+  Task,
+  Course,
+  LectureNote,
+  DpaGuidance,
+  SubmissionState,
+  CourseStudySession,
+} from "@/lib/types";
+import { computeAcademicHeuristic, evaluateUadAttendance } from "@/lib/heuristic";
 import {
   evaluateSksWorkload,
   calculateCoursesGpa,
@@ -14,6 +21,8 @@ import {
   DEFAULT_SEMESTER_SKS,
   getRoadmapConfig,
 } from "@/lib/gpa";
+import { getCourseColor } from "@/lib/course-colors";
+import { getWibMondayKey, getWibSundayKey, parseDeadline } from "@/lib/date";
 import { sanitizeUrl } from "@/lib/utils";
 import { addDays, subDays, format } from "date-fns";
 import { enUS } from "date-fns/locale";
@@ -21,6 +30,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  BookOpenCheck,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -30,23 +40,24 @@ import {
   ExternalLink,
   GraduationCap,
   MapPin,
+  MessageCircle,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 
-const SUBMISSION_OPTIONS: { id: SubmissionState; label: string; color: string }[] = [
-  { id: "not_started", label: "Not Started", color: "bg-slate-100 text-slate-700" },
-  { id: "drafting", label: "Drafting", color: "bg-blue-50 text-blue-700" },
-  { id: "ready_to_upload", label: "Ready to Upload", color: "bg-amber-50 text-amber-800 font-semibold" },
-  { id: "submitted", label: "Submitted ✓", color: "bg-emerald-50 text-emerald-800 font-semibold" },
+const SUBMISSION_OPTIONS: { id: SubmissionState; label: string }[] = [
+  { id: "not_started", label: "Not Started" },
+  { id: "drafting", label: "Drafting" },
+  { id: "ready_to_upload", label: "Ready to Upload" },
+  { id: "submitted", label: "Submitted ✓" },
 ];
 
 const DEFAULT_DPA_TOPICS = [
-  "Session 1: Initial Semester Academic Plan (KRS)",
-  "Session 2: Mid-Semester Progress Review (UTS)",
-  "Session 3: Final Evaluation & Next Semester Enrollment",
+  "Sesi 1: Perwalian KRS Awal Semester",
+  "Sesi 2: Evaluasi Tengah Semester (Pasca-UTS)",
+  "Sesi 3: Evaluasi Akhir Semester & Persiapan UAS/KRS",
 ];
 
 function getDatabaseDayOfWeek(date: Date): number {
@@ -56,19 +67,21 @@ function getDatabaseDayOfWeek(date: Date): number {
 
 export default function DashboardPage() {
   const supabase = createClient();
+  const toast = useToast();
   const { currentSemesterId, currentSemester } = useSemesters();
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [notes, setNotes] = useState<LectureNote[]>([]);
   const [dpaGuidances, setDpaGuidances] = useState<DpaGuidance[]>([]);
+  const [studySessions, setStudySessions] = useState<Pick<CourseStudySession, "course_id" | "duration_minutes">[]>([]);
   const [roadmapSks, setRoadmapSks] = useState<Record<number, number>>(DEFAULT_SEMESTER_SKS);
   const [roadmapIpk, setRoadmapIpk] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
   const [targetDate, setTargetDate] = useState<Date>(() => new Date());
 
-  async function loadDashboardData() {
+  const loadDashboardData = useCallback(async () => {
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
@@ -80,14 +93,11 @@ export default function DashboardPage() {
     setRoadmapSks(roadmapConfig.sks);
     setRoadmapIpk(roadmapConfig.ipk);
 
-    const { data: profile, error: profileErr } = await supabase
+    const { data: profile } = await supabase
       .from("profiles")
       .select("full_name")
       .eq("id", user.id)
       .single();
-    if (profileErr && profileErr.code !== "PGRST116") {
-      console.error("Failed to load user profile:", profileErr);
-    }
     setName(profile?.full_name?.split(" ")[0] ?? "");
 
     let taskQuery = supabase
@@ -114,36 +124,45 @@ export default function DashboardPage() {
       dpaQuery = dpaQuery.eq("semester_id", currentSemesterId);
     }
 
+    const weekStart = getWibMondayKey();
+    const weekEnd = getWibSundayKey();
+
     const [
       { data: t, error: tErr },
       { data: c, error: cErr },
       { data: n, error: nErr },
       { data: dpa, error: dpaErr },
+      { data: ss },
     ] = await Promise.all([
       taskQuery,
       courseQuery,
       noteQuery,
       dpaQuery,
+      supabase
+        .from("course_study_sessions")
+        .select("course_id, duration_minutes")
+        .gte("study_date", weekStart)
+        .lte("study_date", weekEnd),
     ]);
 
-    if (tErr) console.error("Failed to load dashboard tasks:", tErr);
-    if (cErr) console.error("Failed to load dashboard courses:", cErr);
-    if (nErr) console.error("Failed to load dashboard lecture notes:", nErr);
-    if (dpaErr) console.error("Failed to load DPA guidance:", dpaErr);
+    if (tErr) toast.error(`Gagal memuat tugas: ${tErr.message}`);
+    if (cErr) toast.error(`Gagal memuat matkul: ${cErr.message}`);
+    if (nErr) toast.error(`Gagal memuat catatan: ${nErr.message}`);
+    if (dpaErr) toast.error(`Gagal memuat bimbingan DPA: ${dpaErr.message}`);
 
     setTasks((t as Task[]) ?? []);
     setCourses((c as Course[]) ?? []);
     setNotes((n as LectureNote[]) ?? []);
     setDpaGuidances((dpa as DpaGuidance[]) ?? []);
+    setStudySessions((ss as Pick<CourseStudySession, "course_id" | "duration_minutes">[]) ?? []);
     setLoading(false);
-  }
-
-  useEffect(() => {
-    loadDashboardData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSemesterId]);
 
-  // Compute Heuristic based on snapshot date
+  useEffect(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
+
   const heuristic = useMemo(() => {
     return computeAcademicHeuristic({
       tasks,
@@ -154,36 +173,50 @@ export default function DashboardPage() {
     });
   }, [tasks, courses, notes, dpaGuidances, targetDate]);
 
-  // Critical tasks radar: overdue OR due within 48h OR elearning unsubmitted
   const criticalTasks = useMemo(() => {
+    const targetMs = targetDate.getTime();
     return tasks
       .filter((t) => {
         if (t.status === "done") return false;
-        if (!t.due_date) return false;
-        const due = new Date(t.due_date);
-        const isPast = due < targetDate;
-        const diffHours = (due.getTime() - targetDate.getTime()) / (1000 * 60 * 60);
-        const isNear = diffHours >= 0 && diffHours <= 48;
+        if (!t.due_date) return t.source === "elearning" && t.submission_state !== "submitted";
+        const due = parseDeadline(t.due_date);
+        const diffMs = due.getTime() - targetMs;
+        const isPast = diffMs < 0;
+        const isNear = diffMs >= 0 && diffMs <= 48 * 60 * 60 * 1000;
         const isElearningPending = t.source === "elearning" && t.submission_state !== "submitted";
         return isPast || isNear || isElearningPending;
       })
       .slice(0, 6);
   }, [tasks, targetDate]);
 
-  // Courses today
   const targetDay = getDatabaseDayOfWeek(targetDate);
   const classesToday = useMemo(() => {
     return courses.filter((c) => c.day_of_week === targetDay);
   }, [courses, targetDay]);
 
-  // Attendance danger / warnings
   const attendanceAlerts = useMemo(() => {
     return courses.filter((c) => {
-      const maxAbsent = Math.floor((c.total_meetings || 14) * 0.25);
-      const remaining = maxAbsent - (c.absent_count || 0);
-      return remaining <= 1;
+      const att = evaluateUadAttendance(c.absent_count, c.total_meetings);
+      return att.tier !== "safe";
     });
   }, [courses]);
+
+  const studyTelemetry = useMemo(() => {
+    const activeIds = new Set(courses.map((c) => c.id));
+    const targetMins = courses.reduce(
+      (acc, c) => acc + (c.weekly_study_target_hours ?? 2) * 60,
+      0
+    );
+    const loggedMins = studySessions
+      .filter((s) => activeIds.has(s.course_id))
+      .reduce((acc, s) => acc + (s.duration_minutes || 0), 0);
+    const pct = targetMins > 0 ? Math.min(100, Math.round((loggedMins / targetMins) * 100)) : 0;
+    return {
+      loggedHours: (Math.round((loggedMins / 60) * 10) / 10).toFixed(1),
+      targetHours: (Math.round((targetMins / 60) * 10) / 10).toFixed(1),
+      pct,
+    };
+  }, [courses, studySessions]);
 
   async function updateSubmissionState(taskId: string, submission_state: SubmissionState) {
     const { error } = await supabase
@@ -192,27 +225,29 @@ export default function DashboardPage() {
       .eq("id", taskId);
 
     if (error) {
-      alert(`Failed to update submission status: ${error.message}`);
+      toast.error(`Gagal memperbarui status pengumpulan: ${error.message}`);
       return;
     }
 
     setTasks((prev) =>
       prev.map((t) => (t.id === taskId ? { ...t, submission_state } : t))
     );
+    toast.success("Status pengumpulan LMS diperbarui.");
   }
 
   async function toggleTaskDone(taskId: string, currentStatus: string) {
     const nextStatus = currentStatus === "done" ? "inbox" : "done";
+    const completedAt = nextStatus === "done" ? new Date().toISOString() : null;
     const { error } = await supabase
       .from("tasks")
       .update({
         status: nextStatus,
-        completed_at: nextStatus === "done" ? new Date().toISOString() : null,
+        completed_at: completedAt,
       })
       .eq("id", taskId);
 
     if (error) {
-      alert(`Failed to update task status: ${error.message}`);
+      toast.error(`Gagal memperbarui status tugas: ${error.message}`);
       return;
     }
 
@@ -222,11 +257,12 @@ export default function DashboardPage() {
           ? {
               ...t,
               status: nextStatus as Task["status"],
-              completed_at: nextStatus === "done" ? new Date().toISOString() : null,
+              completed_at: completedAt,
             }
           : t
       )
     );
+    toast.success(nextStatus === "done" ? "Tugas ditandai selesai!" : "Tugas dibuka kembali.");
   }
 
   async function toggleDpaMeeting(meetingNumber: number, currentCompleted: boolean) {
@@ -245,7 +281,7 @@ export default function DashboardPage() {
         .eq("id", existing.id);
 
       if (error) {
-        alert(`Failed to update DPA guidance: ${error.message}`);
+        toast.error(`Gagal memperbarui bimbingan DPA: ${error.message}`);
         return;
       }
 
@@ -267,7 +303,7 @@ export default function DashboardPage() {
         .single();
 
       if (error) {
-        alert(`Failed to save DPA milestone: ${error.message}`);
+        toast.error(`Gagal menyimpan milestone DPA: ${error.message}`);
         return;
       }
 
@@ -275,17 +311,17 @@ export default function DashboardPage() {
         setDpaGuidances((prev) => [...prev, data as DpaGuidance]);
       }
     }
+    toast.success("Status bimbingan DPA diperbarui.");
   }
 
   const activeSmtNumber = currentSemester?.semester_number ?? 1;
   const hasActiveCourses = courses.length > 0;
-  const displayedSks = hasActiveCourses
-    ? heuristic.metrics.totalActiveSks
-    : (roadmapSks[activeSmtNumber] || DEFAULT_SEMESTER_SKS[activeSmtNumber] || 20);
+  const actualActiveSks = hasActiveCourses ? heuristic.metrics.totalActiveSks : 0;
+  const plannedTargetSks = roadmapSks[activeSmtNumber] || DEFAULT_SEMESTER_SKS[activeSmtNumber] || 20;
 
-  const workloadRisk = evaluateSksWorkload(displayedSks, activeSmtNumber);
+  const workloadRisk = evaluateSksWorkload(actualActiveSks, activeSmtNumber);
   const coursesGpa = calculateCoursesGpa(courses);
-  const cumulativeSks = calculateCumulativeSks(activeSmtNumber, hasActiveCourses ? displayedSks : 0, roadmapSks);
+  const cumulativeSks = calculateCumulativeSks(activeSmtNumber, actualActiveSks, roadmapSks, true);
   const gradProgressPct = Math.min(100, Math.round((cumulativeSks / 144) * 100));
 
   const isToday =
@@ -296,19 +332,20 @@ export default function DashboardPage() {
       {/* Top Header & Flight Deck Badge */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-950/70 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-500/30">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
               Live Flight Deck
             </span>
             <span className="text-xs text-slate-400">
+              S1 Sistem Informasi · Universitas Ahmad Dahlan ·{" "}
               {currentSemester
                 ? `${currentSemester.academic_year} · Semester ${currentSemester.semester_number}`
                 : "All Semesters"}
             </span>
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-100 mt-1">
-            {name ? `Welcome back, ${name}` : "Academic Command Center"}
+            {name ? `Selamat datang kembali, ${name}` : "Academic Command Center"}
           </h1>
         </div>
 
@@ -317,7 +354,7 @@ export default function DashboardPage() {
           <button
             onClick={() => setTargetDate((prev) => subDays(prev, 1))}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition cursor-pointer"
-            title="Previous Day"
+            title="Hari Sebelumnya"
             aria-label="Previous Day"
           >
             <ChevronLeft size={16} />
@@ -336,7 +373,7 @@ export default function DashboardPage() {
             <button
               onClick={() => setTargetDate((prev) => addDays(prev, 1))}
               className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition cursor-pointer"
-              title="Next Day"
+              title="Hari Berikutnya"
               aria-label="Next Day"
             >
               <ChevronRight size={16} />
@@ -346,7 +383,7 @@ export default function DashboardPage() {
               <button
                 onClick={() => setTargetDate(new Date())}
                 className="ml-1 flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700 transition cursor-pointer"
-                title="Reset to Today"
+                title="Kembali ke Hari Ini"
               >
                 <RotateCcw size={11} />
                 Today
@@ -357,14 +394,12 @@ export default function DashboardPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-400 py-12 text-center">Preparing academic telemetry...</p>
+        <p className="text-sm text-slate-400 py-12 text-center">Menyiapkan telemetri akademik...</p>
       ) : (
         <>
-          {/* ============================================================== */}
-          {/* BLOK 1 — TOP TELEMETRY & DAILY RADAR GRID (8 Col Left + 4 Col Right) */}
-          {/* ============================================================== */}
+          {/* BLOK 1 — TOP TELEMETRY & DAILY RADAR GRID */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
-            {/* Kolom Kiri (8 col): Academic Health Telemetry */}
+            {/* Left 8 col: Academic Health Telemetry */}
             <div className="lg:col-span-8 flex flex-col">
               <Card className="!p-5 h-full flex flex-col justify-between bg-gradient-to-br from-[#0F172A] via-[#0F172A] to-[#131C31] border-slate-800 shadow-xs">
                 <div>
@@ -379,13 +414,12 @@ export default function DashboardPage() {
                             Academic Health Telemetry (Heuristic Engine)
                           </h2>
                           <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                            Real-time analysis of 75% attendance threshold, deadline precision, and academic pacing.
+                            Analisis real-time ambang batas presensi 75% UAD, presisi deadline E-Learning, dan ritme belajar.
                           </p>
                         </div>
                       </div>
                     </div>
 
-                    {/* Responsive Score Display: Full-width structured bar on Mobile, Right-aligned KPI on Desktop */}
                     <div className="flex items-center justify-between sm:flex-col sm:items-end sm:justify-start rounded-xl sm:rounded-none bg-slate-900/90 sm:bg-transparent border border-slate-800 sm:border-0 px-3.5 py-2.5 sm:p-0 shrink-0">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 sm:hidden">
                         Health Score
@@ -414,8 +448,8 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* Diagnosis & Prescriptive Action Plan */}
-                  <div className="mt-4 rounded-xl border border-blue-900/60 bg-blue-950/30 p-3.5 shadow-2xs">
+                  {/* Prescriptive Action Plan */}
+                  <div className="mt-4 rounded-xl border border-blue-500/30 bg-blue-950/30 p-3.5 shadow-2xs">
                     <div className="flex items-start gap-2.5">
                       <Compass className="text-blue-400 shrink-0 mt-0.5" size={17} />
                       <div>
@@ -429,7 +463,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* Evidence Telemetry */}
+                  {/* Evidence Telemetry (Dark-Native High Contrast Surfaces) */}
                   <div className="mt-4">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
                       Telemetry Evidence ({heuristic.evidence.length} Records):
@@ -440,26 +474,26 @@ export default function DashboardPage() {
                           key={idx}
                           className={`rounded-lg border p-2.5 text-xs transition ${
                             ev.severity === "danger"
-                              ? "border-rose-200 bg-rose-50/70 text-rose-900"
+                              ? "border-rose-500/35 bg-rose-950/35 text-rose-100"
                               : ev.severity === "warning"
-                              ? "border-amber-200 bg-amber-50/70 text-amber-900"
-                              : "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                              ? "border-amber-500/35 bg-amber-950/30 text-amber-100"
+                              : "border-emerald-500/35 bg-emerald-950/30 text-emerald-100"
                           }`}
                         >
                           <div className="flex items-center gap-1.5 font-bold text-[11px] mb-0.5">
-                            {ev.severity === "danger" && <AlertCircle size={13} className="text-rose-600" />}
-                            {ev.severity === "warning" && <AlertTriangle size={13} className="text-amber-600" />}
-                            {ev.severity === "positive" && <CheckCircle2 size={13} className="text-emerald-600" />}
+                            {ev.severity === "danger" && <AlertCircle size={13} className="text-rose-400 shrink-0" />}
+                            {ev.severity === "warning" && <AlertTriangle size={13} className="text-amber-400 shrink-0" />}
+                            {ev.severity === "positive" && <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />}
                             <span>{ev.title}</span>
                           </div>
-                          <p className="text-[11px] opacity-90 leading-snug">{ev.description}</p>
+                          <p className="text-[11px] text-slate-300 leading-snug">{ev.description}</p>
                         </div>
                       ))}
                     </div>
                   </div>
                 </div>
 
-                {/* Quick Key Metrics Strip (With SKS Workload Indicator) */}
+                {/* Quick Key Metrics Strip */}
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 border-t border-slate-800 pt-3 text-center">
                   <div className="rounded-lg bg-slate-800/60 border border-slate-800 p-2">
                     <p className="text-[10px] text-slate-400 font-medium uppercase">Active Tasks</p>
@@ -472,90 +506,112 @@ export default function DashboardPage() {
                     </p>
                   </div>
                   <div className="rounded-lg bg-slate-800/60 border border-slate-800 p-2">
-                    <p className="text-[10px] text-slate-400 font-medium uppercase">Attendance Alerts</p>
+                    <p className="text-[10px] text-slate-400 font-medium uppercase">Presensi Alert</p>
                     <p className={`text-base font-bold font-mono tabular-nums ${heuristic.metrics.attendanceAlerts > 0 ? "text-amber-400" : "text-slate-100"}`}>
                       {heuristic.metrics.attendanceAlerts}
                     </p>
                   </div>
                   <div className="rounded-lg bg-slate-800/60 border border-slate-800 p-2">
-                    <p className="text-[10px] text-slate-400 font-medium uppercase">Pending Upload</p>
+                    <p className="text-[10px] text-slate-400 font-medium uppercase">Pending LMS</p>
                     <p className={`text-base font-bold font-mono tabular-nums ${heuristic.metrics.pendingUploads > 0 ? "text-blue-400" : "text-slate-100"}`}>
                       {heuristic.metrics.pendingUploads}
                     </p>
                   </div>
-                  <div className="col-span-2 sm:col-span-1 rounded-lg bg-slate-800/60 border border-slate-800 p-2">
-                    <p className="text-[10px] text-slate-400 font-medium uppercase">SKS Workload</p>
-                    <p className="text-base font-bold font-mono tabular-nums text-emerald-400">
-                      {displayedSks} <span className="text-[11px] font-sans font-medium text-slate-400">SKS</span>
+                  <Link
+                    href="/learning"
+                    className="col-span-2 sm:col-span-1 rounded-lg bg-slate-800/60 border border-slate-800 hover:border-blue-500/40 p-2 transition block"
+                  >
+                    <p className="text-[10px] text-slate-400 font-medium uppercase">Study Quota</p>
+                    <p className={`text-base font-bold font-mono tabular-nums ${studyTelemetry.pct >= 100 ? "text-emerald-400" : "text-cyan-400"}`}>
+                      {studyTelemetry.pct}%
                     </p>
-                  </div>
+                  </Link>
                 </div>
               </Card>
             </div>
 
-            {/* Kolom Kanan (4 col): Today's Schedule + 75% Attendance Radar */}
-            <div className="lg:col-span-4 flex flex-col gap-6">
-              {/* Kartu Atas: Today's Schedule (SIMERU) */}
+            {/* Right 4 col: Today's Schedule + 75% Attendance Radar + Study Meter */}
+            <div className="lg:col-span-4 flex flex-col gap-5">
+              {/* Today's Schedule (SIMERU) */}
               <Card className="!p-4 flex-1 flex flex-col justify-start space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
                   <div className="flex items-center gap-1.5">
                     <Calendar size={16} className="text-blue-400" />
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                      Today&apos;s Schedule (SIMERU)
+                      Jadwal Hari Ini (SIMERU)
                     </h3>
                   </div>
                   <Link
                     href="/academics"
                     className="text-[11px] font-semibold text-blue-400 hover:underline"
                   >
-                    View All
+                    Semua Matkul
                   </Link>
                 </div>
 
                 {classesToday.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-4 text-center">
-                    <p className="text-xs font-bold text-slate-200">No Classes Today ☕</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      No scheduled lectures today. Ideal window for project progress or deep learning.
+                  <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-4 text-center space-y-2.5">
+                    <p className="text-xs font-bold text-slate-200">Tidak Ada Jadwal Kuliah Hari Ini</p>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      Waktu optimal untuk mengejar target 2 jam belajar mandiri Dasar Pemrograman atau membereskan tugas E-Learning!
                     </p>
+                    <Link href="/learning">
+                      <Button variant="secondary" className="!text-[11px] !py-1">
+                        <BookOpenCheck size={12} className="text-blue-400" /> Buka Study Flight Deck
+                      </Button>
+                    </Link>
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {classesToday.map((c) => {
                       const safeElearning = sanitizeUrl(c.elearning_url) || "https://elearning.uad.ac.id";
+                      const safeWa = sanitizeUrl(c.whatsapp_group_url);
+                      const color = getCourseColor(c.color);
                       return (
                         <div
                           key={c.id}
-                          className="rounded-xl border border-slate-800 bg-[#0B1120] p-3 hover:border-slate-700 transition"
+                          className={`rounded-xl border border-slate-800 border-l-4 ${color.topAccent.replace("border-t-", "border-l-")} bg-[#0B1120] p-3 hover:border-slate-700 transition`}
                         >
                           <div className="flex items-start justify-between gap-1 mb-1">
                             <p className="text-xs font-bold text-slate-100 leading-snug">
                               {c.name}
                             </p>
-                            <span className="rounded bg-blue-950/70 border border-blue-500/30 px-1.5 py-0.5 text-[10px] font-bold text-blue-300 shrink-0 font-mono tabular-nums">
+                            <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold shrink-0 font-mono tabular-nums ${color.badgeBg} ${color.badgeText} ${color.badgeBorder}`}>
                               {c.credits} SKS
                             </span>
                           </div>
 
                           <div className="space-y-0.5 text-[11px] text-slate-400 mb-2">
-                            <p className="flex items-center gap-1 font-mono tabular-nums">
-                              <Clock size={12} className="text-slate-400" />
+                            <p className="flex items-center gap-1 font-mono tabular-nums text-slate-300">
+                              <Clock size={12} className="text-blue-400" />
                               {c.start_time?.slice(0, 5)} - {c.end_time?.slice(0, 5)}
                             </p>
                             <p className="flex items-center gap-1">
                               <MapPin size={12} className="text-slate-400" />
-                              <span className="truncate">{c.room || "Room not specified"}</span>
+                              <span className="truncate">{c.room || "Ruang belum ditentukan"}</span>
                             </p>
                           </div>
 
-                          <a
-                            href={safeElearning}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="w-full rounded-md bg-slate-800/80 py-1 text-center text-[11px] font-semibold text-blue-400 hover:bg-slate-700 flex items-center justify-center gap-1 transition"
-                          >
-                            <ExternalLink size={11} /> Open E-Learning
-                          </a>
+                          <div className="flex items-center gap-1.5">
+                            <a
+                              href={safeElearning}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex-1 rounded-md bg-slate-800/80 py-1 text-center text-[11px] font-semibold text-blue-400 hover:bg-slate-700 flex items-center justify-center gap-1 transition"
+                            >
+                              <ExternalLink size={11} /> E-Learning
+                            </a>
+                            {safeWa && (
+                              <a
+                                href={safeWa}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="rounded-md bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-900/60 flex items-center gap-1 transition"
+                              >
+                                <MessageCircle size={11} /> WA
+                              </a>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -563,7 +619,7 @@ export default function DashboardPage() {
                 )}
               </Card>
 
-              {/* Kartu Bawah: 75% Attendance Radar */}
+              {/* 75% Attendance Radar */}
               <Card className="!p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div className="flex items-center gap-1.5">
@@ -576,7 +632,7 @@ export default function DashboardPage() {
                     href="/academics?tab=attendance"
                     className="text-[11px] font-semibold text-blue-400 hover:underline"
                   >
-                    Manage
+                    Kelola
                   </Link>
                 </div>
 
@@ -584,37 +640,40 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-2 rounded-lg bg-emerald-950/40 p-2.5 text-xs text-emerald-300 border border-emerald-500/30">
                     <ShieldCheck size={16} className="text-emerald-400 shrink-0" />
                     <p className="text-[11px] font-medium leading-snug">
-                      All enrolled courses are safely above the 75% attendance threshold.
+                      Seluruh mata kuliah aman di atas batas minimal presensi 75% UAD.
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     {attendanceAlerts.map((c) => {
-                      const maxAbsent = Math.floor((c.total_meetings || 14) * 0.25);
-                      const remaining = maxAbsent - c.absent_count;
-                      const isDanger = remaining < 0;
+                      const att = evaluateUadAttendance(c.absent_count, c.total_meetings);
+                      const isDanger = att.tier === "cekal" || att.tier === "limit";
 
                       return (
                         <div
                           key={c.id}
                           className={`rounded-lg border p-2 text-xs flex items-center justify-between gap-2 ${
                             isDanger
-                              ? "border-rose-500/30 bg-rose-950/40 text-rose-300"
-                              : "border-amber-500/30 bg-amber-950/40 text-amber-300"
+                              ? "border-rose-500/30 bg-rose-950/40 text-rose-200"
+                              : "border-amber-500/30 bg-amber-950/40 text-amber-200"
                           }`}
                         >
                           <div className="min-w-0">
                             <p className="font-bold text-[11px] truncate">{c.name}</p>
                             <p className="text-[10px] opacity-80 font-mono tabular-nums">
-                              {c.absent_count}/{maxAbsent} absences used
+                              {att.absentCount}/{att.maxAllowedAbsent} absen ({att.attendancePercent}% hadir)
                             </p>
                           </div>
                           <span
                             className={`rounded px-2 py-0.5 text-[10px] font-bold shrink-0 font-mono tabular-nums ${
-                              isDanger ? "bg-rose-600 text-white" : "bg-amber-600 text-white"
+                              att.tier === "cekal"
+                                ? "bg-rose-600 text-white"
+                                : att.tier === "limit"
+                                ? "bg-amber-600 text-white"
+                                : "bg-amber-900 text-amber-200 border border-amber-500/40"
                             }`}
                           >
-                            {isDanger ? "Exam Barred" : `${remaining} left`}
+                            {att.label}
                           </span>
                         </div>
                       );
@@ -625,9 +684,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* ============================================================== */}
           {/* BLOK 2 — FULL-WIDTH CRITICAL ASSIGNMENTS & LMS SUBMISSION RADAR */}
-          {/* ============================================================== */}
           <Card className="!p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">
@@ -636,10 +693,10 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-100 leading-none">
-                    Critical Assignments & LMS Submission Radar
+                    Critical Assignments &amp; LMS Submission Radar
                   </h3>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Assignments approaching the 48-hour submission deadline without uploaded status.
+                    Tugas E-Learning &amp; kuliah yang melewati tenggat atau mendekati zona kritis &le; 48 jam (WIB).
                   </p>
                 </div>
               </div>
@@ -648,18 +705,18 @@ export default function DashboardPage() {
                 href="/tasks"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 transition"
               >
-                Open Tasks <ArrowRight size={13} />
+                Buka Tasks <ArrowRight size={13} />
               </Link>
             </div>
 
             {criticalTasks.length === 0 ? (
-              <div className="flex items-center justify-center py-4">
-                <EmptyState text="No critical tasks or pressing deadlines at this time. All systems optimal!" />
-              </div>
+              <EmptyState text="Tidak ada tugas mendesak dalam 48 jam ke depan. Gunakan waktu luang untuk menuntaskan kuota Belajar Mandiri!" />
             ) : (
               <div className="space-y-2.5">
                 {criticalTasks.map((task) => {
-                  const isDuePast = task.due_date ? new Date(task.due_date) < targetDate : false;
+                  const isDuePast = task.due_date
+                    ? parseDeadline(task.due_date).getTime() < targetDate.getTime()
+                    : false;
                   const courseObj = courses.find(
                     (c) =>
                       c.id === task.course_id ||
@@ -674,17 +731,17 @@ export default function DashboardPage() {
                       key={task.id}
                       className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3 transition ${
                         isDuePast
-                          ? "border-rose-900/60 bg-rose-950/30"
+                          ? "border-rose-500/35 bg-rose-950/30"
                           : task.source === "elearning" && task.submission_state !== "submitted"
-                          ? "border-amber-900/60 bg-amber-950/30"
-                          : "border-slate-800 bg-[#0F172A]"
+                          ? "border-amber-500/35 bg-amber-950/25"
+                          : "border-slate-800 bg-[#0B1120]"
                       }`}
                     >
                       <div className="flex items-start gap-3 min-w-0">
                         <button
                           onClick={() => toggleTaskDone(task.id, task.status)}
                           className="mt-0.5 text-slate-400 hover:text-emerald-400 transition cursor-pointer"
-                          title="Mark as completed"
+                          title="Tandai selesai"
                           aria-label="Mark task done"
                         >
                           <CheckCircle2 size={18} />
@@ -699,7 +756,7 @@ export default function DashboardPage() {
                               {task.priority}
                             </Badge>
                             {task.source === "elearning" && (
-                              <span className="rounded bg-blue-950/60 px-1.5 py-0.2 text-[10px] font-semibold text-blue-300 border border-blue-500/30">
+                              <span className="rounded bg-blue-950/60 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300 border border-blue-500/30">
                                 LMS E-Learning
                               </span>
                             )}
@@ -712,14 +769,13 @@ export default function DashboardPage() {
                             {courseDisplay} • Deadline:{" "}
                             <span className="font-medium text-slate-200 font-mono tabular-nums">
                               {task.due_date
-                                ? format(new Date(task.due_date), "d MMM yyyy, HH:mm", { locale: enUS })
+                                ? format(parseDeadline(task.due_date), "d MMM yyyy, HH:mm", { locale: enUS })
                                 : "No deadline"}
                             </span>
                           </p>
                         </div>
                       </div>
 
-                      {/* Submission State Quick Action */}
                       <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t border-slate-800/70 sm:border-0 shrink-0">
                         <select
                           value={task.submission_state || "not_started"}
@@ -747,7 +803,7 @@ export default function DashboardPage() {
                             target="_blank"
                             rel="noreferrer"
                             className="rounded-lg bg-blue-950/60 border border-blue-500/30 p-1.5 text-blue-400 hover:bg-blue-900/60 transition"
-                            title="Open E-Learning LMS Portal"
+                            title="Buka Portal E-Learning"
                           >
                             <ExternalLink size={14} />
                           </a>
@@ -760,9 +816,7 @@ export default function DashboardPage() {
             )}
           </Card>
 
-          {/* ============================================================== */}
-          {/* BLOK 3 — FULL-WIDTH ACADEMIC ADVISOR (DPA) MILESTONES (3 COLUMNS HORIZONTAL) */}
-          {/* ============================================================== */}
+          {/* BLOK 3 — FULL-WIDTH ACADEMIC ADVISOR (DPA) MILESTONES */}
           <Card className="!p-5 space-y-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
@@ -771,16 +825,16 @@ export default function DashboardPage() {
                 </span>
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100">
-                    Academic Advisor (DPA) Milestones
+                    Bimbingan Dosen Pembimbing Akademik (DPA)
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    Mandatory 3-stage semester academic advisory checkpoints (KRS, Mid-Term, Final Evaluation)
+                    Target wajib 3x konsultasi perwalian per semester (KRS, Pasca-UTS, Evaluasi Akhir)
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5 shrink-0">
                 <span className="text-xs font-mono tabular-nums font-semibold text-slate-300">
-                  {dpaGuidances.filter((d) => d.is_completed).length} / 3 Completed
+                  {dpaGuidances.filter((d) => d.is_completed).length} / 3 Selesai
                 </span>
                 <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800 border border-slate-700">
                   <div
@@ -820,11 +874,11 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-400">Schedule:</span>
+                      <span className="text-slate-400">Jadwal:</span>
                       <span className="font-mono tabular-nums text-slate-300">
                         {record?.guidance_date
                           ? format(new Date(record.guidance_date), "d MMM yyyy", { locale: enUS })
-                          : "Not yet scheduled"}
+                          : "Belum dijadwalkan"}
                       </span>
                     </div>
                   </div>
@@ -833,11 +887,8 @@ export default function DashboardPage() {
             </div>
           </Card>
 
-          {/* ============================================================== */}
-          {/* BLOK 4 — FULL-WIDTH DEGREE WORKLOAD & BACHELOR GRADUATION TARGET */}
-          {/* ============================================================== */}
+          {/* BLOK 4 — DEGREE WORKLOAD & 144 SKS SARJANA SISTEM INFORMASI */}
           <div className="rounded-2xl border border-slate-800 bg-[#0B1120] p-5 text-white shadow-xl space-y-4">
-            {/* Top Row */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/20 text-blue-400">
@@ -845,10 +896,10 @@ export default function DashboardPage() {
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-white tracking-tight">
-                    Degree Workload & Bachelor Graduation Target
+                    Degree Workload &amp; Target Kelulusan 144 SKS
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    Cumulative credit accumulation roadmap towards 144 SKS Bachelor of Computer Science
+                    Peta akumulasi SKS menuju gelar Sarjana S1 Sistem Informasi — Universitas Ahmad Dahlan (UAD)
                   </p>
                 </div>
               </div>
@@ -864,23 +915,24 @@ export default function DashboardPage() {
                 <span className="rounded-full bg-blue-900/60 px-3 py-1 text-xs font-bold text-blue-300 border border-blue-700/50 font-mono tabular-nums">
                   {hasActiveCourses && coursesGpa.gpa > 0
                     ? `Target IPS: ${coursesGpa.formatted}`
-                    : `Target GPA: ${roadmapIpk[activeSmtNumber] || "3.85"}`}
+                    : `Target IP: ${roadmapIpk[activeSmtNumber] || "3.85"}`}
                 </span>
               </div>
             </div>
 
-            {/* Bottom Grid (4-Column Metrics Bento Grid on Mobile) */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 pt-1">
-              {/* Metric 1: Active Semester Credits */}
+              {/* Metric 1: Actual Enrolled Credits */}
               <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
                 <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  {hasActiveCourses ? "Active Semester Credits" : "Planned Semester Target"}
+                  SKS Terdaftar Aktual
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-                    {displayedSks}
+                    {actualActiveSks}
                   </span>
-                  <span className="text-xs text-slate-400">SKS</span>
+                  <span className="text-xs text-slate-400">
+                    SKS {!hasActiveCourses ? `(Rencana: ${plannedTargetSks})` : ""}
+                  </span>
                 </div>
                 <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
                   {workloadRisk.description}
@@ -890,58 +942,61 @@ export default function DashboardPage() {
               {/* Metric 2: Enrolled Courses */}
               <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
                 <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  Active Enrolled Courses
+                  Mata Kuliah Aktif
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
                     {courses.length}
                   </span>
-                  <span className="text-xs text-slate-400">Courses</span>
+                  <span className="text-xs text-slate-400">Matkul</span>
                 </div>
                 {hasActiveCourses ? (
                   <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
-                    Scheduled in SIMERU catalog
+                    Terjadwal di katalog SIMERU
                   </p>
                 ) : (
                   <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2 flex items-center gap-1">
-                    <span>0 Courses</span>
+                    <span>0 Matkul</span>
                     <Link
                       href="/academics"
                       className="text-blue-400 font-semibold hover:underline inline-flex items-center gap-0.5"
                     >
-                      + Enroll <ArrowRight size={10} />
+                      + Daftar <ArrowRight size={10} />
                     </Link>
                   </p>
                 )}
               </div>
 
-              {/* Metric 3: Lecture Notes */}
-              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
+              {/* Metric 3: Weekly Independent Study */}
+              <Link
+                href="/learning"
+                className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 hover:border-blue-500/40 transition block"
+              >
                 <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  Lecture Notes
+                  Belajar Mandiri Minggu Ini
                 </span>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-                    {notes.length}
+                  <span className="text-xl sm:text-2xl font-black text-cyan-400 font-mono tabular-nums">
+                    {studyTelemetry.loggedHours}
                   </span>
-                  <span className="text-xs text-slate-400">Notes</span>
+                  <span className="text-xs text-slate-400">/ {studyTelemetry.targetHours} Jam</span>
                 </div>
                 <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
-                  Course knowledge retention archives
+                  {notes.length} catatan kuliah · Buka Study Deck →
                 </p>
-              </div>
+              </Link>
 
               {/* Metric 4: Bachelor's Degree Progress */}
               <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
                 <div>
                   <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                    Bachelor&apos;s Degree Progress
+                    Progres Sarjana (144 SKS)
                   </span>
                   <div className="flex items-baseline justify-between font-mono tabular-nums">
                     <span className="text-[11px] sm:text-xs font-semibold text-slate-300">
                       {Math.min(144, cumulativeSks)} / 144 SKS
                     </span>
-                    <span className="text-[11px] sm:text-xs font-bold text-emerald-400">
+                    <span className={`text-[11px] sm:text-xs font-bold ${gradProgressPct > 0 ? "text-emerald-400" : "text-slate-400"}`}>
                       {gradProgressPct}%
                     </span>
                   </div>
@@ -951,7 +1006,7 @@ export default function DashboardPage() {
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-500"
                     style={{
-                      width: `${Math.min(100, Math.max(5, gradProgressPct))}%`,
+                      width: `${gradProgressPct}%`,
                     }}
                   />
                 </div>

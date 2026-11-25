@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmModal,
   EmptyState,
   Field,
   Input,
@@ -14,6 +15,7 @@ import {
   PageHeader,
   Select,
   Textarea,
+  useToast,
 } from "@/components/ui";
 import type {
   Task,
@@ -24,7 +26,7 @@ import type {
   Course,
   SubmissionState,
 } from "@/lib/types";
-import { formatMonthLabel, isPastDeadline } from "@/lib/date";
+import { formatMonthLabel, isPastDeadline, parseDeadline, toDateTimeLocalInput } from "@/lib/date";
 import {
   Plus,
   Pencil,
@@ -100,6 +102,7 @@ function resolveTaskCourse(
 
 export default function TasksPage() {
   const supabase = createClient();
+  const toast = useToast();
   const { currentSemesterId } = useSemesters();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -111,6 +114,7 @@ export default function TasksPage() {
   const [showDone, setShowDone] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -207,7 +211,7 @@ export default function TasksPage() {
       course: matched ? matched.name : (t.course ?? ""),
       course_id: matched ? matched.id : (t.course_id ?? ""),
       submission_state: t.submission_state ?? "not_started",
-      due_date: t.due_date ? t.due_date.slice(0, 16) : "",
+      due_date: toDateTimeLocalInput(t.due_date),
       status: t.status,
       priority: t.priority,
       description: t.description ?? "",
@@ -227,7 +231,7 @@ export default function TasksPage() {
       course: selectedCourseObj ? selectedCourseObj.name : null,
       course_id: form.course_id || null,
       submission_state: form.submission_state,
-      due_date: form.due_date ? new Date(form.due_date).toISOString() : null,
+      due_date: form.due_date ? parseDeadline(form.due_date).toISOString() : null,
       status: form.status,
       priority: form.priority,
       description: form.description ? form.description.trim() : null,
@@ -243,36 +247,38 @@ export default function TasksPage() {
         .update(payload)
         .eq("id", form.id);
       if (error) {
-        alert(`Failed to update task: ${error.message}`);
+        toast.error(`Gagal memperbarui tugas: ${error.message}`);
         return;
       }
+      toast.success("Tugas berhasil diperbarui.");
     } else {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        alert("Session expired. Please log in again.");
+        toast.error("Sesi berakhir. Silakan login kembali.");
         return;
       }
       const { error } = await supabase
         .from("tasks")
         .insert({ ...payload, user_id: user.id });
       if (error) {
-        alert(`Failed to add task: ${error.message}`);
+        toast.error(`Gagal menambah tugas: ${error.message}`);
         return;
       }
+      toast.success("Tugas baru ditambahkan.");
     }
     setModalOpen(false);
     load();
   }
 
   async function deleteTask(id: string) {
-    if (!confirm("Delete this task?")) return;
     const { error } = await supabase.from("tasks").delete().eq("id", id);
     if (error) {
-      alert(`Failed to delete task: ${error.message}`);
+      toast.error(`Gagal menghapus tugas: ${error.message}`);
       return;
     }
+    toast.success("Tugas dihapus.");
     load();
   }
 
@@ -285,7 +291,7 @@ export default function TasksPage() {
       })
       .eq("id", id);
     if (error) {
-      alert(`Failed to update status: ${error.message}`);
+      toast.error(`Gagal mengubah status: ${error.message}`);
       return;
     }
     load();
@@ -297,7 +303,7 @@ export default function TasksPage() {
       .update({ submission_state })
       .eq("id", id);
     if (error) {
-      alert(`Failed to update submission status: ${error.message}`);
+      toast.error(`Gagal mengubah status pengumpulan: ${error.message}`);
       return;
     }
     load();
@@ -397,7 +403,7 @@ export default function TasksPage() {
           projects={projects}
           courses={courses}
           onEdit={openEdit}
-          onDelete={deleteTask}
+          onDelete={(id) => setConfirmDeleteId(id)}
           onStatus={quickStatus}
           onSubmission={quickSubmission}
         />
@@ -567,8 +573,9 @@ export default function TasksPage() {
                 type="button"
                 variant="danger"
                 onClick={() => {
-                  deleteTask(form.id!);
+                  const idToDelete = form.id!;
                   setModalOpen(false);
+                  setConfirmDeleteId(idToDelete);
                 }}
               >
                 <Trash2 size={14} /> Delete
@@ -580,6 +587,17 @@ export default function TasksPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+        title="Hapus Tugas"
+        description="Tugas yang dihapus tidak dapat dikembalikan."
+        confirmLabel="Ya, Hapus Tugas"
+        onConfirm={async () => {
+          if (confirmDeleteId) await deleteTask(confirmDeleteId);
+        }}
+      />
     </div>
   );
 }
@@ -920,21 +938,21 @@ function CalendarView({
       <div className="mb-3 flex items-center justify-between">
         <button
           onClick={() => setMonth(new Date(year, m - 1, 1))}
-          className="rounded-lg p-1.5 hover:bg-slate-100 transition"
+          className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
           aria-label="Previous Month"
         >
           <ChevronLeft size={16} />
         </button>
-        <p className="text-sm font-semibold text-slate-900">{formatMonthLabel(month)}</p>
+        <p className="text-sm font-semibold text-slate-100">{formatMonthLabel(month)}</p>
         <button
           onClick={() => setMonth(new Date(year, m + 1, 1))}
-          className="rounded-lg p-1.5 hover:bg-slate-100 transition"
+          className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
           aria-label="Next Month"
         >
           <ChevronRight size={16} />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div key={d}>{d}</div>
         ))}
@@ -944,7 +962,7 @@ function CalendarView({
           <div
             key={i}
             className={`min-h-16 rounded-lg border p-1 text-xs transition ${
-              day ? "border-slate-200 bg-white" : "border-transparent"
+              day ? "border-slate-800 bg-[#0B1120]" : "border-transparent"
             }`}
           >
             {day && (
@@ -955,10 +973,10 @@ function CalendarView({
                     <button
                       key={t.id}
                       onClick={() => onEdit(t)}
-                      className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] transition ${
+                      className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] transition cursor-pointer ${
                         t.status === "done"
-                          ? "bg-slate-100 text-slate-500 line-through"
-                          : "bg-blue-50 text-blue-700 font-medium"
+                          ? "bg-slate-800/70 text-slate-500 line-through"
+                          : "bg-blue-950/70 text-blue-300 border border-blue-500/20 font-medium hover:bg-blue-900/60"
                       }`}
                     >
                       {t.status === "done" ? "✓ " : ""}

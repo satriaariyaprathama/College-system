@@ -7,12 +7,14 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmModal,
   EmptyState,
   Field,
   Input,
   Modal,
   Select,
   Textarea,
+  useToast,
 } from "@/components/ui";
 import type { AcademicEvent, DpaGuidance } from "@/lib/types";
 import { formatLocalDateKey, formatMonthLabel } from "@/lib/date";
@@ -185,7 +187,9 @@ function AcademicCalendar({
 
 export default function CalendarDpaTab() {
   const supabase = createClient();
+  const toast = useToast();
   const { currentSemesterId } = useSemesters();
+  const [confirmDeleteEventId, setConfirmDeleteEventId] = useState<string | null>(null);
 
   // DPA Guidance state
   const [dpaList, setDpaList] = useState<DpaGuidance[]>([]);
@@ -254,7 +258,7 @@ export default function CalendarDpaTab() {
   // DPA handlers
   async function toggleDpaComplete(meetingNumber: number) {
     if (!currentSemesterId) {
-      alert("Please select an active semester in the header.");
+      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
       return;
     }
 
@@ -265,7 +269,7 @@ export default function CalendarDpaTab() {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      alert("User session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -284,10 +288,11 @@ export default function CalendarDpaTab() {
     );
 
     if (error) {
-      alert(`Failed to update DPA status: ${error.message}`);
+      toast.error(`Gagal memperbarui status DPA: ${error.message}`);
       return;
     }
 
+    toast.success("Status bimbingan DPA diperbarui.");
     loadData();
   }
 
@@ -306,7 +311,7 @@ export default function CalendarDpaTab() {
   async function saveDpa(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Please select an active semester in the header.");
+      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
       return;
     }
 
@@ -315,7 +320,7 @@ export default function CalendarDpaTab() {
     } = await supabase.auth.getUser();
 
     if (!user) {
-      alert("User session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -333,10 +338,11 @@ export default function CalendarDpaTab() {
     );
 
     if (error) {
-      alert(`Failed to save DPA consultation: ${error.message}`);
+      toast.error(`Gagal menyimpan konsultasi DPA: ${error.message}`);
       return;
     }
 
+    toast.success("Catatan bimbingan DPA tersimpan.");
     setDpaModalOpen(false);
     loadData();
   }
@@ -378,24 +384,26 @@ export default function CalendarDpaTab() {
         .update(payload)
         .eq("id", eventForm.id);
       if (error) {
-        alert(`Failed to update event: ${error.message}`);
+        toast.error(`Gagal memperbarui event: ${error.message}`);
         return;
       }
+      toast.success("Milestone akademik diperbarui.");
     } else {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        alert("User session expired. Please sign in again.");
+        toast.error("Sesi berakhir. Silakan login kembali.");
         return;
       }
       const { error } = await supabase
         .from("academic_events")
         .insert({ ...payload, user_id: user.id });
       if (error) {
-        alert(`Failed to create event: ${error.message}`);
+        toast.error(`Gagal membuat event: ${error.message}`);
         return;
       }
+      toast.success("Milestone akademik ditambahkan.");
     }
 
     setEventModalOpen(false);
@@ -403,15 +411,15 @@ export default function CalendarDpaTab() {
   }
 
   async function removeEvent(id: string) {
-    if (!confirm("Delete this academic milestone?")) return;
     const { error } = await supabase
       .from("academic_events")
       .delete()
       .eq("id", id);
     if (error) {
-      alert(`Failed to delete event: ${error.message}`);
+      toast.error(`Gagal menghapus event: ${error.message}`);
       return;
     }
+    toast.success("Milestone akademik dihapus.");
     loadData();
   }
 
@@ -572,7 +580,7 @@ export default function CalendarDpaTab() {
         </div>
 
         {loading ? (
-          <p className="text-sm text-zinc-400">Loading academic milestones...</p>
+          <p className="text-sm text-slate-400">Loading academic milestones...</p>
         ) : events.length === 0 ? (
           <EmptyState text="No academic milestones scheduled for this semester." />
         ) : (
@@ -586,7 +594,7 @@ export default function CalendarDpaTab() {
             </div>
 
             <div className="lg:col-span-7">
-              <div className="relative space-y-2.5 border-l-2 border-zinc-100 pl-4">
+              <div className="relative space-y-2.5 border-l-2 border-slate-800 pl-4">
                 {filteredEvents.map((ev) => {
                   const past = ev.end_date
                     ? ev.end_date < today
@@ -598,26 +606,26 @@ export default function CalendarDpaTab() {
                     <div key={ev.id} className="relative">
                       <span
                         className={`absolute -left-[23px] top-3.5 h-2.5 w-2.5 rounded-full border-2 border-[#070B14] ${
-                          past ? "bg-zinc-300" : "bg-indigo-600"
+                          past ? "bg-slate-600" : "bg-blue-500"
                         }`}
                       />
-                      <Card className="flex items-start justify-between gap-3 !p-3.5 hover:border-zinc-300 transition">
+                      <Card className="flex items-start justify-between gap-3 !p-3.5 hover:border-slate-700 transition">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-semibold text-zinc-900">
+                            <p className="text-sm font-semibold text-slate-100">
                               {ev.name}
                             </p>
                             <Badge color={past ? "zinc" : "indigo"}>
                               {displayType}
                             </Badge>
                           </div>
-                          <p className="mt-1 text-xs text-zinc-500 flex items-center gap-1.5">
-                            <CalendarIcon size={12} className="text-zinc-400" />
+                          <p className="mt-1 text-xs text-slate-400 flex items-center gap-1.5">
+                            <CalendarIcon size={12} className="text-slate-400" />
                             {ev.start_date}
                             {ev.end_date ? ` to ${ev.end_date}` : ""}
                           </p>
                           {ev.notes && (
-                            <p className="mt-1.5 text-xs text-zinc-600">
+                            <p className="mt-1.5 text-xs text-slate-300">
                               {ev.notes}
                             </p>
                           )}
@@ -626,7 +634,7 @@ export default function CalendarDpaTab() {
                               href={ev.source_link}
                               target="_blank"
                               rel="noreferrer"
-                              className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-indigo-600 hover:underline"
+                              className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-400 hover:underline"
                             >
                               <LinkIcon size={11} /> Official Source / Announcement
                             </a>
@@ -636,14 +644,14 @@ export default function CalendarDpaTab() {
                         <div className="flex shrink-0 gap-1.5">
                           <button
                             onClick={() => openEditEvent(ev)}
-                            className="p-1 text-zinc-400 hover:text-zinc-700"
+                            className="p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
                             title="Edit"
                           >
                             <Pencil size={14} />
                           </button>
                           <button
-                            onClick={() => removeEvent(ev.id)}
-                            className="p-1 text-zinc-400 hover:text-red-600"
+                            onClick={() => setConfirmDeleteEventId(ev.id)}
+                            className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
                             title="Delete"
                           >
                             <Trash2 size={14} />
@@ -709,11 +717,11 @@ export default function CalendarDpaTab() {
                   is_completed: e.target.checked,
                 })
               }
-              className="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+              className="h-4 w-4 rounded border-slate-700 bg-[#0B1120] text-blue-600 focus:ring-blue-500"
             />
             <label
               htmlFor="dpa_completed_check"
-              className="text-xs font-medium text-zinc-800"
+              className="text-xs font-medium text-slate-200"
             >
               Mark this consultation as completed
             </label>
@@ -817,8 +825,9 @@ export default function CalendarDpaTab() {
                 type="button"
                 variant="danger"
                 onClick={() => {
-                  removeEvent(eventForm.id!);
+                  const idToDelete = eventForm.id!;
                   setEventModalOpen(false);
+                  setConfirmDeleteEventId(idToDelete);
                 }}
               >
                 <Trash2 size={14} /> Delete
@@ -830,6 +839,17 @@ export default function CalendarDpaTab() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteEventId)}
+        onClose={() => setConfirmDeleteEventId(null)}
+        title="Hapus Milestone Akademik"
+        description="Agenda kalender akademik ini akan dihapus permanen."
+        confirmLabel="Ya, Hapus Milestone"
+        onConfirm={async () => {
+          if (confirmDeleteEventId) await removeEvent(confirmDeleteEventId);
+        }}
+      />
     </div>
   );
 }

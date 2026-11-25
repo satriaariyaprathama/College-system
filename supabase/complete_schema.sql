@@ -43,8 +43,13 @@ create table if not exists public.courses (
   total_meetings int not null default 14,
   absent_count int not null default 0,  -- Kuota absen (maks 3 untuk 75%)
   target_grade text default 'A',
+  weekly_study_target_hours int not null default 2 check (weekly_study_target_hours >= 0 and weekly_study_target_hours <= 40),
   created_at timestamptz default now()
 );
+
+alter table public.courses
+  add column if not exists weekly_study_target_hours int not null default 2
+  check (weekly_study_target_hours >= 0 and weekly_study_target_hours <= 40);
 
 -- ========== DPA GUIDANCE (3x Per Semester Milestone) ==========
 create table if not exists public.dpa_guidance (
@@ -271,6 +276,21 @@ create table if not exists public.semester_reviews (
   unique (user_id, semester_id)
 );
 
+-- ========== COURSE STUDY SESSIONS (Belajar Mandiri Per Matkul) ==========
+create table if not exists public.course_study_sessions (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  course_id uuid not null references public.courses(id) on delete cascade,
+  lecture_note_id uuid references public.lecture_notes(id) on delete set null,
+  study_date date not null default current_date,
+  duration_minutes int not null check (duration_minutes > 0),
+  topic_covered text not null,
+  notes text,
+  is_unclear_resolved boolean default false,
+  source text default 'manual' check (source in ('manual', 'activity_tracker')),
+  created_at timestamptz default now()
+);
+
 -- ========== ROW LEVEL SECURITY ==========
 alter table public.profiles enable row level security;
 alter table public.semesters enable row level security;
@@ -287,6 +307,7 @@ alter table public.semester_plans enable row level security;
 alter table public.weekly_reviews enable row level security;
 alter table public.monthly_reviews enable row level security;
 alter table public.semester_reviews enable row level security;
+alter table public.course_study_sessions enable row level security;
 
 -- Policies
 drop policy if exists "own profile" on public.profiles;
@@ -349,6 +370,12 @@ drop policy if exists "own semester_reviews" on public.semester_reviews;
 create policy "own semester_reviews" on public.semester_reviews
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "own course_study_sessions" on public.course_study_sessions;
+create policy "own course_study_sessions" on public.course_study_sessions
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
 -- ========== INDEXES ==========
 create index if not exists tasks_project_id_idx on public.tasks (project_id);
 create index if not exists idx_tasks_user_semester on public.tasks (user_id, semester_id);
@@ -363,6 +390,7 @@ create index if not exists idx_projects_user_semester on public.projects (user_i
 create index if not exists idx_learning_items_user_id on public.learning_items (user_id);
 create index if not exists idx_academic_events_user_date on public.academic_events (user_id, start_date);
 create index if not exists idx_semesters_user_id on public.semesters (user_id);
+create index if not exists idx_study_sessions_user_course_date on public.course_study_sessions (user_id, course_id, study_date desc);
 
 -- ========== FUNCTIONS & TRIGGERS ==========
 create or replace function public.handle_new_user()

@@ -1,0 +1,142 @@
+import { type NextRequest } from "next/server";
+import { corsJson, corsOptions, resolveApiContext } from "@/lib/api-auth";
+import { getWibMondayKey, getWibSundayKey, parseDeadline } from "@/lib/date";
+import { computeAcademicHeuristic, evaluateUadAttendance } from "@/lib/heuristic";
+import type { Course, CourseStudySession, DpaGuidance, LectureNote, Semester, Task } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function OPTIONS() {
+  return corsOptions();
+}
+
+export async function GET(request: NextRequest) {
+  const auth = await resolveApiContext(request);
+  if (!auth.ok) {
+    return corsJson({ success: false, error: auth.error }, auth.status);
+  }
+
+  const { supabase, userId } = auth;
+  const now = new Date();
+  const weekStart = getWibMondayKey(now);
+  const weekEnd = getWibSundayKey(now);
+
+  const [{ data: semestersData, error: semErr }, { data: profile }] = await Promise.all([
+    supabase
+      .from("semesters")
+      .select("*")
+      .eq("user_id", userId)
+      .order("academic_year", { ascending: false })
+      .order("semester_number", { ascending: false }),
+    supabase
+      .from("profiles")
+      .select("university, full_name")
+      .eq("id", userId)
+      .single(),
+  ]);
+
+  if (semErr) {
+    return corsJson({ success: false, error: semErr.message }, 500);
+  }
+
+  const semesters = (semestersData as Semester[]) ?? [];
+  const activeSemester = semesters.find((s) => s.is_current) ?? semesters[0] ?? null;
+
+  let coursesQuery = supabase.from("courses").select("*").eq("user_id", userId);
+  let tasksQuery = supabase.from("tasks").select("*").eq("user_id", userId);
+  let notesQuery = supabase.from("lecture_notes").select("*").eq("user_id", userId);
+  let dpaQuery = supabase.from("dpa_guidance").select("*").eq("user_id", userId);
+
+  if (activeSemester) {
+    coursesQuery = coursesQuery.eq("semester_id", activeSemester.id);
+    tasksQuery = tasksQuery.eq("semester_id", activeSemester.id);
+    notesQuery = notesQuery.eq("semester_id", activeSemester.id);
+    dpaQuery = dpaQuery.eq("semester_id", activeSemester.id);
+  }
+
+  const [
+    { data: coursesData },
+    { data: tasksData },
+    { data: notesData },
+    { data: dpaData },
+    { data: studyData },
+  ] = await Promise.all([
+    coursesQuery,
+    tasksQuery,
+    notesQuery,
+    dpaQuery,
+    supabase
+      .from("course_study_sessions")
+      .select("course_id, duration_minutes")
+      .eq("user_id", userId)
+      .gte("study_date", weekStart)
+      .lte("study_date", weekEnd),
+  ]);
+
+  const courses = (coursesData as Course[]) ?? [];
+  const tasks = (tasksData as Task[]) ?? [];
+  const notes = (notesData as LectureNote[]) ?? [];
+  const dpaGuidances = (dpaData as DpaGuidance[]) ?? [];
+  const studySessions = (studyData as Pick<CourseStudySession, "course_id" | "duration_minutes">[]) ?? [];
+
+  const heuristic = computeAcademicHeuristic({
+    tasks,
+    courses,
+    notes,
+    dpaGuidances,
+    targetDate: now,
+  });
+
+  const attendanceCekalRisk = courses.filter(
+    (c) => evaluateUadAttendance(c.absent_count, c.total_meetings).tier === "cekal"
+  ).length;
+
+  const urgentElearningTasksCount = tasks.filter((t) => {
+    if (t.status === "done" || t.submission_state === "submitted") return false;
+    if (!t.due_date) return t.source === "elearning";
+    const diffMs = parseDeadline(t.due_date).getTime() - now.getTime();
+    return diffMs <= 48 * 60 * 60 * 1000;
+  }).length;
+
+  const activeCourseIds = new Set(courses.map((c) => c.id));
+  const totalTargetMinutes = courses.reduce(
+    (acc, c) => acc + (c.weekly_study_target_hours ?? 2) * 60,
+    0
+  );
+  const totalLoggedMinutes = studySessions
+    .filter((s) => activeCourseIds.has(s.course_id))
+    .reduce((acc, s) => acc + (s.duration_minutes || 0), 0);
+
+  const studyFulfillmentPct =
+    totalTargetMinutes > 0
+      ? Math.min(100, Math.round((totalLoggedMinutes / totalTargetMinutes) * 100))
+      : 0;
+
+  const academicStanding =
+    heuristic.score >= 85
+      ? "HONOR_ROLL"
+      : heuristic.score >= 70
+      ? "GOOD_STANDING"
+      : "AT_RISK";
+
+  return corsJson({
+    system: "college-system",
+    status: "online",
+    timestamp: now.toISOString(),
+    student: {
+      university: profile?.university || "Universitas Ahmad Dahlan",
+      program: "S1 Sistem Informasi",
+      semester: activeSemester?.semester_number ?? 1,
+      phase: "Bulan ke-3 (Pasca-UTS / Persiapan UAS)",
+    },
+    vitals: {
+      heuristic_score: heuristic.score,
+      academic_standing: academicStanding,
+      active_sks: heuristic.metrics.totalActiveSks,
+      target_graduation_sks: 144,
+      attendance_cekal_risk: attendanceCekalRisk,
+      urgent_elearning_tasks_count: urgentElearningTasksCount,
+      weekly_independent_study_fulfillment: `${studyFulfillmentPct}%`,
+    },
+  });
+}

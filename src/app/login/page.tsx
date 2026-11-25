@@ -1,14 +1,18 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
   return (
-    <img
-      src="/icon.svg?v=3"
+    <Image
+      src="/icon.svg"
       alt="Kuliah Hub"
+      width={32}
+      height={32}
+      unoptimized
       className={`${className} shrink-0 rounded-lg shadow-xs object-contain`}
     />
   );

@@ -5,19 +5,105 @@ import {
   endOfWeek as dfEndOfWeek,
   startOfMonth as dfStartOfMonth,
   startOfDay as dfStartOfDay,
-  isBefore,
   isValid,
 } from "date-fns";
 import { enUS } from "date-fns/locale";
 
+export const WIB_TIMEZONE = "Asia/Jakarta";
+
 /**
  * Safely parse a Date or ISO date string into a Date object.
+ * Date-only strings (YYYY-MM-DD) remain local calendar dates via parseISO.
  */
 export function toDate(value: Date | string): Date {
   if (value instanceof Date) return value;
   const parsed = parseISO(value);
   if (isValid(parsed)) return parsed;
   return new Date(value);
+}
+
+/**
+ * Parses a task deadline string safely for WIB comparison:
+ * - Date-only "YYYY-MM-DD" resolves to end-of-day 23:59:59+07:00 (WIB) so same-day tasks are not prematurely overdue.
+ * - Naive datetime strings without timezone offset resolve with +07:00 (WIB).
+ * - Full ISO strings with Z or offset preserve their exact instant.
+ */
+export function parseDeadline(value: Date | string): Date {
+  if (value instanceof Date) return value;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T23:59:59+07:00`);
+  }
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed)) {
+    const normalized = trimmed.replace(" ", "T");
+    return new Date(`${normalized}+07:00`);
+  }
+  return toDate(trimmed);
+}
+
+/**
+ * Formats an ISO timestamptz string into "yyyy-MM-ddTHH:mm" in local/WIB time
+ * for <input type="datetime-local"> without losing the +07:00 offset.
+ */
+export function toDateTimeLocalInput(value: string | null | undefined): string {
+  if (!value) return "";
+  const d = toDate(value);
+  if (!isValid(d)) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: WIB_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  const hour = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")}T${hour}:${get("minute")}`;
+}
+
+/**
+ * Returns "yyyy-MM-dd" in Asia/Jakarta (WIB) regardless of host server timezone.
+ */
+export function getWibDateKey(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: WIB_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+/**
+ * Returns ISO weekday 1..7 (1 = Monday, 7 = Sunday) in Asia/Jakarta (WIB).
+ */
+export function getWibDayOfWeek(date: Date = new Date()): number {
+  const key = getWibDateKey(date);
+  const [y, m, d] = key.split("-").map(Number);
+  const utcDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return utcDay === 0 ? 7 : utcDay;
+}
+
+/**
+ * Returns the Monday "yyyy-MM-dd" key of the current WIB week.
+ */
+export function getWibMondayKey(date: Date = new Date()): string {
+  const key = getWibDateKey(date);
+  const [y, m, d] = key.split("-").map(Number);
+  const day = getWibDayOfWeek(date); // 1..7
+  const monday = new Date(Date.UTC(y, m - 1, d - (day - 1)));
+  return monday.toISOString().slice(0, 10);
+}
+
+/**
+ * Returns the Sunday "yyyy-MM-dd" key of the current WIB week.
+ */
+export function getWibSundayKey(date: Date = new Date()): string {
+  const mondayKey = getWibMondayKey(date);
+  const [y, m, d] = mondayKey.split("-").map(Number);
+  const sunday = new Date(Date.UTC(y, m - 1, d + 6));
+  return sunday.toISOString().slice(0, 10);
 }
 
 /**
@@ -71,9 +157,14 @@ export function getStartOfToday(): Date {
 }
 
 /**
- * Checks if a task's due_date is in the past (before now).
+ * Checks if a task's due_date is in the past (before now) using WIB-safe deadline parsing.
  */
-export function isPastDeadline(dueDate: string | null | undefined): boolean {
+export function isPastDeadline(
+  dueDate: string | null | undefined,
+  referenceDate: Date = new Date()
+): boolean {
   if (!dueDate) return false;
-  return isBefore(toDate(dueDate), new Date());
+  const parsed = parseDeadline(dueDate);
+  if (!isValid(parsed)) return false;
+  return parsed.getTime() < referenceDate.getTime();
 }

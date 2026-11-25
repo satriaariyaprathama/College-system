@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
-import { Badge, Button, Card, Field, Modal, Textarea, Input } from "@/components/ui";
+import { Badge, Button, Card, Field, Modal, Textarea, Input, useToast } from "@/components/ui";
 import type { SemesterReview, SemesterPlan, Course } from "@/lib/types";
 import {
   calculateCoursesGpa,
@@ -79,6 +79,7 @@ const emptySemesterPlan: SemesterPlan = {
 
 export default function SemesterReviewTab() {
   const supabase = createClient();
+  const toast = useToast();
   const { currentSemesterId, currentSemester } = useSemesters();
 
   const [reviews, setReviews] = useState<SemesterReview[]>([]);
@@ -186,11 +187,13 @@ export default function SemesterReviewTab() {
     customTargetIpk[activeSmtNumber] ||
     (courses.length > 0 ? activeCourseGpa.formatted : "3.85");
 
-  // Projected cumulative GPA across 8 semesters
+  // Projected cumulative GPA across semesters (SKS-weighted)
   const projectedGpa = calculateProjectedCumulativeGpa(
     customTargetIpk,
     activeSmtNumber,
-    courses.length > 0 ? activeCourseGpa.gpa : undefined
+    courses.length > 0 ? activeCourseGpa.gpa : undefined,
+    customSks,
+    currentSksTotal
   );
 
   // Satellite node bullet points for Mind Map
@@ -279,7 +282,7 @@ export default function SemesterReviewTab() {
   async function saveCompass(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Please select an active semester in the header.");
+      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
       return;
     }
 
@@ -289,7 +292,7 @@ export default function SemesterReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -309,9 +312,11 @@ export default function SemesterReviewTab() {
     });
 
     if (error) {
-      alert(`Failed to save Semester Compass: ${error.message}`);
+      toast.error(`Gagal menyimpan Semester Compass: ${error.message}`);
       return;
     }
+
+    toast.success("Semester Compass tersimpan.");
 
     setCompassModalOpen(false);
     await loadData();
@@ -343,7 +348,7 @@ export default function SemesterReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Please select an active semester in the header.");
+      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
       return;
     }
 
@@ -353,7 +358,7 @@ export default function SemesterReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -375,9 +380,11 @@ export default function SemesterReviewTab() {
     });
 
     if (error) {
-      alert(`Failed to save Semester Review: ${error.message}`);
+      toast.error(`Gagal menyimpan Semester Review: ${error.message}`);
       return;
     }
+
+    toast.success("Semester Review tersimpan.");
 
     setReviewModalOpen(false);
     await loadData();
@@ -420,15 +427,15 @@ export default function SemesterReviewTab() {
               <Sparkles size={11} />
               SEMESTER {activeSmtNumber} CORE FOCUS
             </span>
-            <h3 className="mt-2 text-base sm:text-lg font-black text-zinc-900 tracking-tight leading-snug">
+            <h3 className="mt-2 text-base sm:text-lg font-black text-slate-100 tracking-tight leading-snug">
               {semesterPlan?.focus || (
-                <span className="text-zinc-400 font-medium italic text-xs sm:text-sm">
+                <span className="text-slate-400 font-medium italic text-xs sm:text-sm">
                   &ldquo;Click &apos;Configure Semester Compass&apos; to define the primary strategic focus for this semester&rdquo;
                 </span>
               )}
             </h3>
             {currentSemester && (
-              <p className="text-[11px] text-zinc-500 mt-1">
+              <p className="text-[11px] text-slate-400 mt-1">
                 {currentSemester.label ||
                   `${currentSemester.academic_year} · Semester ${currentSemester.semester_number}`}
               </p>
@@ -487,100 +494,100 @@ export default function SemesterReviewTab() {
             {/* 4 Satellite Cards Grid */}
             <div className="grid grid-cols-4 gap-4">
               {/* Branch 1: Academic & Target GPA */}
-              <div className="relative rounded-xl border border-blue-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-blue-300 transition">
+              <div className="relative rounded-xl border border-blue-500/30 bg-[#0B1120] p-3.5 space-y-2.5 shadow-2xs hover:border-blue-500/50 transition">
                 <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-[#0F172A] shadow-xs bg-blue-500" />
-                <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 shrink-0">
+                <div className="flex items-center gap-2 text-blue-300 font-bold text-xs">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-950/80 border border-blue-500/30 text-blue-400 shrink-0">
                     <BookOpen size={12} />
                   </span>
                   <span className="truncate">Academic & Grades</span>
                 </div>
                 {academicBullets.length > 0 ? (
-                  <ul className="space-y-1.5 text-xs text-zinc-700">
+                  <ul className="space-y-1.5 text-xs text-slate-300">
                     {academicBullets.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-1.5">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
+                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-blue-400 shrink-0" />
                         <span className="leading-snug">{item}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[11px] text-zinc-400 italic">
+                  <p className="text-[11px] text-slate-500 italic">
                     No academic targets defined.
                   </p>
                 )}
               </div>
 
               {/* Branch 2: Skills & Independent Study */}
-              <div className="relative rounded-xl border border-emerald-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-emerald-300 transition">
+              <div className="relative rounded-xl border border-emerald-500/30 bg-[#0B1120] p-3.5 space-y-2.5 shadow-2xs hover:border-emerald-500/50 transition">
                 <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-[#0F172A] shadow-xs bg-emerald-500" />
-                <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-emerald-700 shrink-0">
+                <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 shrink-0">
                     <Wrench size={12} />
                   </span>
                   <span className="truncate">Skills & Self-Study</span>
                 </div>
                 {learningBullets.length > 0 ? (
-                  <ul className="space-y-1.5 text-xs text-zinc-700">
+                  <ul className="space-y-1.5 text-xs text-slate-300">
                     {learningBullets.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-1.5">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
                         <span className="leading-snug">{item}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[11px] text-zinc-400 italic">
+                  <p className="text-[11px] text-slate-500 italic">
                     No technical skills defined.
                   </p>
                 )}
               </div>
 
               {/* Branch 3: Projects & Portfolio */}
-              <div className="relative rounded-xl border border-amber-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-amber-300 transition">
+              <div className="relative rounded-xl border border-amber-500/30 bg-[#0B1120] p-3.5 space-y-2.5 shadow-2xs hover:border-amber-500/50 transition">
                 <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-[#0F172A] shadow-xs bg-amber-500" />
-                <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-100 text-amber-700 shrink-0">
+                <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-950/80 border border-amber-500/30 text-amber-400 shrink-0">
                     <Rocket size={12} />
                   </span>
                   <span className="truncate">Projects & Portfolio</span>
                 </div>
                 {projectBullets.length > 0 ? (
-                  <ul className="space-y-1.5 text-xs text-zinc-700">
+                  <ul className="space-y-1.5 text-xs text-slate-300">
                     {projectBullets.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-1.5">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
                         <span className="leading-snug">{item}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[11px] text-zinc-400 italic">
+                  <p className="text-[11px] text-slate-500 italic">
                     No project targets defined.
                   </p>
                 )}
               </div>
 
               {/* Branch 4: Discipline & DPA Guidance */}
-              <div className="relative rounded-xl border border-indigo-200/90 bg-white/95 p-3.5 space-y-2.5 shadow-2xs hover:border-indigo-300 transition">
+              <div className="relative rounded-xl border border-indigo-500/30 bg-[#0B1120] p-3.5 space-y-2.5 shadow-2xs hover:border-indigo-500/50 transition">
                 <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 h-3 w-3 rounded-full border-2 border-[#0F172A] shadow-xs bg-indigo-500" />
-                <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-100 text-indigo-700 shrink-0">
+                <div className="flex items-center gap-2 text-indigo-300 font-bold text-xs">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-950/80 border border-indigo-500/30 text-indigo-400 shrink-0">
                     <ShieldCheck size={12} />
                   </span>
                   <span className="truncate">Discipline & DPA</span>
                 </div>
                 {priorityBullets.length > 0 ? (
-                  <ul className="space-y-1.5 text-xs text-zinc-700">
+                  <ul className="space-y-1.5 text-xs text-slate-300">
                     {priorityBullets.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-1.5">
-                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
+                        <span className="mt-1 h-1.5 w-1.5 rounded-full bg-indigo-400 shrink-0" />
                         <span className="leading-snug">{item}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[11px] text-zinc-400 italic">
+                  <p className="text-[11px] text-slate-500 italic">
                     No discipline commitments defined.
                   </p>
                 )}
@@ -589,102 +596,102 @@ export default function SemesterReviewTab() {
           </div>
 
           {/* MOBILE VIEW (< md): VERTICAL LINKED TREE */}
-          <div className="mt-4 block md:hidden relative pl-5 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-indigo-200">
+          <div className="mt-4 block md:hidden relative pl-5 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-blue-500/30">
             {/* Branch 1: Academic & Grades */}
-            <div className="relative rounded-xl border border-blue-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
+            <div className="relative rounded-xl border border-blue-500/30 bg-[#0B1120] p-3 shadow-2xs space-y-1.5">
               <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-blue-500 shadow-xs" />
-              <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700 shrink-0">
+              <div className="flex items-center gap-2 text-blue-300 font-bold text-xs">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-950/80 border border-blue-500/30 text-blue-400 shrink-0">
                   <BookOpen size={12} />
                 </span>
                 <span>Academic & Grades Target</span>
               </div>
               {academicBullets.length > 0 ? (
-                <ul className="space-y-1 text-xs text-zinc-700">
+                <ul className="space-y-1 text-xs text-slate-300">
                   {academicBullets.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-1.5">
-                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-blue-400 shrink-0" />
                       <span className="leading-snug">{item}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[11px] text-zinc-400 italic">
+                <p className="text-[11px] text-slate-500 italic">
                   No academic targets defined.
                 </p>
               )}
             </div>
 
             {/* Branch 2: Skills & Self-Study */}
-            <div className="relative rounded-xl border border-emerald-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
+            <div className="relative rounded-xl border border-emerald-500/30 bg-[#0B1120] p-3 shadow-2xs space-y-1.5">
               <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-emerald-500 shadow-xs" />
-              <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-100 text-emerald-700 shrink-0">
+              <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 shrink-0">
                   <Wrench size={12} />
                 </span>
                 <span>Skills & Self-Study</span>
               </div>
               {learningBullets.length > 0 ? (
-                <ul className="space-y-1 text-xs text-zinc-700">
+                <ul className="space-y-1 text-xs text-slate-300">
                   {learningBullets.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-1.5">
-                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
                       <span className="leading-snug">{item}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[11px] text-zinc-400 italic">
+                <p className="text-[11px] text-slate-500 italic">
                   No technical skills defined.
                 </p>
               )}
             </div>
 
             {/* Branch 3: Projects & Portfolio */}
-            <div className="relative rounded-xl border border-amber-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
+            <div className="relative rounded-xl border border-amber-500/30 bg-[#0B1120] p-3 shadow-2xs space-y-1.5">
               <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-amber-500 shadow-xs" />
-              <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-100 text-amber-700 shrink-0">
+              <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-950/80 border border-amber-500/30 text-amber-400 shrink-0">
                   <Rocket size={12} />
                 </span>
                 <span>Projects & Portfolio</span>
               </div>
               {projectBullets.length > 0 ? (
-                <ul className="space-y-1 text-xs text-zinc-700">
+                <ul className="space-y-1 text-xs text-slate-300">
                   {projectBullets.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-1.5">
-                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
                       <span className="leading-snug">{item}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[11px] text-zinc-400 italic">
+                <p className="text-[11px] text-slate-500 italic">
                   No project targets defined.
                 </p>
               )}
             </div>
 
             {/* Branch 4: Discipline & DPA Guidance */}
-            <div className="relative rounded-xl border border-indigo-200/90 bg-white/95 p-3 shadow-2xs space-y-1.5">
+            <div className="relative rounded-xl border border-indigo-500/30 bg-[#0B1120] p-3 shadow-2xs space-y-1.5">
               <span className="absolute -left-[16px] top-4 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-indigo-500 shadow-xs" />
-              <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-100 text-indigo-700 shrink-0">
+              <div className="flex items-center gap-2 text-indigo-300 font-bold text-xs">
+                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-950/80 border border-indigo-500/30 text-indigo-400 shrink-0">
                   <ShieldCheck size={12} />
                 </span>
                 <span>Discipline & DPA Guidance</span>
               </div>
               {priorityBullets.length > 0 ? (
-                <ul className="space-y-1 text-xs text-zinc-700">
+                <ul className="space-y-1 text-xs text-slate-300">
                   {priorityBullets.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-1.5">
-                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
+                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-indigo-400 shrink-0" />
                       <span className="leading-snug">{item}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[11px] text-zinc-400 italic">
+                <p className="text-[11px] text-slate-500 italic">
                   No discipline commitments defined.
                 </p>
               )}
@@ -842,21 +849,21 @@ export default function SemesterReviewTab() {
         </div>
 
         {!currentSemesterId ? (
-          <p className="text-xs text-amber-600">
+          <p className="text-xs text-amber-400">
             Please select a semester in the header/sidebar to view and log reviews.
           </p>
         ) : loading ? (
-          <p className="text-sm text-zinc-400 py-6">Loading semester review...</p>
+          <p className="text-sm text-slate-400 py-6">Loading semester review...</p>
         ) : !currentReview ? (
           /* Engaging Empty State */
-          <Card className="!p-8 text-center border-dashed border-2 border-zinc-200 bg-zinc-50/50">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 mb-3">
+          <Card className="!p-8 text-center border-dashed border-2 border-slate-800 bg-[#0B1120]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-950/70 border border-blue-500/30 text-blue-400 mb-3">
               <Award size={22} />
             </div>
-            <h3 className="text-sm font-bold text-zinc-900">
+            <h3 className="text-sm font-bold text-slate-100">
               Semester {activeSmtNumber} retrospective not logged yet
             </h3>
-            <p className="mt-1 text-xs text-zinc-500 max-w-md mx-auto">
+            <p className="mt-1 text-xs text-slate-400 max-w-md mx-auto">
               Complete the end-of-semester evaluation to archive GPA achievements,
               portfolio growth, and strategic commitments for the upcoming semester.
             </p>
@@ -868,21 +875,21 @@ export default function SemesterReviewTab() {
           </Card>
         ) : (
           /* Rich Semester Retrospective Display Card */
-          <Card className="!p-6 space-y-6 border-zinc-200 bg-white shadow-xs">
+          <Card className="!p-6 space-y-6 border-slate-800 bg-[#0F172A] shadow-xs">
             {/* Retrospective Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/70 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
                     <CheckCircle2 size={13} /> Retrospective Saved
                   </span>
                   <Badge color="indigo">Target GPA: {activeTargetGpa}</Badge>
                   <Badge color="emerald">Catalog GPA: {activeCourseGpa.formatted}</Badge>
-                  <span className="text-xs font-semibold text-zinc-600">
+                  <span className="text-xs font-semibold text-slate-300">
                     {currentSksTotal} SKS Enrolled
                   </span>
                 </div>
-                <h2 className="mt-1.5 text-base font-bold text-zinc-900">
+                <h2 className="mt-1.5 text-base font-bold text-slate-100">
                   Retrospective Report:{" "}
                   {currentSemester?.label ||
                     `${currentSemester?.academic_year} · Semester ${currentSemester?.semester_number}`}
@@ -901,9 +908,9 @@ export default function SemesterReviewTab() {
             {/* Three Pillars of Semester Evaluation */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {/* Pillar 1: Academic Accomplishments */}
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/20 p-4 space-y-3">
-                <div className="flex items-center gap-2 text-indigo-800">
-                  <GraduationCap size={18} className="shrink-0 text-indigo-600" />
+              <div className="rounded-xl border border-blue-500/30 bg-blue-950/20 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-blue-300">
+                  <GraduationCap size={18} className="shrink-0 text-blue-400" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
                     Academic Mastery & Performance
                   </h3>
@@ -911,12 +918,12 @@ export default function SemesterReviewTab() {
 
                 <div className="space-y-2 text-xs">
                   <div>
-                    <span className="font-semibold text-zinc-700 block mb-0.5">
+                    <span className="font-semibold text-slate-200 block mb-0.5">
                       Coursework Progress & Grade Trajectory:
                     </span>
-                    <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-slate-300 whitespace-pre-wrap leading-relaxed">
                       {currentReview.academic_progress || (
-                        <span className="text-zinc-400 italic">
+                        <span className="text-slate-500 italic">
                           Not recorded.
                         </span>
                       )}
@@ -926,9 +933,9 @@ export default function SemesterReviewTab() {
               </div>
 
               {/* Pillar 2: Skills & Project Portfolio */}
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50/20 p-4 space-y-3">
-                <div className="flex items-center gap-2 text-emerald-800">
-                  <Rocket size={18} className="shrink-0 text-emerald-600" />
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-emerald-300">
+                  <Rocket size={18} className="shrink-0 text-emerald-400" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
                     Skills & Project Portfolio
                   </h3>
@@ -936,13 +943,13 @@ export default function SemesterReviewTab() {
 
                 <div className="space-y-2 text-xs">
                   <div>
-                    <span className="font-semibold text-zinc-700 block mb-0.5">
+                    <span className="font-semibold text-slate-200 block mb-0.5">
                       Independent Skill Growth:
                     </span>
-                    <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-slate-300 whitespace-pre-wrap leading-relaxed">
                       {currentReview.skill_growth ||
                         currentReview.self_learning || (
-                          <span className="text-zinc-400 italic">
+                          <span className="text-slate-500 italic">
                             Not recorded.
                           </span>
                         )}
@@ -951,11 +958,11 @@ export default function SemesterReviewTab() {
 
                   {(currentReview.project_summary ||
                     currentReview.portfolio_summary) && (
-                    <div className="pt-2 border-t border-emerald-100/60">
-                      <span className="font-semibold text-zinc-700 block mb-0.5">
+                    <div className="pt-2 border-t border-emerald-500/20">
+                      <span className="font-semibold text-slate-200 block mb-0.5">
                         Portfolio & Project Summary:
                       </span>
-                      <p className="text-zinc-600 whitespace-pre-wrap">
+                      <p className="text-slate-300 whitespace-pre-wrap">
                         {currentReview.project_summary ||
                           currentReview.portfolio_summary}
                       </p>
@@ -965,9 +972,9 @@ export default function SemesterReviewTab() {
               </div>
 
               {/* Pillar 3: Evaluation, Solutions & Commitments */}
-              <div className="rounded-xl border border-amber-100 bg-amber-50/20 p-4 space-y-3">
-                <div className="flex items-center gap-2 text-amber-800">
-                  <Lightbulb size={18} className="shrink-0 text-amber-600" />
+              <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-amber-300">
+                  <Lightbulb size={18} className="shrink-0 text-amber-400" />
                   <h3 className="text-xs font-bold uppercase tracking-wider">
                     Evaluation & Actionable Improvements
                   </h3>
@@ -975,12 +982,12 @@ export default function SemesterReviewTab() {
 
                 <div className="space-y-2 text-xs">
                   <div>
-                    <span className="font-semibold text-zinc-700 block mb-0.5">
+                    <span className="font-semibold text-slate-200 block mb-0.5">
                       Roadblocks Encountered:
                     </span>
-                    <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-slate-300 whitespace-pre-wrap leading-relaxed">
                       {currentReview.problems || (
-                        <span className="text-zinc-400 italic">
+                        <span className="text-slate-500 italic">
                           No major obstacles reported.
                         </span>
                       )}
@@ -988,22 +995,22 @@ export default function SemesterReviewTab() {
                   </div>
 
                   {currentReview.improvements && (
-                    <div className="pt-2 border-t border-amber-100/60">
-                      <span className="font-semibold text-zinc-700 block mb-0.5">
+                    <div className="pt-2 border-t border-amber-500/20">
+                      <span className="font-semibold text-slate-200 block mb-0.5">
                         Actionable Self-Improvements:
                       </span>
-                      <p className="text-zinc-600 whitespace-pre-wrap">
+                      <p className="text-slate-300 whitespace-pre-wrap">
                         {currentReview.improvements}
                       </p>
                     </div>
                   )}
 
                   {currentReview.next_focus && (
-                    <div className="pt-2 border-t border-amber-100/60">
-                      <span className="font-semibold text-zinc-700 block mb-0.5">
+                    <div className="pt-2 border-t border-amber-500/20">
+                      <span className="font-semibold text-slate-200 block mb-0.5">
                         Next Semester Strategic Focus:
                       </span>
-                      <p className="text-zinc-800 font-medium whitespace-pre-wrap">
+                      <p className="text-slate-100 font-medium whitespace-pre-wrap">
                         {currentReview.next_focus}
                       </p>
                     </div>
@@ -1025,7 +1032,7 @@ export default function SemesterReviewTab() {
       >
         <form onSubmit={saveCompass} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
           <Field label="Semester Core Focus (Center Hub)">
-            <p className="text-[11px] text-zinc-500 mb-1">
+            <p className="text-[11px] text-slate-400 mb-1">
               Provide a 1-sentence overarching vision or strategic theme for this semester.
             </p>
             <Input
@@ -1039,7 +1046,7 @@ export default function SemesterReviewTab() {
           </Field>
 
           <Field label="1. Academic & Grades Target (Max 2-3 Bullet Points)">
-            <p className="text-[11px] text-zinc-500 mb-1">
+            <p className="text-[11px] text-slate-400 mb-1">
               Use newlines or hyphen &apos;-&apos; to separate concise bullet points.
             </p>
             <Textarea
@@ -1053,7 +1060,7 @@ export default function SemesterReviewTab() {
           </Field>
 
           <Field label="2. Skills & Self-Study (Max 2-3 Bullet Points)">
-            <p className="text-[11px] text-zinc-500 mb-1">
+            <p className="text-[11px] text-slate-400 mb-1">
               Technical proficiencies outside class curriculum (e.g. Docker, Go, Next.js).
             </p>
             <Textarea
@@ -1067,7 +1074,7 @@ export default function SemesterReviewTab() {
           </Field>
 
           <Field label="3. Projects & Portfolio Milestones (Max 2-3 Bullet Points)">
-            <p className="text-[11px] text-zinc-500 mb-1">
+            <p className="text-[11px] text-slate-400 mb-1">
               Flagship software projects to publish on your public portfolio / GitHub.
             </p>
             <Textarea
@@ -1081,7 +1088,7 @@ export default function SemesterReviewTab() {
           </Field>
 
           <Field label="4. Discipline & DPA Guidance Commitments (Max 2-3 Bullet Points)">
-            <p className="text-[11px] text-zinc-500 mb-1">
+            <p className="text-[11px] text-slate-400 mb-1">
               Lecture attendance standards and academic advisory consultations.
             </p>
             <Textarea
@@ -1094,7 +1101,7 @@ export default function SemesterReviewTab() {
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <Button
               type="button"
               variant="secondary"
@@ -1118,7 +1125,7 @@ export default function SemesterReviewTab() {
         title={`Study Plan Simulator: Semester ${selectedSimSemester}`}
       >
         <form onSubmit={saveSimulator} className="space-y-4">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-slate-400">
             Adjust the planned SKS credit allocation and targeted GPA for Semester {selectedSimSemester}.
             The system dynamically updates your 144-SKS bachelor graduation projection.
           </p>
@@ -1142,7 +1149,7 @@ export default function SemesterReviewTab() {
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <Button
               type="button"
               variant="secondary"
@@ -1233,7 +1240,7 @@ export default function SemesterReviewTab() {
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <Button
               type="button"
               variant="secondary"

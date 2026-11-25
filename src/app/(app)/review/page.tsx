@@ -13,7 +13,7 @@ type ReviewTab = "weekly" | "monthly" | "semester" | "timeline";
 
 export default function ReviewPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-400 py-6">Loading Plan & Review...</p>}>
+    <Suspense fallback={<p className="text-sm text-slate-400 py-6">Loading Plan & Review...</p>}>
       <ReviewContent />
     </Suspense>
   );

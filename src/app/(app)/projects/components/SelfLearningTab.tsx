@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Select, Textarea } from "@/components/ui";
+import { Badge, Button, Card, ConfirmModal, EmptyState, Field, Input, Modal, Select, Textarea, useToast } from "@/components/ui";
 import type { LearningItem, LearningStatus } from "@/lib/types";
 import { formatLocalDateKey, toDate } from "@/lib/date";
 import { format } from "date-fns";
@@ -40,11 +40,13 @@ const emptyForm = {
 
 export default function SelfLearningTab() {
   const supabase = createClient();
+  const toast = useToast();
   const [items, setItems] = useState<LearningItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -106,32 +108,34 @@ export default function SelfLearningTab() {
     if (form.id) {
       const { error } = await supabase.from("learning_items").update(payload).eq("id", form.id);
       if (error) {
-        alert(`Failed to update learning item: ${error.message}`);
+        toast.error(`Gagal memperbarui item belajar: ${error.message}`);
         return;
       }
+      toast.success("Item skill diperbarui.");
     } else {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert("Session expired. Please sign in again.");
+        toast.error("Sesi berakhir. Silakan masuk kembali.");
         return;
       }
       const { error } = await supabase.from("learning_items").insert({ ...payload, user_id: user.id });
       if (error) {
-        alert(`Failed to create learning item: ${error.message}`);
+        toast.error(`Gagal membuat item belajar: ${error.message}`);
         return;
       }
+      toast.success("Item skill ditambahkan.");
     }
     setModalOpen(false);
     load();
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this learning item?")) return;
     const { error } = await supabase.from("learning_items").delete().eq("id", id);
     if (error) {
-      alert(`Failed to delete learning item: ${error.message}`);
+      toast.error(`Gagal menghapus item: ${error.message}`);
       return;
     }
+    toast.success("Item skill dihapus.");
     load();
   }
 
@@ -153,7 +157,7 @@ export default function SelfLearningTab() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-zinc-400 py-8 text-center">Loading self-learning items...</p>
+        <p className="text-sm text-slate-400 py-8 text-center">Loading self-learning items...</p>
       ) : filtered.length === 0 ? (
         <EmptyState text="No self-learning items found. Define technical skills to master beyond the core curriculum." />
       ) : (
@@ -195,7 +199,7 @@ export default function SelfLearningTab() {
                   <Pencil size={14} />
                 </button>
                 <button
-                  onClick={() => remove(item.id)}
+                  onClick={() => setConfirmDeleteId(item.id)}
                   className="rounded p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
                   title="Delete"
                 >
@@ -296,6 +300,17 @@ export default function SelfLearningTab() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+        title="Hapus Item Self-Learning"
+        description="Item skill ini akan dihapus dari daftar target pembelajaran Anda."
+        confirmLabel="Ya, Hapus Item"
+        onConfirm={async () => {
+          if (confirmDeleteId) await remove(confirmDeleteId);
+        }}
+      />
     </div>
   );
 }

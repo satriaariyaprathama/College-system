@@ -1,4 +1,5 @@
-import { differenceInHours, isBefore, parseISO } from "date-fns";
+import { isValid } from "date-fns";
+import { parseDeadline } from "@/lib/date";
 import type { Task, Course, LectureNote, DpaGuidance } from "@/lib/types";
 
 export interface HeuristicEvidence {
@@ -22,6 +23,67 @@ export interface HeuristicReport {
   };
 }
 
+export type AttendanceTier = "safe" | "warning" | "limit" | "cekal";
+
+export interface AttendanceStatusInfo {
+  tier: AttendanceTier;
+  label: string;
+  totalMeetings: number;
+  maxAllowedAbsent: number;
+  absentCount: number;
+  remainingQuota: number;
+  attendancePercent: number;
+  quotaUsedPercent: number;
+}
+
+/**
+ * Evaluates UAD 75% attendance rule (14 meetings default -> max 3 absences permitted, >= 4 = Cekal UAS).
+ */
+export function evaluateUadAttendance(
+  absentCountRaw: number | null | undefined,
+  totalMeetingsRaw: number | null | undefined
+): AttendanceStatusInfo {
+  const totalMeetings = Math.max(1, Number(totalMeetingsRaw) || 14);
+  const absentCount = Math.max(0, Number(absentCountRaw) || 0);
+  const maxAllowedAbsent = Math.floor(totalMeetings * 0.25);
+  const remainingQuota = maxAllowedAbsent - absentCount;
+  const attendancePercent = Math.max(
+    0,
+    Math.min(100, Math.round(((totalMeetings - absentCount) / totalMeetings) * 100))
+  );
+  const quotaUsedPercent =
+    maxAllowedAbsent > 0
+      ? Math.min(100, Math.round((absentCount / maxAllowedAbsent) * 100))
+      : absentCount > 0
+      ? 100
+      : 0;
+
+  let tier: AttendanceTier = "safe";
+  let label = "Aman";
+
+  if (remainingQuota < 0) {
+    tier = "cekal";
+    label = "Cekal UAS";
+  } else if (remainingQuota === 0) {
+    tier = "limit";
+    label = "Batas Akhir (0 sisa)";
+  } else if (remainingQuota === 1) {
+    tier = "warning";
+    label = "Waspada (1 sisa)";
+  }
+
+  return {
+    tier,
+    label,
+    totalMeetings,
+    maxAllowedAbsent,
+    absentCount,
+    remainingQuota,
+    attendancePercent,
+    quotaUsedPercent,
+  };
+}
+
 interface ComputeHeuristicParams {
   tasks: Task[];
   courses: Course[];
@@ -29,6 +91,8 @@ interface ComputeHeuristicParams {
   dpaGuidances?: DpaGuidance[];
   targetDate?: Date;
 }
+
+const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
 
 /**
  * Evaluates academic health status based on real-time evidence telemetry at targetDate.
@@ -44,15 +108,21 @@ export function computeAcademicHeuristic({
   const evidence: HeuristicEvidence[] = [];
 
   const totalActiveSks = courses.reduce((acc, c) => acc + (c.credits || 0), 0);
+  const targetMs = targetDate.getTime();
 
-  // 1. Task Overdue Analysis
+  // 1 & 2. Mutually Exclusive Task Overdue & <=48h E-Learning Deadline Radar (eliminates -0 double penalty)
   const overdueTasks: Task[] = [];
   const activeTasks = tasks.filter((t) => t.status !== "done");
+  let pendingUploads = 0;
 
   activeTasks.forEach((t) => {
     if (!t.due_date) return;
-    const due = parseISO(t.due_date);
-    if (isBefore(due, targetDate)) {
+    const due = parseDeadline(t.due_date);
+    if (!isValid(due)) return;
+
+    const diffMs = due.getTime() - targetMs;
+
+    if (diffMs < 0) {
       overdueTasks.push(t);
       const course = courses.find((c) => c.id === t.course_id || c.name === t.course);
       const creditsWeight = course ? Math.max(1, course.credits / 3) : 1;
@@ -67,23 +137,16 @@ export function computeAcademicHeuristic({
         title: `Overdue Assignment: ${t.title}`,
         description: `${t.priority.toUpperCase()} priority assignment (${course?.name ?? t.course ?? "General"}) is past due date (Penalty: -${penalty} pts).`,
       });
+      return;
     }
-  });
 
-  // 2. E-Learning Deadline & Submission Radar (<= 48 Hours)
-  let pendingUploads = 0;
-  activeTasks.forEach((t) => {
-    if (!t.due_date) return;
-    const due = parseISO(t.due_date);
-    const diffHours = differenceInHours(due, targetDate);
-
-    // If due within next 48 hours and not yet overdue
-    if (diffHours >= 0 && diffHours <= 48) {
+    if (diffMs <= FORTY_EIGHT_HOURS_MS) {
       const isSubmitted = t.submission_state === "submitted";
       const isReady = t.submission_state === "ready_to_upload";
 
       if (!isSubmitted) {
         pendingUploads++;
+        const diffHours = Math.floor(diffMs / (60 * 60 * 1000));
         const isElearning = t.source === "elearning";
         const penalty = isElearning ? (isReady ? 3 : 7) : 4;
         score -= penalty;
@@ -100,39 +163,37 @@ export function computeAcademicHeuristic({
     }
   });
 
-  // 3. Attendance Safety 75% Radar
+  // 3. Attendance Safety 75% Radar (UAD Standard)
   let attendanceAlerts = 0;
   courses.forEach((c) => {
-    const total = c.total_meetings || 14;
-    const maxAllowed = Math.floor(total * 0.25); // Typically 3 for 14 sessions
-    const remaining = maxAllowed - c.absent_count;
+    const att = evaluateUadAttendance(c.absent_count, c.total_meetings);
 
-    if (remaining < 0) {
+    if (att.tier === "cekal") {
       attendanceAlerts++;
       score -= 25;
       evidence.push({
         category: "attendance",
         severity: "danger",
-        title: `Critical Attendance Alert: ${c.name}`,
-        description: `Absence count at ${c.absent_count}/${maxAllowed} permitted sessions. Attendance below 75% threshold — exam disqualification risk!`,
+        title: `Alarm Cekal UAS: ${c.name}`,
+        description: `Absen ${att.absentCount}/${att.maxAllowedAbsent} melebihi batas kuota (${att.attendancePercent}% hadir, di bawah syarat 75% UAD).`,
       });
-    } else if (remaining === 0) {
+    } else if (att.tier === "limit") {
       attendanceAlerts++;
       score -= 14;
       evidence.push({
         category: "attendance",
         severity: "danger",
-        title: `75% Attendance Threshold Reached: ${c.name}`,
-        description: `Full absence quota consumed (${c.absent_count}/${maxAllowed} absences). Zero remaining allowance permitted!`,
+        title: `Batas Akhir 75%: ${c.name}`,
+        description: `Kuota absen habis (${att.absentCount}/${att.maxAllowedAbsent}). Tidak boleh absen lagi hingga UAS!`,
       });
-    } else if (remaining === 1) {
+    } else if (att.tier === "warning") {
       attendanceAlerts++;
       score -= 8;
       evidence.push({
         category: "attendance",
         severity: "warning",
-        title: `Attendance Warning: ${c.name}`,
-        description: `Only 1 absence remaining before breaching 75% threshold (${c.absent_count}/${maxAllowed} used).`,
+        title: `Waspada Presensi: ${c.name}`,
+        description: `Sisa 1 kuota absen sebelum menyentuh batas 75% (${att.absentCount}/${att.maxAllowedAbsent} terpakai).`,
       });
     }
   });

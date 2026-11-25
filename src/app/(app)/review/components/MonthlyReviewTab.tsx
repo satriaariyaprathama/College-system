@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
-import { Button, Card, Field, Modal, Textarea, Input } from "@/components/ui";
+import { Button, Card, Field, Modal, Textarea, Input, useToast } from "@/components/ui";
 import type { MonthlyPlan, MonthlyReview } from "@/lib/types";
 import { getMonthStart, formatMonthLabel } from "@/lib/date";
 import {
@@ -43,6 +43,7 @@ const emptyMonthlyReview: MonthlyReview = {
 
 export default function MonthlyReviewTab() {
   const supabase = createClient();
+  const toast = useToast();
   const { currentSemesterId } = useSemesters();
 
   const [plans, setPlans] = useState<MonthlyPlan[]>([]);
@@ -163,7 +164,7 @@ export default function MonthlyReviewTab() {
   async function savePlan(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Please select an active semester in the header.");
+      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
       return;
     }
 
@@ -173,7 +174,7 @@ export default function MonthlyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -193,9 +194,11 @@ export default function MonthlyReviewTab() {
     });
 
     if (error) {
-      alert(`Failed to save Monthly Plan: ${error.message}`);
+      toast.error(`Gagal menyimpan Monthly Plan: ${error.message}`);
       return;
     }
+
+    toast.success("Monthly Plan tersimpan.");
 
     setPlanModalOpen(false);
     await load();
@@ -204,7 +207,7 @@ export default function MonthlyReviewTab() {
   async function saveReview(e: React.FormEvent) {
     e.preventDefault();
     if (!currentSemesterId) {
-      alert("Please select an active semester in the header.");
+      toast.error("Pilih semester aktif pada sidebar terlebih dahulu.");
       return;
     }
 
@@ -214,7 +217,7 @@ export default function MonthlyReviewTab() {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      alert("User session expired. Please sign in again.");
+      toast.error("Sesi berakhir. Silakan login kembali.");
       return;
     }
 
@@ -237,9 +240,11 @@ export default function MonthlyReviewTab() {
     });
 
     if (error) {
-      alert(`Failed to save Monthly Review: ${error.message}`);
+      toast.error(`Gagal menyimpan Monthly Review: ${error.message}`);
       return;
     }
+
+    toast.success("Monthly Review tersimpan.");
 
     setReviewModalOpen(false);
     await load();
@@ -621,7 +626,7 @@ export default function MonthlyReviewTab() {
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <Button
               type="button"
               variant="secondary"
@@ -704,7 +709,7 @@ export default function MonthlyReviewTab() {
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
             <Button
               type="button"
               variant="secondary"

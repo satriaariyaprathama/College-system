@@ -1,16 +1,33 @@
 import type { Course } from "@/lib/types";
 
+/**
+ * Official UAD Grading Scale (A=4.00, A-=3.67, B+=3.33, B=3.00, B-=2.67, C+=2.33, C=2.00, D=1.00, E=0.00).
+ */
 export const GRADE_POINTS: Record<string, number> = {
   "A": 4.00,
-  "A-": 3.75,
-  "AB": 3.50,
-  "B+": 3.25,
+  "A-": 3.67,
+  "B+": 3.33,
   "B": 3.00,
-  "BC": 2.50,
+  "B-": 2.67,
+  "C+": 2.33,
   "C": 2.00,
   "D": 1.00,
   "E": 0.00,
 };
+
+const LEGACY_GRADE_POINTS: Record<string, number> = {
+  "AB": 3.50,
+  "BC": 2.50,
+};
+
+/**
+ * Resolves a grade letter to integer hundredths (e.g. 3.67 -> 367) to eliminate IEEE-754 drift.
+ */
+export function getGradePointHundredths(grade: string | null | undefined): number {
+  const clean = (grade || "A").trim().toUpperCase();
+  const point = GRADE_POINTS[clean] ?? LEGACY_GRADE_POINTS[clean] ?? 4.0;
+  return Math.round(point * 100);
+}
 
 export const DEFAULT_SEMESTER_SKS: Record<number, number> = {
   1: 20,
@@ -31,8 +48,7 @@ export interface WorkloadEvaluation {
 }
 
 /**
- * Calculates weighted Grade Point Average (GPA / IPS) for a list of courses.
- * GPA = sum(credits * GRADE_POINTS[target_grade ?? 'A']) / sum(credits)
+ * Calculates weighted Grade Point Average (GPA / IPS) for a list of courses using exact integer hundredths.
  */
 export function calculateCoursesGpa(courses: Course[]): {
   gpa: number;
@@ -44,24 +60,23 @@ export function calculateCoursesGpa(courses: Course[]): {
   }
 
   let totalCredits = 0;
-  let totalGradePoints = 0;
+  let totalGradePointHundredths = 0;
 
   for (const c of courses) {
-    const credits = c.credits || 0;
-    const grade = (c.target_grade || "A").trim().toUpperCase();
-    const point = GRADE_POINTS[grade] ?? 4.00;
+    const credits = Math.max(0, Math.round(c.credits || 0));
+    const pointHundredths = getGradePointHundredths(c.target_grade);
     totalCredits += credits;
-    totalGradePoints += credits * point;
+    totalGradePointHundredths += credits * pointHundredths;
   }
 
   if (totalCredits === 0) {
     return { gpa: 0, formatted: "0.00", totalCredits: 0 };
   }
 
-  const gpa = totalGradePoints / totalCredits;
-  const rounded = Math.round(gpa * 100) / 100;
+  const gpaHundredths = Math.round(totalGradePointHundredths / totalCredits);
+  const gpa = gpaHundredths / 100;
   return {
-    gpa: rounded,
+    gpa,
     formatted: gpa.toFixed(2),
     totalCredits,
   };
@@ -79,7 +94,7 @@ export function evaluateSksWorkload(
       status: "unregistered",
       label: "No Credits Enrolled",
       badgeColor: "zinc",
-      description: "No courses registered in the active semester catalog yet.",
+      description: "Belum ada mata kuliah terdaftar di katalog semester aktif.",
     };
   }
 
@@ -88,7 +103,7 @@ export function evaluateSksWorkload(
       status: "underload",
       label: "Underload Pace",
       badgeColor: "amber",
-      description: `${activeSks} SKS is below the standard 18–20 SKS pace for on-time graduation.`,
+      description: `${activeSks} SKS berada di bawah laju standar 18–20 SKS untuk kelulusan tepat waktu.`,
     };
   }
 
@@ -97,7 +112,7 @@ export function evaluateSksWorkload(
       status: "optimal",
       label: "Optimal Workload",
       badgeColor: "emerald",
-      description: `${activeSks} SKS is within the ideal academic credit load range.`,
+      description: `${activeSks} SKS berada dalam rentang beban studi ideal Sistem Informasi.`,
     };
   }
 
@@ -106,7 +121,7 @@ export function evaluateSksWorkload(
       status: "heavy",
       label: "Maximum Credit Load",
       badgeColor: "indigo",
-      description: `${activeSks} SKS is a heavy workload. Strict deadline & attendance discipline required.`,
+      description: `${activeSks} SKS merupakan beban padat. Disiplin presensi dan deadline sangat krusial.`,
     };
   }
 
@@ -114,23 +129,29 @@ export function evaluateSksWorkload(
     status: "overload",
     label: "Credit Overload Risk",
     badgeColor: "red",
-    description: `${activeSks} SKS exceeds standard university semester credit limits (24 SKS max).`,
+    description: `${activeSks} SKS melampaui batas maksimal beban SKS reguler (24 SKS).`,
   };
 }
 
 /**
  * Calculates cumulative SKS earned/planned from semester 1 up to activeSemesterNumber.
+ * Does not fabricate planned SKS for the active semester when 0 courses are enrolled if onlyActualForActive is true.
  */
 export function calculateCumulativeSks(
   activeSemesterNumber: number = 1,
   currentSemesterActiveSks: number = 0,
-  customSksMap?: Record<number, number>
+  customSksMap?: Record<number, number>,
+  onlyActualForActive: boolean = false
 ): number {
   let total = 0;
   const maxSmt = Math.min(8, Math.max(1, activeSemesterNumber));
   for (let s = 1; s <= maxSmt; s++) {
-    if (s === activeSemesterNumber && currentSemesterActiveSks > 0) {
-      total += currentSemesterActiveSks;
+    if (s === activeSemesterNumber) {
+      if (currentSemesterActiveSks > 0) {
+        total += currentSemesterActiveSks;
+      } else if (!onlyActualForActive) {
+        total += customSksMap?.[s] ?? DEFAULT_SEMESTER_SKS[s] ?? 20;
+      }
     } else {
       total += customSksMap?.[s] ?? DEFAULT_SEMESTER_SKS[s] ?? 20;
     }
@@ -139,34 +160,48 @@ export function calculateCumulativeSks(
 }
 
 /**
- * Calculates projected cumulative GPA (IPK) across semesters up to activeSemesterNumber.
+ * Calculates SKS-weighted projected cumulative GPA (IPK) across semesters up to activeSemesterNumber
+ * using integer hundredths arithmetic to prevent floating-point drift.
  */
 export function calculateProjectedCumulativeGpa(
   targetIpkMap?: Record<number, string>,
   activeSemesterNumber: number = 1,
-  currentSemesterGpa?: number
+  currentSemesterGpa?: number,
+  sksMap?: Record<number, number>,
+  currentSemesterActiveSks?: number
 ): { ipk: number; formatted: string } {
   const maxSmt = Math.min(8, Math.max(1, activeSemesterNumber));
-  let totalPoints = 0;
-  let count = 0;
+  let totalWeightedHundredths = 0;
+  let totalCredits = 0;
+
   for (let s = 1; s <= maxSmt; s++) {
+    const smtSks =
+      s === activeSemesterNumber && currentSemesterActiveSks && currentSemesterActiveSks > 0
+        ? currentSemesterActiveSks
+        : (sksMap?.[s] ?? DEFAULT_SEMESTER_SKS[s] ?? 20);
+
+    let semGpaHundredths = 385; // 3.85 default target
     if (s === activeSemesterNumber && currentSemesterGpa !== undefined && currentSemesterGpa > 0) {
-      totalPoints += currentSemesterGpa;
-      count++;
+      semGpaHundredths = Math.round(currentSemesterGpa * 100);
     } else if (targetIpkMap?.[s]) {
       const val = parseFloat(targetIpkMap[s]);
       if (!isNaN(val) && val > 0) {
-        totalPoints += val;
-        count++;
+        semGpaHundredths = Math.min(400, Math.round(val * 100));
       }
-    } else {
-      totalPoints += 3.85;
-      count++;
     }
+
+    totalWeightedHundredths += semGpaHundredths * smtSks;
+    totalCredits += smtSks;
   }
-  const ipk = count > 0 ? totalPoints / count : 0;
+
+  if (totalCredits === 0) {
+    return { ipk: 0, formatted: "0.00" };
+  }
+
+  const ipkHundredths = Math.round(totalWeightedHundredths / totalCredits);
+  const ipk = ipkHundredths / 100;
   return {
-    ipk: Math.round(ipk * 100) / 100,
+    ipk,
     formatted: ipk.toFixed(2),
   };
 }

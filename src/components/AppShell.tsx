@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   GraduationCap,
+  BookOpenCheck,
   CheckSquare,
   FolderKanban,
   ClipboardList,
@@ -19,19 +21,21 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 
-// 5 Core Navigation Pillars
+// 6 Core Navigation Pillars
 const MAIN_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/academics", label: "Academics", icon: GraduationCap },
+  { href: "/learning", label: "Study Deck", icon: BookOpenCheck },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/review", label: "Plan & Review", icon: ClipboardList },
 ];
 
-// 5 Direct Tabs for Mobile Bottom Bar Dock
+// 6 Direct Tabs for Mobile Bottom Bar Dock
 const MOBILE_BOTTOM_NAV = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
-  { href: "/academics", label: "Academics", icon: GraduationCap },
+  { href: "/academics", label: "Courses", icon: GraduationCap },
+  { href: "/learning", label: "Study", icon: BookOpenCheck },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/review", label: "Review", icon: ClipboardList },
@@ -43,12 +47,15 @@ const PORTAL_LINKS = [
   { href: "https://elearning.uad.ac.id", label: "E-Learning UAD" },
 ];
 
-function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
+function BrandLogo({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
-    <img
-      src="/icon.svg?v=3"
+    <Image
+      src="/icon.svg"
       alt="Kuliah Hub"
-      className={`${className} shrink-0 rounded-lg shadow-xs object-contain`}
+      width={size}
+      height={size}
+      unoptimized
+      className={`shrink-0 rounded-lg shadow-xs object-contain ${className}`}
     />
   );
 }
@@ -72,13 +79,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:h-dvh md:overflow-y-auto border-r border-slate-800/80 bg-[#0B1120] px-3.5 py-5 select-none">
         <div className="mb-4 px-2">
           <div className="flex items-center gap-2.5">
-            <BrandLogo className="h-8 w-8 shrink-0 drop-shadow-sm" />
+            <BrandLogo size={32} className="drop-shadow-sm" />
             <div>
               <p className="text-sm font-bold tracking-tight text-white leading-none">
                 Kuliah Hub
               </p>
               <p className="text-[10px] text-slate-400 font-medium mt-0.5">
-                Executive Flight Deck
+                SI UAD · Academic Flight Deck
               </p>
             </div>
           </div>
@@ -90,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onChange={setCurrentSemesterId}
         />
 
-        {/* 5 Navigation Pillars */}
+        {/* Navigation Pillars */}
         <nav className="mt-4 flex-1 space-y-1">
           {MAIN_NAV.map((item) => {
             const active =
@@ -100,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40 ${
+                className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
                   active
                     ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold shadow-2xs"
                     : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
@@ -126,7 +133,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={link.href}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40"
+                className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
               >
                 <span>{link.label}</span>
                 <ExternalLink size={12} className="text-slate-600" />
@@ -139,7 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="space-y-0.5 border-t border-slate-800/80 pt-2">
           <Link
             href="/settings"
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40 ${
+            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
               pathname === "/settings"
                 ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold"
                 : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
@@ -150,7 +157,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-rose-400 transition hover:bg-rose-950/40 hover:text-rose-300 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40 cursor-pointer"
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-rose-400 transition hover:bg-rose-950/40 hover:text-rose-300 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer"
           >
             <LogOut size={16} />
             Logout
@@ -161,10 +168,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile top bar */}
       <div className="fixed inset-x-0 top-0 z-40 flex items-center justify-between border-b border-slate-800 bg-[#0B1120]/95 backdrop-blur px-3.5 py-2.5 text-slate-100 md:hidden">
         <div className="flex items-center gap-2 min-w-0">
-          <BrandLogo className="h-7 w-7 shrink-0 drop-shadow-sm" />
+          <BrandLogo size={28} className="drop-shadow-sm" />
           <div className="min-w-0">
             <p className="text-sm font-bold text-white leading-none truncate">Kuliah Hub</p>
-            <p className="text-[9px] text-slate-400 truncate mt-0.5">Executive Flight Deck</p>
+            <p className="text-[9px] text-slate-400 truncate mt-0.5">SI UAD Flight Deck</p>
           </div>
         </div>
 
@@ -186,14 +193,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label="Toggle navigation menu"
-            className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-900 hover:text-white transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40 cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-900 hover:text-white transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer"
           >
             {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer (Executive Oxford Navy) */}
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs md:hidden"
@@ -206,7 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="space-y-4 overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
                 <div className="flex items-center gap-2">
-                  <BrandLogo className="h-6 w-6 shrink-0" />
+                  <BrandLogo size={24} />
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
                     Menu & Portals
                   </span>
@@ -271,9 +278,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto w-full max-w-6xl min-w-0">{children}</div>
       </main>
 
-      {/* Mobile bottom nav: 5 main pillars direct dock */}
+      {/* Mobile bottom nav: 6 direct pillars */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800/90 bg-[#0B1120]/95 backdrop-blur text-slate-100 pb-[max(0.35rem,env(safe-area-inset-bottom))] md:hidden">
-        <div className="grid grid-cols-5 pt-1">
+        <div className="grid grid-cols-6 pt-1">
           {MOBILE_BOTTOM_NAV.map((item) => {
             const active =
               pathname === item.href || pathname.startsWith(item.href + "/");
@@ -287,9 +294,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+                  <span className="absolute top-0 inset-x-2 h-0.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
                 )}
-                <Icon size={18} />
+                <Icon size={17} />
                 <span className="mt-0.5 truncate">{item.label}</span>
               </Link>
             );
@@ -318,7 +325,7 @@ function SemesterSelect({
     <select
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value || null)}
-      className="w-full rounded-lg border border-slate-800 bg-[#070B14] px-2.5 py-1.5 text-xs font-medium text-slate-200 shadow-2xs focus:border-blue-500 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/40"
+      className="w-full rounded-lg border border-slate-800 bg-[#070B14] px-2.5 py-1.5 text-xs font-medium text-slate-200 shadow-2xs focus:border-blue-500 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
     >
       <option value="">All Semesters</option>
       {semesters.map((s) => (

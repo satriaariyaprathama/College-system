@@ -28,6 +28,10 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
+  if (pathname.startsWith("/api/")) {
+    return supabaseResponse;
+  }
+
   const isAuthRoute = pathname.startsWith("/login");
   const isPublicRoute =
     pathname === "/manifest.webmanifest" ||
