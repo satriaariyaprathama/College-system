@@ -334,7 +334,7 @@ function ProjectsContent() {
         </div>
 
         {activeTab === "projects" && (
-          <Button onClick={openCreate} className="shrink-0">
+          <Button onClick={openCreate} className="w-full sm:w-auto shrink-0">
             <Plus size={15} /> New Project
           </Button>
         )}

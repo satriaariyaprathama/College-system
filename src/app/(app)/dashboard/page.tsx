@@ -764,17 +764,17 @@ export default function DashboardPage() {
           </div>
 
           {/* BLOK 2 — FULL-WIDTH CRITICAL ASSIGNMENTS & LMS SUBMISSION RADAR */}
-          <Card className="!p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30">
+          <Card className="!p-4 sm:!p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-800 pb-3">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                <div className="mt-0.5 sm:mt-0 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30">
                   <Clock size={15} />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-100 leading-none">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-100 leading-snug">
                     {t.dashboard.criticalAssignmentsTitle}
                   </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
                     {t.dashboard.criticalAssignmentsDesc}
                   </p>
                 </div>
@@ -782,7 +782,7 @@ export default function DashboardPage() {
 
               <Link
                 href="/tasks"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 transition shrink-0"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 transition shrink-0 self-start sm:self-center"
               >
                 {t.dashboard.openTasksLink} <ArrowRight size={13} />
               </Link>
@@ -1021,20 +1021,22 @@ export default function DashboardPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5 pt-1">
               {/* Metric 1: Actual Enrolled Credits */}
-              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
-                <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  {t.dashboard.actualSksLabel}
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-                    {actualActiveSks}
+              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
+                <div>
+                  <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 leading-tight">
+                    {t.dashboard.actualSksLabel}
                   </span>
-                  <span className="text-xs text-slate-400">
-                    {t.common.sks}{" "}
-                    {!hasActiveCourses ? t.dashboard.plannedSksNote(plannedTargetSks) : ""}
-                  </span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
+                      {actualActiveSks}
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      {t.common.sks}{" "}
+                      {!hasActiveCourses ? t.dashboard.plannedSksNote(plannedTargetSks) : ""}
+                    </span>
+                  </div>
                 </div>
-                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
+                <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug sm:line-clamp-2">
                   {workloadRisk.description}
                 </p>
               </div>
@@ -1045,7 +1047,7 @@ export default function DashboardPage() {
                 className="rounded-xl bg-blue-950/30 p-3 sm:p-3.5 border border-blue-500/30 flex flex-col justify-between"
               >
                 <div>
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-blue-300 uppercase tracking-wider block mb-1 truncate">
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-blue-300 uppercase tracking-wider block mb-1 leading-tight">
                     {t.dashboard.targetIpkLabel}
                   </span>
                   <div className="flex items-baseline gap-1.5">
@@ -1055,28 +1057,30 @@ export default function DashboardPage() {
                     <span className="text-[11px] text-blue-200/70 font-mono">/ 4.00</span>
                   </div>
                 </div>
-                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 truncate">
+                <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug">
                   {t.dashboard.targetIpkSublabel}
                 </p>
               </div>
 
               {/* Metric 3: Enrolled Courses */}
-              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90">
-                <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  {t.dashboard.activeCoursesLabel}
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
-                    {courses.length}
+              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
+                <div>
+                  <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 leading-tight">
+                    {t.dashboard.activeCoursesLabel}
                   </span>
-                  <span className="text-xs text-slate-400">{t.dashboard.coursesUnit}</span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums">
+                      {courses.length}
+                    </span>
+                    <span className="text-xs text-slate-400">{t.dashboard.coursesUnit}</span>
+                  </div>
                 </div>
                 {hasActiveCourses ? (
-                  <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
+                  <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug sm:line-clamp-2">
                     {t.dashboard.scheduledInSimeru}
                   </p>
                 ) : (
-                  <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2 flex items-center gap-1">
+                  <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug flex items-center gap-1">
                     <span>{t.dashboard.zeroCourses}</span>
                     <Link
                       href="/academics"
@@ -1091,20 +1095,22 @@ export default function DashboardPage() {
               {/* Metric 4: Weekly Independent Study */}
               <Link
                 href="/learning"
-                className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 hover:border-blue-500/40 transition block"
+                className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 hover:border-blue-500/40 transition flex flex-col justify-between"
               >
-                <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
-                  {t.dashboard.weeklyStudyLabel}
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-xl sm:text-2xl font-black text-cyan-400 font-mono tabular-nums">
-                    {studyTelemetry.loggedHours}
+                <div>
+                  <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 leading-tight">
+                    {t.dashboard.weeklyStudyLabel}
                   </span>
-                  <span className="text-xs text-slate-400">
-                    {t.dashboard.studyTargetUnit(studyTelemetry.targetHours)}
-                  </span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-xl sm:text-2xl font-black text-cyan-400 font-mono tabular-nums">
+                      {studyTelemetry.loggedHours}
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      {t.dashboard.studyTargetUnit(studyTelemetry.targetHours)}
+                    </span>
+                  </div>
                 </div>
-                <p className="mt-1 text-[10px] sm:text-[11px] text-slate-400 line-clamp-2">
+                <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug sm:line-clamp-2">
                   {t.dashboard.notesToStudyDeck(notes.length)}
                 </p>
               </Link>
@@ -1112,7 +1118,7 @@ export default function DashboardPage() {
               {/* Metric 5: Bachelor's Degree Progress */}
               <div className="col-span-2 sm:col-span-2 lg:col-span-1 rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
                 <div>
-                  <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 truncate">
+                  <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 leading-tight">
                     {t.dashboard.bachelorProgressLabel}
                   </span>
                   <div className="flex items-baseline justify-between font-mono tabular-nums">

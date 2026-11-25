@@ -310,33 +310,82 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs md:hidden"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="absolute right-0 top-0 h-full w-72 space-y-4 border-l border-slate-800 bg-[#0B1120]/95 backdrop-blur p-5 pt-14 text-slate-100 shadow-2xl flex flex-col justify-between"
+            className="absolute right-0 top-0 h-full w-72 border-l border-slate-800 bg-[#0B1120] p-4 pt-5 text-slate-100 shadow-2xl flex flex-col justify-between"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="space-y-4 overflow-y-auto">
+            <div className="space-y-4 overflow-y-auto pr-0.5">
               <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-                <div className="flex items-center gap-2">
-                  <BrandLogo size={24} />
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                    {t.common.menuAndPortals}
-                  </span>
+                <div className="flex items-center gap-2.5">
+                  <BrandLogo size={26} />
+                  <div>
+                    <p className="text-xs font-bold tracking-tight text-white leading-none">
+                      Kuliah Hub
+                    </p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">{t.common.menuAndPortals}</p>
+                  </div>
                 </div>
                 <button
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
                   aria-label="Close menu"
                 >
                   <X size={18} />
                 </button>
               </div>
 
+              {/* Active Semester Selector in Drawer */}
+              <div className="rounded-xl border border-slate-800/80 bg-[#070B14]/75 p-2">
+                <p className="mb-1 px-1 text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+                  {t.common.activeTermLabel}
+                </p>
+                <SemesterSelect
+                  semesters={semesters}
+                  value={currentSemesterId}
+                  onChange={setCurrentSemesterId}
+                  allSemestersLabel={t.common.allSemesters}
+                />
+              </div>
+
+              {/* Primary Navigation in Drawer */}
               <div>
-                <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1.5">
-                  <Compass size={12} /> {t.common.universityPortals}
+                <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {t.common.navSectionLabel}
+                </p>
+                <nav className="space-y-0.5">
+                  {mainNav.map((item) => {
+                    const active =
+                      pathname === item.href || pathname.startsWith(item.href + "/");
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
+                          active
+                            ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold"
+                            : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
+                        }`}
+                      >
+                        {active && (
+                          <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-blue-400" />
+                        )}
+                        <Icon size={16} className={`shrink-0 ${active ? "text-blue-400" : "text-slate-400"}`} />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+
+              {/* University Portals */}
+              <div className="border-t border-slate-800/70 pt-3">
+                <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1.5">
+                  <Compass size={11} /> {t.common.universityPortals}
                 </p>
                 <div className="space-y-0.5">
                   {PORTAL_LINKS.map((link) => (
@@ -345,7 +394,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       href={link.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none"
+                      className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none"
                     >
                       <span>{link.label}</span>
                       <ExternalLink size={12} className="text-slate-600" />
@@ -355,7 +404,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="border-t border-slate-800/80 pt-3 space-y-1">
+            <div className="border-t border-slate-800/80 pt-2.5 mt-3 space-y-0.5 shrink-0">
               <Link
                 href="/settings"
                 onClick={() => setMobileMenuOpen(false)}

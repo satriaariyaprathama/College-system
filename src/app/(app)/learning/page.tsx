@@ -329,7 +329,11 @@ export default function StudyFlightDeckPage() {
         title={t.learning.pageTitle}
         description={t.learning.pageDesc(weekStart, weekEnd)}
         action={
-          <Button onClick={() => openLogModal()} disabled={courses.length === 0}>
+          <Button
+            onClick={() => openLogModal()}
+            disabled={courses.length === 0}
+            className="w-full sm:w-auto"
+          >
             <Plus size={15} /> {t.learning.logSessionBtn}
           </Button>
         }
@@ -382,29 +386,29 @@ export default function StudyFlightDeckPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 shrink-0">
-            <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5 shrink-0">
+            <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-2.5 sm:px-3.5 py-2.5 text-center flex flex-col justify-between">
+              <p className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-tight">
                 {t.learning.fulfillmentLabel}
               </p>
-              <p className={`mt-0.5 text-xl font-black font-mono tabular-nums ${quotaSummary.pct >= 100 ? "text-emerald-400" : "text-blue-400"}`}>
+              <p className={`mt-1.5 text-lg sm:text-xl font-black font-mono tabular-nums ${quotaSummary.pct >= 100 ? "text-emerald-400" : "text-blue-400"}`}>
                 {quotaSummary.pct}%
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+            <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-2.5 sm:px-3.5 py-2.5 text-center flex flex-col justify-between">
+              <p className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-tight">
                 {t.learning.completedCoursesLabel}
               </p>
-              <p className="mt-0.5 text-xl font-black font-mono tabular-nums text-slate-100">
+              <p className="mt-1.5 text-lg sm:text-xl font-black font-mono tabular-nums text-slate-100">
                 {quotaSummary.completedCourses}
                 <span className="text-xs font-normal text-slate-400">/{courses.length}</span>
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-3.5 py-2.5 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+            <div className="rounded-xl border border-slate-800 bg-[#0B1120] px-2.5 sm:px-3.5 py-2.5 text-center flex flex-col justify-between">
+              <p className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-tight">
                 {t.learning.unresolvedBadgeLabel}
               </p>
-              <p className={`mt-0.5 text-xl font-black font-mono tabular-nums ${unresolvedNotes.length > 0 ? "text-amber-400" : "text-emerald-400"}`}>
+              <p className={`mt-1.5 text-lg sm:text-xl font-black font-mono tabular-nums ${unresolvedNotes.length > 0 ? "text-amber-400" : "text-emerald-400"}`}>
                 {unresolvedNotes.length}
               </p>
             </div>
@@ -621,21 +625,21 @@ export default function StudyFlightDeckPage() {
         {/* Left: Lecture Notes Unclear Points Queue */}
         <Card
           data-testid="study-deck-left-card"
-          className="lg:col-span-5 !p-5 h-full flex flex-col justify-between gap-3"
+          className="lg:col-span-5 !p-4 sm:!p-5 h-full flex flex-col justify-between gap-3"
         >
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <HelpCircle size={16} className="text-amber-400 shrink-0" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5 shrink-0">
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <HelpCircle size={16} className="text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
               <div className="min-w-0">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100 truncate">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100 leading-snug">
                   {t.learning.unresolvedQueueTitle}
                 </h3>
-                <p className="text-[11px] text-slate-400 truncate">
+                <p className="text-[11px] text-slate-400 leading-snug">
                   {t.learning.unresolvedQueueSubtitle}
                 </p>
               </div>
             </div>
-            <Badge color={unresolvedNotes.length > 0 ? "amber" : "emerald"}>
+            <Badge color={unresolvedNotes.length > 0 ? "amber" : "emerald"} className="self-start sm:self-center">
               {t.learning.openCountBadge(unresolvedNotes.length)}
             </Badge>
           </div>
@@ -695,16 +699,16 @@ export default function StudyFlightDeckPage() {
         {/* Right: Study Sessions Log */}
         <Card
           data-testid="study-deck-right-card"
-          className="lg:col-span-7 !p-5 h-full flex flex-col justify-between gap-3"
+          className="lg:col-span-7 !p-4 sm:!p-5 h-full flex flex-col justify-between gap-3"
         >
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <Clock size={16} className="text-blue-400 shrink-0" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-800 pb-2.5 shrink-0">
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <Clock size={16} className="text-blue-400 shrink-0 mt-0.5 sm:mt-0" />
               <div className="min-w-0">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100 truncate">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100 leading-snug">
                   {t.learning.sessionHistoryTitle}
                 </h3>
-                <p className="text-[11px] text-slate-400 truncate">
+                <p className="text-[11px] text-slate-400 leading-snug">
                   {t.learning.sessionHistorySubtitle}
                 </p>
               </div>

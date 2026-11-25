@@ -289,46 +289,36 @@ export default function TasksPage() {
         title={t.tasks.pageTitle}
         description={t.tasks.pageDesc}
         action={
-          <Button onClick={openCreate}>
+          <Button onClick={openCreate} className="w-full sm:w-auto">
             <Plus size={15} /> {t.tasks.newTaskBtn}
           </Button>
         }
       />
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        {/* Row 1 (Mobile): View Switcher (List | Kanban | Calendar) + Show Completed checkbox */}
-        <div className="flex items-center justify-between gap-2 sm:justify-start">
-          <div className="flex rounded-lg bg-slate-900 border border-slate-800 p-1 text-xs">
-            {(
-              [
-                { id: "list", label: t.tasks.views.list, icon: List },
-                { id: "kanban", label: t.tasks.views.kanban, icon: Kanban },
-                { id: "calendar", label: t.tasks.views.calendar, icon: CalendarDays },
-              ] as const
-            ).map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setView(v.id)}
-                className={`flex items-center gap-1 rounded-md px-3 py-1.5 font-medium transition cursor-pointer ${
-                  view === v.id
-                    ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <v.icon size={14} /> {v.label}
-              </button>
-            ))}
-          </div>
-
-          <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer sm:hidden">
-            <input
-              type="checkbox"
-              checked={showDone}
-              onChange={(e) => setShowDone(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-blue-500"
-            />
-            {t.tasks.showCompleted}
-          </label>
+        {/* Row 1 (Mobile): Full-width single-line 3-way View Switcher */}
+        <div className="grid grid-cols-3 sm:flex rounded-lg bg-slate-900 border border-slate-800 p-1 text-xs w-full sm:w-auto gap-1">
+          {(
+            [
+              { id: "list", label: t.tasks.views.list, mobileLabel: t.tasks.views.list, icon: List },
+              { id: "kanban", label: t.tasks.views.kanban, mobileLabel: "Kanban", icon: Kanban },
+              { id: "calendar", label: t.tasks.views.calendar, mobileLabel: t.tasks.views.calendar, icon: CalendarDays },
+            ] as const
+          ).map((v) => (
+            <button
+              key={v.id}
+              onClick={() => setView(v.id)}
+              className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 font-medium whitespace-nowrap transition cursor-pointer ${
+                view === v.id
+                  ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <v.icon size={14} className="shrink-0" />
+              <span className="sm:hidden">{v.mobileLabel}</span>
+              <span className="hidden sm:inline">{v.label}</span>
+            </button>
+          ))}
         </div>
 
         {/* Row 2 (Mobile): All Statuses & All Courses 50%:50% */}
@@ -360,14 +350,14 @@ export default function TasksPage() {
           </Select>
         </div>
 
-        <label className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer ml-auto">
+        <label className="flex items-center justify-end sm:justify-start gap-2 text-xs text-slate-400 cursor-pointer sm:ml-auto py-0.5">
           <input
             type="checkbox"
             checked={showDone}
             onChange={(e) => setShowDone(e.target.checked)}
             className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-blue-500"
           />
-          {t.tasks.showCompleted}
+          <span>{t.tasks.showCompleted}</span>
         </label>
       </div>
 
@@ -644,9 +634,9 @@ function ListView({
             }`}
           >
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                 <p
-                  className={`truncate text-sm font-semibold ${
+                  className={`text-sm font-semibold leading-snug break-words ${
                     taskItem.status === "done"
                       ? "text-slate-400 line-through"
                       : "text-slate-100"
@@ -710,13 +700,13 @@ function ListView({
               )}
             </div>
 
-            <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 border-t border-slate-800/80 pt-2.5 mt-1 sm:border-0 sm:pt-0 sm:mt-0">
+            <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-2 border-t border-slate-800/80 pt-2.5 mt-1 sm:border-0 sm:pt-0 sm:mt-0">
               <Select
                 value={subState}
                 onChange={(e) =>
                   onSubmission(taskItem.id, e.target.value as SubmissionState)
                 }
-                className="!w-auto !text-xs !py-1 font-medium"
+                className="w-full sm:!w-auto !text-xs !py-1.5 sm:!py-1 font-medium"
                 title={t.tasks.submissionTooltip}
               >
                 <option value="not_started">{t.submissionStates.not_started}</option>
@@ -725,35 +715,39 @@ function ListView({
                 <option value="submitted">{t.submissionStates.submitted}</option>
               </Select>
 
-              <Select
-                value={taskItem.status}
-                onChange={(e) =>
-                  onStatus(taskItem.id, e.target.value as TaskStatus)
-                }
-                className="!w-auto !text-xs !py-1 font-medium"
-              >
-                {STATUS_IDS.map((id) => (
-                  <option key={id} value={id}>
-                    {t.taskStatuses[id]}
-                  </option>
-                ))}
-              </Select>
+              <div className="flex items-center justify-between sm:justify-end gap-2">
+                <Select
+                  value={taskItem.status}
+                  onChange={(e) =>
+                    onStatus(taskItem.id, e.target.value as TaskStatus)
+                  }
+                  className="flex-1 sm:flex-initial sm:!w-auto !text-xs !py-1.5 sm:!py-1 font-medium"
+                >
+                  {STATUS_IDS.map((id) => (
+                    <option key={id} value={id}>
+                      {t.taskStatuses[id]}
+                    </option>
+                  ))}
+                </Select>
 
-              <button
-                onClick={() => onEdit(taskItem)}
-                className="p-1 text-slate-400 hover:text-slate-200 transition cursor-pointer"
-                title={t.tasks.editTaskTitle}
-              >
-                <Pencil size={15} />
-              </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => onEdit(taskItem)}
+                    className="rounded-lg p-1.5 sm:p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
+                    title={t.tasks.editTaskTitle}
+                  >
+                    <Pencil size={15} />
+                  </button>
 
-              <button
-                onClick={() => onDelete(taskItem.id)}
-                className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
-                title={t.tasks.deleteTaskTitle}
-              >
-                <Trash2 size={15} />
-              </button>
+                  <button
+                    onClick={() => onDelete(taskItem.id)}
+                    className="rounded-lg p-1.5 sm:p-1 text-slate-400 hover:bg-rose-950/40 hover:text-rose-400 transition cursor-pointer"
+                    title={t.tasks.deleteTaskTitle}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
             </div>
           </Card>
         );
