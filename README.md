@@ -27,8 +27,8 @@ Sistem ditransformasikan ke dalam 5 modul pilar mandiri yang terpadu secara holi
 │                        KULIAH HUB FLIGHT DECK                          │
 ├──────────────┬──────────────┬──────────────┬─────────────┬─────────────┤
 │ 1. Dashboard │ 2. Academics │   3. Tasks   │ 4. Projects │ 5. Plan &   │
-│  (Command    │   (SIMERU &  │  (Submission │ (Portfolio  │   Review    │
-│   Center)    │  Presensi)   │   Pipeline)  │  & Skills)  │  (DPA/Map)  │
+│  (Command    │   (SIMERU &  │  (Submission │ (Coursework │   Review    │
+│   Center)    │  Presensi)   │   Pipeline)  │ & Portfolio)│  (DPA/Map)  │
 └──────────────┴──────────────┴──────────────┴─────────────┴─────────────┘
 ```
 
@@ -56,10 +56,9 @@ Sistem ditransformasikan ke dalam 5 modul pilar mandiri yang terpadu secara holi
   `not_started` (Belum Mulai) $\rightarrow$ `drafting` (Pengerjaan) $\rightarrow$ `ready_to_upload` (File Siap) $\rightarrow$ `submitted` (Sudah Terunggah ke LMS).
 - **Direct Link & Filter**: Pemfilteran berdasarkan semester, status pengerjaan, dan mata kuliah SIMERU.
 
-### 5. Projects, Skills & Portfolio Showcase (`/projects`)
-- **Project Lifecycle Tracking**: Mengelola ide, perencanaan, pengerjaan, hingga penyelesaian proyek riil.
-- **Self-Learning Matrix**: Pelacak penguasaan keahlian mandiri di luar kurikulum kelas.
-- **Portfolio Showcase**: Kurasi otomatis karya-karya terbaik mahasiswa (`portfolio_status = yes/maybe`) yang siap dipresentasikan ke industri atau klien.
+### 5. Projects & Portfolio Showcase (`/projects`)
+- **Project Lifecycle Tracking**: Mengelola ide, perencanaan, pengerjaan, hingga penyelesaian proyek mata kuliah, capstone, dan karya riil.
+- **Portfolio Showcase**: Kurasi otomatis karya-karya terbaik mahasiswa (`portfolio_status = yes/maybe`) yang siap dipresentasikan ke industri atau klien (terhubung ke mata kuliah terkait).
 
 ### 6. Plan, Review & Academic Timeline (`/review`)
 - **Dual-Panel Planning & Review (Berdampingan)**:
@@ -107,7 +106,7 @@ src/
 │   │   ├── academics/page.tsx    # Jadwal SIMERU, Presensi 75%, Catatan Kuliah
 │   │   ├── learning/page.tsx     # Study Deck & AI Study Copilot
 │   │   ├── tasks/page.tsx        # Task Pipeline & AI Smart Parser
-│   │   ├── projects/page.tsx     # Projects, Skills & Portfolio
+│   │   ├── projects/page.tsx     # Coursework Projects & Portfolio Showcase
 │   │   ├── review/page.tsx       # Weekly/Monthly/Semester Review & DPA
 │   │   └── settings/page.tsx     # Profil, Portal Kampus, Semester & AI BYOK
 │   └── api/
@@ -249,6 +248,7 @@ vercel
 3. Masukkan Environment Variables pada pengaturan proyek:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - *(Opsional untuk Ecosystem Bridge `/api/*`)*: `ECOSYSTEM_API_KEY`, `ECOSYSTEM_USER_ID`, `SUPABASE_SERVICE_ROLE_KEY`
 4. Klik tombol **Deploy**.
 
 ---
