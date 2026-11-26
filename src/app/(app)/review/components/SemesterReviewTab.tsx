@@ -229,13 +229,20 @@ export default function SemesterReviewTab() {
   // Save simulator changes
   async function saveSimulator(e: React.FormEvent) {
     e.preventDefault();
+    const clampedSks = Math.max(1, Math.min(24, Math.round(Number(tempSimSks) || 20)));
+    const parsedIpk = Number(tempSimIpk.trim().replace(",", "."));
+    const normalizedIpk =
+      Number.isFinite(parsedIpk) && parsedIpk > 0
+        ? (Math.min(400, Math.round(parsedIpk * 100)) / 100).toFixed(2)
+        : "3.85";
+
     const updatedSks = {
       ...customSks,
-      [selectedSimSemester]: Number(tempSimSks) || 20,
+      [selectedSimSemester]: clampedSks,
     };
     const updatedIpk = {
       ...customTargetIpk,
-      [selectedSimSemester]: tempSimIpk.trim() || "3.85",
+      [selectedSimSemester]: normalizedIpk,
     };
 
     setCustomSks(updatedSks);

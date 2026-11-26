@@ -20,6 +20,7 @@ import {
 import type { LectureNote, Course, CourseStudySession } from "@/lib/types";
 import { Plus, Pencil, Trash2, Search, BookOpen, ExternalLink, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { sanitizeUrl } from "@/lib/utils";
+import { getWibDateKey } from "@/lib/date";
 
 const emptyForm = {
   id: "" as string | null,
@@ -126,7 +127,7 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
       ...emptyForm,
       course: defaultCourse?.name ?? "",
       course_id: defaultCourse?.id ?? null,
-      note_date: new Date().toISOString().slice(0, 10),
+      note_date: getWibDateKey(),
     });
     setModalOpen(true);
   }

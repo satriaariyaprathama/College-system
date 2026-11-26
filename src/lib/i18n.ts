@@ -856,7 +856,8 @@ export interface I18nDictionary {
       customModelOption: string;
       customModelLabel: string;
       modelDefaultOption: (model: string) => string;
-      toggleApiKeyAria: string;
+      savedKeyPrefixLabel: string;
+      replaceKeyPlaceholder: string;
       providerGeminiLabel: string;
       providerOpenRouterLabel: string;
       providerGroqLabel: string;
@@ -1819,7 +1820,8 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         customModelOption: "Model Kustom...",
         customModelLabel: "Nama Model Kustom",
         modelDefaultOption: (model) => `Default Rekomendasi (${model})`,
-        toggleApiKeyAria: "Tampilkan atau sembunyikan API Key",
+        savedKeyPrefixLabel: "Key Tersimpan",
+        replaceKeyPlaceholder: "Tempel API Key baru untuk mengganti key tersimpan...",
         providerGeminiLabel: "Google Gemini (v1beta · Auto-Fallback)",
         providerOpenRouterLabel: "OpenRouter (Multi-Model)",
         providerGroqLabel: "Groq (Inferensi Cepat Llama)",
@@ -2778,7 +2780,8 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         customModelOption: "Custom Model...",
         customModelLabel: "Custom Model ID",
         modelDefaultOption: (model) => `Recommended Default (${model})`,
-        toggleApiKeyAria: "Toggle API Key visibility",
+        savedKeyPrefixLabel: "Saved Key",
+        replaceKeyPlaceholder: "Paste a new API Key to replace the stored key...",
         providerGeminiLabel: "Google Gemini (v1beta · Auto-Fallback)",
         providerOpenRouterLabel: "OpenRouter (Multi-Model)",
         providerGroqLabel: "Groq (Llama Fast Inference)",

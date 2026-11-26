@@ -6,7 +6,7 @@ import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Button, Card, Field, Modal, Textarea, Input, useToast } from "@/components/ui";
 import type { MonthlyPlan, MonthlyReview } from "@/lib/types";
-import { getMonthStart } from "@/lib/date";
+import { getWibMonthStart } from "@/lib/date";
 import { format } from "date-fns";
 import { enUS, id as idLocale } from "date-fns/locale";
 import {
@@ -22,7 +22,7 @@ import {
 
 const emptyMonthlyPlan: MonthlyPlan = {
   semester_id: null,
-  month_start: getMonthStart(new Date()),
+  month_start: "",
   focus: "",
   academic_goals: "",
   project_goals: "",
@@ -33,7 +33,7 @@ const emptyMonthlyPlan: MonthlyPlan = {
 const emptyMonthlyReview: MonthlyReview = {
   id: "",
   semester_id: null,
-  month_start: getMonthStart(new Date()),
+  month_start: "",
   academic_done: "",
   academic_pending: "",
   academic_unclear: "",
@@ -62,7 +62,7 @@ export default function MonthlyReviewTab() {
   const [reviewForm, setReviewForm] = useState(emptyMonthlyReview);
 
   const [selectedMonthStart, setSelectedMonthStart] = useState(() =>
-    getMonthStart(new Date())
+    getWibMonthStart()
   );
 
   const selectedYear = Number(selectedMonthStart.slice(0, 4));
@@ -342,7 +342,7 @@ export default function MonthlyReviewTab() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           {/* ======================================================== */}
-          {/* LEFT PANEL: 🎯 Monthly Plan (Target Formulation)        */}
+          {/* LEFT PANEL: Monthly Plan (Target Formulation)            */}
           {/* ======================================================== */}
           <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">
@@ -451,7 +451,7 @@ export default function MonthlyReviewTab() {
           </Card>
 
           {/* ======================================================== */}
-          {/* RIGHT PANEL: 📋 Monthly Review (Retrospective)           */}
+          {/* RIGHT PANEL: Monthly Review (Retrospective)              */}
           {/* ======================================================== */}
           <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">

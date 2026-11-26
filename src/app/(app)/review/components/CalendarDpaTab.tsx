@@ -18,7 +18,8 @@ import {
   useToast,
 } from "@/components/ui";
 import type { AcademicEvent, DpaGuidance } from "@/lib/types";
-import { formatLocalDateKey } from "@/lib/date";
+import { getWibDateKey, WIB_TIMEZONE } from "@/lib/date";
+import { sanitizeUrl } from "@/lib/utils";
 import { format } from "date-fns";
 import { enUS, id as idLocale } from "date-fns/locale";
 import {
@@ -113,7 +114,7 @@ function AcademicCalendar({
     });
   }
 
-  const todayKey = formatLocalDateKey(new Date());
+  const todayKey = getWibDateKey();
 
   return (
     <Card className="!p-4 min-w-0 max-w-full overflow-hidden">
@@ -285,7 +286,7 @@ export default function CalendarDpaTab() {
         meeting_number: meetingNumber,
         topic: existing?.topic || t.review.calendar.dpaTopics[meetingNumber] || DEFAULT_DPA_TOPICS[meetingNumber],
         guidance_date:
-          existing?.guidance_date || formatLocalDateKey(new Date()),
+          existing?.guidance_date || getWibDateKey(),
         notes: existing?.notes || null,
         is_completed: newCompleted,
       },
@@ -305,7 +306,7 @@ export default function CalendarDpaTab() {
     const existing = dpaList.find((d) => d.meeting_number === meetingNumber);
     setEditingDpa({
       meeting_number: meetingNumber,
-      guidance_date: existing?.guidance_date ?? formatLocalDateKey(new Date()),
+      guidance_date: existing?.guidance_date ?? getWibDateKey(),
       topic: existing?.topic ?? t.review.calendar.dpaTopics[meetingNumber] ?? DEFAULT_DPA_TOPICS[meetingNumber],
       notes: existing?.notes ?? "",
       is_completed: existing?.is_completed ?? false,
@@ -428,7 +429,7 @@ export default function CalendarDpaTab() {
     loadData();
   }
 
-  const today = formatLocalDateKey(new Date());
+  const today = getWibDateKey();
 
   const completedDpaCount = dpaList.filter((d) => d.is_completed).length;
 
@@ -515,8 +516,9 @@ export default function CalendarDpaTab() {
                     <span>
                       {dpa?.guidance_date
                         ? new Date(
-                            `${dpa.guidance_date}T00:00:00`
+                            `${dpa.guidance_date}T00:00:00+07:00`
                           ).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
+                            timeZone: WIB_TIMEZONE,
                             day: "2-digit",
                             month: "short",
                             year: "numeric",
@@ -636,11 +638,11 @@ export default function CalendarDpaTab() {
                               {ev.notes}
                             </p>
                           )}
-                          {ev.source_link && (
+                          {ev.source_link && sanitizeUrl(ev.source_link) && (
                             <a
-                              href={ev.source_link}
+                              href={sanitizeUrl(ev.source_link)!}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-400 hover:underline"
                             >
                               <LinkIcon size={11} /> {t.review.calendar.officialSourceLink}

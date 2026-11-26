@@ -273,6 +273,7 @@ interface ToastCtx {
 const ToastContext = createContext<ToastCtx | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useLanguage();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const push = useCallback((message: string, tone: ToastTone) => {
@@ -301,29 +302,29 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           aria-live="polite"
           className="fixed bottom-20 right-4 z-[60] flex max-w-sm flex-col gap-2 md:bottom-5"
         >
-          {toasts.map((t) => (
+          {toasts.map((toastItem) => (
             <div
-              key={t.id}
+              key={toastItem.id}
               className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur ${
-                t.tone === "error"
+                toastItem.tone === "error"
                   ? "border-rose-500/40 bg-rose-950/90 text-rose-100"
-                  : t.tone === "success"
+                  : toastItem.tone === "success"
                   ? "border-emerald-500/40 bg-emerald-950/90 text-emerald-100"
                   : "border-blue-500/40 bg-[#0F172A]/95 text-slate-100"
               }`}
             >
-              {t.tone === "error" ? (
+              {toastItem.tone === "error" ? (
                 <AlertTriangle size={15} className="text-rose-400 shrink-0 mt-0.5" />
-              ) : t.tone === "success" ? (
+              ) : toastItem.tone === "success" ? (
                 <CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" />
               ) : (
                 <Info size={15} className="text-blue-400 shrink-0 mt-0.5" />
               )}
-              <span className="flex-1 leading-snug font-medium">{t.message}</span>
+              <span className="flex-1 leading-snug font-medium">{toastItem.message}</span>
               <button
-                onClick={() => dismiss(t.id)}
+                onClick={() => dismiss(toastItem.id)}
                 className="text-slate-400 hover:text-white transition cursor-pointer"
-                aria-label="Dismiss notification"
+                aria-label={t.common.dismissNotification}
               >
                 <X size={13} />
               </button>

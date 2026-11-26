@@ -70,6 +70,63 @@ const GEMINI_EXCLUDED_PATTERNS = [
 
 const GROQ_EXCLUDED_PATTERNS = ["whisper", "tts", "guard", "safeguard", "playai"];
 
+const AI_REQUEST_TIMEOUT_MS = 25000;
+
+async function fetchWithTimeout(
+  input: string,
+  init?: RequestInit
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AI_REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new AiServiceError("API_ERROR", "AI provider request timed out.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function sanitizeAiErrorText(raw: string, apiKey?: string): string {
+  let clean = raw;
+  if (apiKey && apiKey.trim().length > 0) {
+    clean = clean.split(apiKey.trim()).join("[REDACTED]");
+  }
+  clean = clean.replace(/([?&]key=)[^&\s"']+/gi, "$1[REDACTED]");
+  return clean.slice(0, 220);
+}
+
+/**
+ * Formats an API key into a non-reversible masked prefix badge (Zero-Reveal policy).
+ */
+export function maskApiKey(rawKey: string | null | undefined): string {
+  const k = (rawKey ?? "").trim();
+  if (!k) return "";
+  if (k.startsWith("sk-or-")) return "sk-or-••••••••••••";
+  if (k.startsWith("gsk_")) return "gsk_••••••••••••";
+  if (k.startsWith("AIza")) return `${k.slice(0, 6)}••••••••••••`;
+  if (k.length >= 8) return `${k.slice(0, 4)}••••••••••••`;
+  return "••••••••••••";
+}
+
+export function getMaskedApiKey(
+  provider: AiProvider,
+  config: AiConfig = getAiConfig()
+): string | null {
+  const key = (config.apiKeys[provider] ?? "").trim();
+  return key ? maskApiKey(key) : null;
+}
+
+export function hasProviderApiKey(
+  provider: AiProvider,
+  config: AiConfig = getAiConfig()
+): boolean {
+  return (config.apiKeys[provider] ?? "").trim().length > 0;
+}
+
 export async function fetchAvailableModels(
   provider: AiProvider,
   apiKeyRaw: string
@@ -80,14 +137,14 @@ export async function fetchAvailableModels(
   }
 
   if (provider === "gemini") {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
     );
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       throw new AiServiceError(
         "API_ERROR",
-        `Gemini models HTTP ${res.status}: ${errText.slice(0, 180)}`
+        `Gemini models HTTP ${res.status}: ${sanitizeAiErrorText(errText, apiKey).slice(0, 180)}`
       );
     }
     const data = (await res.json()) as {
@@ -135,12 +192,12 @@ export async function fetchAvailableModels(
     if (apiKey) {
       headers.Authorization = `Bearer ${apiKey}`;
     }
-    const res = await fetch("https://openrouter.ai/api/v1/models", { headers });
+    const res = await fetchWithTimeout("https://openrouter.ai/api/v1/models", { headers });
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       throw new AiServiceError(
         "API_ERROR",
-        `OpenRouter models HTTP ${res.status}: ${errText.slice(0, 180)}`
+        `OpenRouter models HTTP ${res.status}: ${sanitizeAiErrorText(errText, apiKey).slice(0, 180)}`
       );
     }
     const data = (await res.json()) as {
@@ -187,7 +244,7 @@ export async function fetchAvailableModels(
   }
 
   // Groq
-  const res = await fetch("https://api.groq.com/openai/v1/models", {
+  const res = await fetchWithTimeout("https://api.groq.com/openai/v1/models", {
     headers: {
       Authorization: `Bearer ${apiKey}`,
     },
@@ -196,7 +253,7 @@ export async function fetchAvailableModels(
     const errText = await res.text().catch(() => "");
     throw new AiServiceError(
       "API_ERROR",
-      `Groq models HTTP ${res.status}: ${errText.slice(0, 180)}`
+      `Groq models HTTP ${res.status}: ${sanitizeAiErrorText(errText, apiKey).slice(0, 180)}`
     );
   }
   const data = (await res.json()) as {
@@ -288,7 +345,7 @@ async function callGeminiModel(
     generationConfig.responseMimeType = "application/json";
   }
 
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -309,7 +366,7 @@ async function callGeminiModel(
     const errText = await res.text().catch(() => "");
     throw new AiServiceError(
       "API_ERROR",
-      `Gemini (${model}) HTTP ${res.status}: ${errText.slice(0, 220)}`
+      `Gemini (${model}) HTTP ${res.status}: ${sanitizeAiErrorText(errText, apiKey)}`
     );
   }
 
@@ -347,7 +404,7 @@ async function callOpenAiCompatible(
     payload.response_format = { type: "json_object" };
   }
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -361,7 +418,7 @@ async function callOpenAiCompatible(
     const errText = await res.text().catch(() => "");
     throw new AiServiceError(
       "API_ERROR",
-      `HTTP ${res.status} (${model}): ${errText.slice(0, 220)}`
+      `HTTP ${res.status} (${model}): ${sanitizeAiErrorText(errText, apiKey)}`
     );
   }
 

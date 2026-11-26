@@ -41,6 +41,7 @@ const DEFAULT_PREFS: UserPrefs = {
 };
 
 interface UserPrefsContextValue {
+  userEmail: string;
   prefs: UserPrefs;
   loaded: boolean;
   refreshPrefs: () => Promise<void>;
@@ -54,6 +55,7 @@ interface UserPrefsContextValue {
 }
 
 const UserPrefsContext = createContext<UserPrefsContextValue>({
+  userEmail: "",
   prefs: DEFAULT_PREFS,
   loaded: false,
   refreshPrefs: async () => {},
@@ -87,8 +89,9 @@ function writeLocalPrefs(userId: string, data: StoredLocalPrefs) {
 }
 
 export function UserPrefsProvider({ children }: { children: ReactNode }) {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string>("");
   const [prefs, setPrefs] = useState<UserPrefs>(DEFAULT_PREFS);
   const [loaded, setLoaded] = useState(false);
 
@@ -99,12 +102,14 @@ export function UserPrefsProvider({ children }: { children: ReactNode }) {
 
     if (!user) {
       setUserId(null);
+      setUserEmail("");
       setPrefs(DEFAULT_PREFS);
       setLoaded(true);
       return;
     }
 
     setUserId(user.id);
+    setUserEmail(user.email ?? "");
     const local = readLocalPrefs(user.id);
 
     const { data: profile } = await supabase
@@ -226,13 +231,14 @@ export function UserPrefsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<UserPrefsContextValue>(
     () => ({
+      userEmail,
       prefs,
       loaded,
       refreshPrefs,
       saveProfilePrefs,
       savePortals,
     }),
-    [prefs, loaded, refreshPrefs, saveProfilePrefs, savePortals]
+    [userEmail, prefs, loaded, refreshPrefs, saveProfilePrefs, savePortals]
   );
 
   return (

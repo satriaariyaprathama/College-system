@@ -28,7 +28,7 @@ import type {
   Course,
 } from "@/lib/types";
 import { sanitizeUrl } from "@/lib/utils";
-import { formatLocalDateKey } from "@/lib/date";
+import { getWibDateKey, WIB_TIMEZONE } from "@/lib/date";
 import { Plus, Pencil, Trash2, Link as LinkIcon, X, FolderKanban, Star } from "lucide-react";
 import PortfolioShowcaseTab from "./components/PortfolioShowcaseTab";
 
@@ -97,9 +97,7 @@ function ProjectsContent() {
 
   const [form, setForm] = useState(emptyForm);
 
-  const [updateDate, setUpdateDate] = useState(() =>
-    formatLocalDateKey(new Date())
-  );
+  const [updateDate, setUpdateDate] = useState(() => getWibDateKey());
   const [updateContent, setUpdateContent] = useState("");
 
   async function load() {
@@ -211,7 +209,7 @@ function ProjectsContent() {
     setSelectedProject(project);
     setUpdates([]);
     setUpdateContent("");
-    setUpdateDate(formatLocalDateKey(new Date()));
+    setUpdateDate(getWibDateKey());
     setDetailOpen(true);
     await loadUpdates(project.id);
   }
@@ -633,8 +631,9 @@ function ProjectsContent() {
                           <div>
                             <p className="text-[11px] font-medium text-slate-400">
                               {new Date(
-                                update.update_date + "T00:00:00"
+                                update.update_date + "T00:00:00+07:00"
                               ).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
+                                timeZone: WIB_TIMEZONE,
                                 day: "2-digit",
                                 month: "short",
                                 year: "numeric",

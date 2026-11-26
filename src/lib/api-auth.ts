@@ -66,7 +66,7 @@ export async function resolveApiContext(request: NextRequest): Promise<ApiAuthCo
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "";
   const ecosystemUserId = process.env.ECOSYSTEM_USER_ID?.trim() ?? "";
 
-  const candidateEcoKey = ecosystemHeader || (expectedEcoKey && bearerToken === expectedEcoKey ? bearerToken : "");
+  const candidateEcoKey = ecosystemHeader || bearerToken;
   if (candidateEcoKey && expectedEcoKey && safeCompare(candidateEcoKey, expectedEcoKey)) {
     if (!serviceRoleKey || !ecosystemUserId) {
       return {
@@ -124,4 +124,27 @@ export async function resolveApiContext(request: NextRequest): Promise<ApiAuthCo
     status: 401,
     error: "Unauthorized. Provide Bearer JWT, session cookie, or valid x-ecosystem-key.",
   };
+}
+
+/**
+ * Enforces CSRF protection for cookie-authenticated state-changing requests.
+ * Requires JSON Content-Type and same-origin Origin header (when sent by browser).
+ */
+export function verifyCookieMutationOrigin(request: NextRequest): string | null {
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return "Content-Type must be application/json.";
+  }
+
+  const origin = request.headers.get("origin");
+  if (origin && origin !== request.nextUrl.origin) {
+    return "Cross-origin cookie mutation is not allowed.";
+  }
+
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "same-site" && fetchSite !== "none") {
+    return "Cross-site cookie mutation is not allowed.";
+  }
+
+  return null;
 }

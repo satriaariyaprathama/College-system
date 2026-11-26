@@ -92,7 +92,7 @@ export function evaluateUadAttendance(
 interface ComputeHeuristicParams {
   tasks: Task[];
   courses: Course[];
-  notes?: LectureNote[];
+  notes?: Pick<LectureNote, "course_id" | "course">[];
   dpaGuidances?: DpaGuidance[];
   targetDate?: Date;
   lang?: Lang;

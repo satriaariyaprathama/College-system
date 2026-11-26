@@ -1,7 +1,9 @@
 import { type NextRequest } from "next/server";
-import { corsJson, corsOptions, resolveApiContext } from "@/lib/api-auth";
-import { getWibDateKey, getWibMondayKey, getWibSundayKey } from "@/lib/date";
+import { corsJson, corsOptions, resolveApiContext, verifyCookieMutationOrigin } from "@/lib/api-auth";
+import { getWibDateKey, getWibMondayKey, getWibSundayKey, isValidDateKey } from "@/lib/date";
 import type { CourseStudySession, StudySessionSource } from "@/lib/types";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,13 @@ export async function POST(request: NextRequest) {
     return corsJson({ success: false, error: auth.error }, auth.status);
   }
 
+  if (auth.authMode === "cookie") {
+    const csrfError = verifyCookieMutationOrigin(request);
+    if (csrfError) {
+      return corsJson({ success: false, error: csrfError }, 403);
+    }
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -26,7 +35,10 @@ export async function POST(request: NextRequest) {
   const topic = typeof body.topic === "string" ? body.topic.trim() : "";
   const notes = typeof body.notes === "string" ? body.notes.trim() || null : null;
   const studyDateRaw = typeof body.study_date === "string" ? body.study_date.trim() : "";
-  const studyDate = /^\d{4}-\d{2}-\d{2}$/.test(studyDateRaw) ? studyDateRaw : getWibDateKey();
+  if (studyDateRaw && !isValidDateKey(studyDateRaw)) {
+    return corsJson({ success: false, error: "Invalid 'study_date'. Expected valid YYYY-MM-DD." }, 400);
+  }
+  const studyDate = studyDateRaw || getWibDateKey();
   const lectureNoteId =
     typeof body.lecture_note_id === "string" && body.lecture_note_id.trim()
       ? body.lecture_note_id.trim()
@@ -46,8 +58,11 @@ export async function POST(request: NextRequest) {
       ? Math.round(rawHours * 60)
       : 0;
 
-  if (!courseId) {
-    return corsJson({ success: false, error: "Field 'course_id' is required." }, 400);
+  if (!courseId || !UUID_REGEX.test(courseId)) {
+    return corsJson({ success: false, error: "Field 'course_id' must be a valid UUID." }, 400);
+  }
+  if (lectureNoteId && !UUID_REGEX.test(lectureNoteId)) {
+    return corsJson({ success: false, error: "Field 'lecture_note_id' must be a valid UUID." }, 400);
   }
   if (!topic) {
     return corsJson({ success: false, error: "Field 'topic' is required." }, 400);
@@ -70,10 +85,30 @@ export async function POST(request: NextRequest) {
     .select("id, name, weekly_study_target_hours")
     .eq("id", courseId)
     .eq("user_id", userId)
-    .single();
+    .maybeSingle();
 
-  if (courseErr || !courseRow) {
+  if (courseErr) {
+    return corsJson({ success: false, error: courseErr.message }, 500);
+  }
+  if (!courseRow) {
     return corsJson({ success: false, error: "Course not found or not owned by user." }, 404);
+  }
+
+  // Verify lecture_note ownership (critical when authMode === "ecosystem_key" bypasses RLS)
+  if (lectureNoteId) {
+    const { data: noteRow, error: noteErr } = await supabase
+      .from("lecture_notes")
+      .select("id")
+      .eq("id", lectureNoteId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (noteErr) {
+      return corsJson({ success: false, error: noteErr.message }, 500);
+    }
+    if (!noteRow) {
+      return corsJson({ success: false, error: "Lecture note not found or not owned by user." }, 404);
+    }
   }
 
   const { data: inserted, error: insertErr } = await supabase

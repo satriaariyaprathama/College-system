@@ -4,9 +4,38 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const pathname = request.nextUrl.pathname;
+
+  if (pathname.startsWith("/api/")) {
+    return supabaseResponse;
+  }
+
+  const isAuthRoute = pathname.startsWith("/login");
+  const isPublicRoute =
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/manifest.json" ||
+    pathname === "/favicon.ico" ||
+    pathname === "/sw.js" ||
+    pathname === "/icon.svg" ||
+    pathname === "/icon.png" ||
+    pathname === "/icon-192.png" ||
+    pathname === "/icon-512.png" ||
+    pathname === "/apple-icon.png";
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    if (!isAuthRoute && !isPublicRoute) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      return NextResponse.redirect(url);
+    }
+    return supabaseResponse;
+  }
+
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl,
+    supabaseAnonKey,
     {
       cookies: {
         getAll() {
@@ -25,31 +54,18 @@ export async function updateSession(request: NextRequest) {
 
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-  if (pathname.startsWith("/api/")) {
-    return supabaseResponse;
-  }
+  const authenticatedUser = !error ? user : null;
 
-  const isAuthRoute = pathname.startsWith("/login");
-  const isPublicRoute =
-    pathname === "/manifest.webmanifest" ||
-    pathname === "/manifest.json" ||
-    pathname === "/favicon.ico" ||
-    pathname === "/sw.js" ||
-    pathname.startsWith("/icon-") ||
-    pathname.startsWith("/apple-icon") ||
-    pathname.endsWith(".webmanifest") ||
-    pathname.endsWith(".json");
-
-  if (!user && !isAuthRoute && !isPublicRoute) {
+  if (!authenticatedUser && !isAuthRoute && !isPublicRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  if (user && isAuthRoute) {
+  if (authenticatedUser && isAuthRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);

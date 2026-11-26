@@ -188,8 +188,8 @@ export function resolveSemesterTargetGpa(
 ): { gpa: number; formatted: string; source: "roadmap" | "courses" | "default" } {
   const rawRoadmap = roadmapIpk?.[semesterNumber]?.trim();
   if (rawRoadmap) {
-    const parsed = parseFloat(rawRoadmap.replace(",", "."));
-    if (!isNaN(parsed) && parsed > 0) {
+    const parsed = Number(rawRoadmap.replace(",", "."));
+    if (Number.isFinite(parsed) && parsed > 0) {
       const clampedHundredths = Math.min(400, Math.round(parsed * 100));
       const gpa = clampedHundredths / 100;
       return { gpa, formatted: gpa.toFixed(2), source: "roadmap" };

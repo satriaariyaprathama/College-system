@@ -24,6 +24,8 @@ import {
   DEFAULT_PROVIDER_MODELS,
   fetchAvailableModels,
   getAiConfig,
+  getMaskedApiKey,
+  maskApiKey,
   saveAiConfig,
   testAiConnection,
   type AiConfig,
@@ -39,8 +41,7 @@ import {
   Compass,
   ExternalLink,
   Bot,
-  Eye,
-  EyeOff,
+  KeyRound,
   ShieldCheck,
   RefreshCw,
 } from "lucide-react";
@@ -61,11 +62,10 @@ export default function SettingsPage() {
   const toast = useToast();
   const { semesters, refresh, setCurrentSemesterId } = useSemesters();
   const { t } = useLanguage();
-  const { prefs, loaded: prefsLoaded, saveProfilePrefs, savePortals } = useUserPrefs();
+  const { prefs, userEmail, loaded: prefsLoaded, saveProfilePrefs, savePortals } = useUserPrefs();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
-  const [email, setEmail] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Profile & Academic Preferences State
@@ -79,20 +79,25 @@ export default function SettingsPage() {
   const [portalLabel, setPortalLabel] = useState("");
   const [portalUrl, setPortalUrl] = useState("");
 
-  // AI BYOK State
-  const [aiConfig, setAiConfig] = useState<AiConfig>({
-    provider: "gemini",
-    apiKeys: { gemini: "", openrouter: "", groq: "" },
-    models: {},
-  });
-  const [showApiKey, setShowApiKey] = useState(false);
+  // AI BYOK State (Zero-Reveal Policy: raw stored keys are never held in DOM input value)
+  const [aiProvider, setAiProvider] = useState<AiProvider>("gemini");
+  const [aiModels, setAiModels] = useState<Partial<Record<AiProvider, string>>>({});
+  const [maskedKeys, setMaskedKeys] = useState<Partial<Record<AiProvider, string | null>>>({});
+  const [apiKeyInput, setApiKeyInput] = useState("");
   const [testingAi, setTestingAi] = useState(false);
   const [detectingModels, setDetectingModels] = useState(false);
   const [detectedModels, setDetectedModels] = useState<Partial<Record<AiProvider, DiscoveredAiModel[]>>>({});
   const [customModelMode, setCustomModelMode] = useState<Partial<Record<AiProvider, boolean>>>({});
 
   useEffect(() => {
-    setAiConfig(getAiConfig());
+    const cfg = getAiConfig();
+    setAiProvider(cfg.provider);
+    setAiModels(cfg.models);
+    setMaskedKeys({
+      gemini: getMaskedApiKey("gemini", cfg),
+      openrouter: getMaskedApiKey("openrouter", cfg),
+      groq: getMaskedApiKey("groq", cfg),
+    });
   }, []);
 
   function isLikelyValidKey(provider: AiProvider, key: string): boolean {
@@ -103,13 +108,36 @@ export default function SettingsPage() {
     return k.startsWith("gsk_") && k.length >= 24;
   }
 
+  function buildUpdatedConfig(providerOverride?: AiProvider): AiConfig {
+    const latest = getAiConfig();
+    const activeProv = providerOverride ?? aiProvider;
+    const draft = apiKeyInput.trim();
+    return {
+      provider: activeProv,
+      apiKeys: {
+        ...latest.apiKeys,
+        ...(draft ? { [activeProv]: draft } : {}),
+      },
+      models: aiModels,
+    };
+  }
+
+  function syncMaskedFromConfig(cfg: AiConfig) {
+    setMaskedKeys({
+      gemini: getMaskedApiKey("gemini", cfg),
+      openrouter: getMaskedApiKey("openrouter", cfg),
+      groq: getMaskedApiKey("groq", cfg),
+    });
+  }
+
   async function handleDetectModels(
     providerOverride?: AiProvider,
     keyOverride?: string,
     silent = false
   ) {
-    const prov = providerOverride ?? aiConfig.provider;
-    const key = keyOverride ?? aiConfig.apiKeys[prov] ?? "";
+    const prov = providerOverride ?? aiProvider;
+    const latest = getAiConfig();
+    const key = (keyOverride ?? apiKeyInput.trim()) || (latest.apiKeys[prov] ?? "");
     setDetectingModels(true);
     try {
       const models = await fetchAvailableModels(prov, key);
@@ -128,8 +156,9 @@ export default function SettingsPage() {
   }
 
   useEffect(() => {
-    const prov = aiConfig.provider;
-    const key = aiConfig.apiKeys[prov] ?? "";
+    const prov = aiProvider;
+    const latest = getAiConfig();
+    const key = apiKeyInput.trim() || (latest.apiKeys[prov] ?? "");
     if (!isLikelyValidKey(prov, key)) return;
     if (detectedModels[prov]?.length) return;
     const timer = setTimeout(() => {
@@ -137,31 +166,41 @@ export default function SettingsPage() {
     }, 500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiConfig.provider, aiConfig.apiKeys]);
+  }, [aiProvider, apiKeyInput, maskedKeys]);
 
   function handleSaveAiConfig(e: React.FormEvent) {
     e.preventDefault();
-    saveAiConfig(aiConfig);
+    const next = buildUpdatedConfig();
+    saveAiConfig(next);
+    syncMaskedFromConfig(next);
+    setApiKeyInput("");
     toast.success(t.ai.settings.savedToast);
   }
 
   function handleClearAiKey() {
+    const latest = getAiConfig();
     const next: AiConfig = {
-      ...aiConfig,
-      apiKeys: { ...aiConfig.apiKeys, [aiConfig.provider]: "" },
+      ...latest,
+      provider: aiProvider,
+      models: aiModels,
+      apiKeys: { ...latest.apiKeys, [aiProvider]: "" },
     };
-    setAiConfig(next);
     saveAiConfig(next);
+    syncMaskedFromConfig(next);
+    setApiKeyInput("");
     toast.info(t.ai.settings.clearedToast);
   }
 
   async function handleTestAi() {
-    saveAiConfig(aiConfig);
+    const next = buildUpdatedConfig();
+    saveAiConfig(next);
+    syncMaskedFromConfig(next);
+    setApiKeyInput("");
     setTestingAi(true);
     try {
       const [res] = await Promise.all([
         testAiConnection(),
-        handleDetectModels(aiConfig.provider, aiConfig.apiKeys[aiConfig.provider], true),
+        handleDetectModels(aiProvider, next.apiKeys[aiProvider], true),
       ]);
       toast.success(t.ai.settings.testSuccess(res.provider, res.model));
     } catch (err) {
@@ -171,11 +210,6 @@ export default function SettingsPage() {
       setTestingAi(false);
     }
   }
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     if (!prefsLoaded) return;
@@ -307,6 +341,7 @@ export default function SettingsPage() {
   async function handleLogout() {
     await supabase.auth.signOut();
     router.push("/login");
+    router.refresh();
   }
 
   return (
@@ -463,8 +498,8 @@ export default function SettingsPage() {
               <p className="text-xs text-slate-400">{t.ai.settings.cardDesc}</p>
             </div>
           </div>
-          <Badge color={aiConfig.apiKeys[aiConfig.provider]?.trim() ? "emerald" : "zinc"}>
-            {aiConfig.apiKeys[aiConfig.provider]?.trim()
+          <Badge color={maskedKeys[aiProvider] ? "emerald" : "zinc"}>
+            {maskedKeys[aiProvider]
               ? t.ai.settings.statusConfigured
               : t.ai.settings.statusNotSet}
           </Badge>
@@ -474,13 +509,12 @@ export default function SettingsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={t.ai.settings.providerLabel}>
               <Select
-                value={aiConfig.provider}
-                onChange={(e) =>
-                  setAiConfig({
-                    ...aiConfig,
-                    provider: e.target.value as AiProvider,
-                  })
-                }
+                value={aiProvider}
+                onChange={(e) => {
+                  const nextProv = e.target.value as AiProvider;
+                  setAiProvider(nextProv);
+                  setApiKeyInput("");
+                }}
               >
                 <option value="gemini">{t.ai.settings.providerGeminiLabel}</option>
                 <option value="openrouter">{t.ai.settings.providerOpenRouterLabel}</option>
@@ -490,8 +524,8 @@ export default function SettingsPage() {
 
             <Field label={t.ai.settings.modelLabel}>
               {(() => {
-                const prov = aiConfig.provider;
-                const currentModel = aiConfig.models[prov] ?? "";
+                const prov = aiProvider;
+                const currentModel = aiModels[prov] ?? "";
                 const modelList = detectedModels[prov] ?? [];
                 const inDetectedList = modelList.some((m) => m.id === currentModel);
                 const isCustom =
@@ -509,13 +543,10 @@ export default function SettingsPage() {
                             setCustomModelMode((prev) => ({ ...prev, [prov]: true }));
                           } else {
                             setCustomModelMode((prev) => ({ ...prev, [prov]: false }));
-                            setAiConfig({
-                              ...aiConfig,
-                              models: {
-                                ...aiConfig.models,
-                                [prov]: val,
-                              },
-                            });
+                            setAiModels((prev) => ({
+                              ...prev,
+                              [prov]: val,
+                            }));
                           }
                         }}
                       >
@@ -541,7 +572,7 @@ export default function SettingsPage() {
                         onClick={() => handleDetectModels()}
                         disabled={
                           detectingModels ||
-                          (!aiConfig.apiKeys[prov]?.trim() && prov !== "openrouter")
+                          (!apiKeyInput.trim() && !maskedKeys[prov] && prov !== "openrouter")
                         }
                         className="shrink-0"
                         title={t.ai.settings.detectBtn}
@@ -562,13 +593,10 @@ export default function SettingsPage() {
                       <Input
                         value={currentModel}
                         onChange={(e) =>
-                          setAiConfig({
-                            ...aiConfig,
-                            models: {
-                              ...aiConfig.models,
-                              [prov]: e.target.value,
-                            },
-                          })
+                          setAiModels((prev) => ({
+                            ...prev,
+                            [prov]: e.target.value,
+                          }))
                         }
                         placeholder={`${t.ai.settings.customModelLabel} (${DEFAULT_PROVIDER_MODELS[prov]})`}
                         className="font-mono text-xs"
@@ -581,30 +609,44 @@ export default function SettingsPage() {
           </div>
 
           <Field label={t.ai.settings.apiKeyLabel}>
-            <div className="relative">
+            <div className="space-y-2">
+              {maskedKeys[aiProvider] && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <KeyRound size={14} className="text-emerald-400 shrink-0" />
+                    <span className="text-[11px] font-medium text-slate-300">
+                      {t.ai.settings.savedKeyPrefixLabel}:
+                    </span>
+                    <Badge color="emerald" className="font-mono text-[11px]">
+                      {apiKeyInput.trim()
+                        ? maskApiKey(apiKeyInput)
+                        : maskedKeys[aiProvider]}
+                    </Badge>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClearAiKey}
+                    className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold text-rose-300 hover:bg-rose-950/60 transition cursor-pointer"
+                  >
+                    <Trash2 size={12} />
+                    {t.ai.settings.clearBtn}
+                  </button>
+                </div>
+              )}
+
               <Input
-                type={showApiKey ? "text" : "password"}
-                value={aiConfig.apiKeys[aiConfig.provider] ?? ""}
-                onChange={(e) =>
-                  setAiConfig({
-                    ...aiConfig,
-                    apiKeys: {
-                      ...aiConfig.apiKeys,
-                      [aiConfig.provider]: e.target.value,
-                    },
-                  })
+                type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder={
+                  maskedKeys[aiProvider]
+                    ? t.ai.settings.replaceKeyPlaceholder
+                    : t.ai.settings.apiKeyPlaceholder
                 }
-                placeholder={t.ai.settings.apiKeyPlaceholder}
-                className="pr-10 font-mono text-xs"
+                className="font-mono text-xs"
               />
-              <button
-                type="button"
-                onClick={() => setShowApiKey((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
-                aria-label={t.ai.settings.toggleApiKeyAria}
-              >
-                {showApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
             </div>
           </Field>
 
@@ -614,21 +656,14 @@ export default function SettingsPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleTestAi}
-                disabled={testingAi || !aiConfig.apiKeys[aiConfig.provider]?.trim()}
-              >
-                {testingAi ? t.ai.settings.testingBtn : t.ai.settings.testBtn}
-              </Button>
-              {aiConfig.apiKeys[aiConfig.provider]?.trim() && (
-                <Button type="button" variant="danger" onClick={handleClearAiKey}>
-                  {t.ai.settings.clearBtn}
-                </Button>
-              )}
-            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleTestAi}
+              disabled={testingAi || (!apiKeyInput.trim() && !maskedKeys[aiProvider])}
+            >
+              {testingAi ? t.ai.settings.testingBtn : t.ai.settings.testBtn}
+            </Button>
             <Button type="submit" className="w-full sm:w-auto">
               {t.ai.settings.saveBtn}
             </Button>
@@ -712,7 +747,7 @@ export default function SettingsPage() {
             {t.settingsPage.accountTitle}
           </p>
           <p className="mt-1 text-sm font-medium text-slate-100">
-            {email || t.settingsPage.accountFallback}
+            {userEmail || t.settingsPage.accountFallback}
           </p>
         </div>
         <Button variant="secondary" onClick={handleLogout} className="w-full sm:w-auto">

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Semester } from "@/lib/types";
 
@@ -16,7 +16,7 @@ interface SemesterCtx {
 const Ctx = createContext<SemesterCtx | null>(null);
 
 export function SemesterProvider({ children }: { children: React.ReactNode }) {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [currentSemesterId, setCurrentSemesterIdState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

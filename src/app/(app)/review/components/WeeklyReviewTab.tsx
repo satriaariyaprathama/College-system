@@ -6,7 +6,7 @@ import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Button, Card, Field, Modal, Textarea, useToast } from "@/components/ui";
 import type { WeeklyReview } from "@/lib/types";
-import { getMondayOfWeek } from "@/lib/date";
+import { getWibMondayKey } from "@/lib/date";
 import { format } from "date-fns";
 import { enUS, id as idLocale } from "date-fns/locale";
 import {
@@ -22,7 +22,7 @@ import {
 
 const emptyWeekly = {
   id: "" as string | null,
-  week_start: getMondayOfWeek(new Date()),
+  week_start: "",
   academic_done: "",
   academic_pending: "",
   academic_unclear: "",
@@ -50,7 +50,7 @@ export default function WeeklyReviewTab() {
 
   const [form, setForm] = useState(emptyWeekly);
   const [selectedWeekStart, setSelectedWeekStart] = useState(() =>
-    getMondayOfWeek(new Date())
+    getWibMondayKey()
   );
 
   const selectedWeek = items.find(
@@ -266,7 +266,7 @@ export default function WeeklyReviewTab() {
               onChange={(e) => {
                 if (!e.target.value) return;
                 setSelectedWeekStart(
-                  getMondayOfWeek(new Date(`${e.target.value}T00:00:00`))
+                  getWibMondayKey(new Date(`${e.target.value}T12:00:00+07:00`))
                 );
               }}
               className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none"
@@ -305,7 +305,7 @@ export default function WeeklyReviewTab() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           {/* ======================================================== */}
-          {/* LEFT PANEL: 🎯 Weekly Plan (Early Week Targets - Monday) */}
+          {/* LEFT PANEL: Weekly Plan (Early Week Targets - Monday)    */}
           {/* ======================================================== */}
           <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">
@@ -383,8 +383,9 @@ export default function WeeklyReviewTab() {
                         </p>
                       )}
                       {selectedWeek?.task_next_deadline && (
-                        <p className="text-[11px] text-amber-300 font-medium pt-1 border-t border-slate-800">
-                          ⏰ {t.review.weekly.deadlinePrefix} {selectedWeek.task_next_deadline}
+                        <p className="text-[11px] text-amber-300 font-medium pt-1 border-t border-slate-800 flex items-center gap-1.5">
+                          <Clock size={12} className="shrink-0" />
+                          <span>{t.review.weekly.deadlinePrefix} {selectedWeek.task_next_deadline}</span>
                         </p>
                       )}
                     </div>
@@ -407,7 +408,7 @@ export default function WeeklyReviewTab() {
           </Card>
 
           {/* ======================================================== */}
-          {/* RIGHT PANEL: 📋 Weekly Review (Evaluation - Sunday)      */}
+          {/* RIGHT PANEL: Weekly Review (Evaluation - Sunday)         */}
           {/* ======================================================== */}
           <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">

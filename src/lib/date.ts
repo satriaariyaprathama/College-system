@@ -107,6 +107,27 @@ export function getWibSundayKey(date: Date = new Date()): string {
 }
 
 /**
+ * Returns "yyyy-MM-01" in Asia/Jakarta (WIB) regardless of browser/server timezone.
+ */
+export function getWibMonthStart(date: Date = new Date()): string {
+  return `${getWibDateKey(date).slice(0, 7)}-01`;
+}
+
+/**
+ * Validates that a "YYYY-MM-DD" string represents an actual calendar date.
+ */
+export function isValidDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+/**
  * Returns the Date object representing Monday (00:00:00) of the week.
  */
 export function getStartOfWeek(date: Date | string = new Date()): Date {

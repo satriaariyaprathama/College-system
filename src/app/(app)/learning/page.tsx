@@ -45,7 +45,7 @@ import {
 const emptySessionForm = {
   course_id: "",
   lecture_note_id: "",
-  study_date: getWibDateKey(),
+  study_date: "",
   duration_minutes: "60",
   topic_covered: "",
   notes: "",
@@ -593,7 +593,7 @@ export default function StudyFlightDeckPage() {
                     <div className="rounded-lg border border-slate-800/90 bg-[#0B1120] p-3 space-y-2">
                       <div className="flex items-center justify-between text-xs font-mono tabular-nums">
                         <span className="text-slate-300 font-semibold">
-                          {formatHours(loggedMinutes)} / {targetHours}.0 {t.common.hours}
+                          {formatHours(loggedMinutes)} / {Number.isInteger(targetHours) ? `${targetHours}.0` : targetHours} {t.common.hours}
                         </span>
                         <span className={isMet ? "text-emerald-400 font-bold" : "text-blue-400 font-bold"}>
                           {pct}%

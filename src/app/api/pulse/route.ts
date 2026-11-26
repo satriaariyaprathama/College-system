@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
       .from("profiles")
       .select("university, full_name")
       .eq("id", userId)
-      .single(),
+      .maybeSingle(),
   ]);
 
   if (semErr) {
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
 
   let coursesQuery = supabase.from("courses").select("*").eq("user_id", userId);
   let tasksQuery = supabase.from("tasks").select("*").eq("user_id", userId);
-  let notesQuery = supabase.from("lecture_notes").select("*").eq("user_id", userId);
+  let notesQuery = supabase.from("lecture_notes").select("id, course_id, course").eq("user_id", userId);
   let dpaQuery = supabase.from("dpa_guidance").select("*").eq("user_id", userId);
 
   if (activeSemester) {
@@ -55,11 +55,11 @@ export async function GET(request: NextRequest) {
   }
 
   const [
-    { data: coursesData },
-    { data: tasksData },
-    { data: notesData },
-    { data: dpaData },
-    { data: studyData },
+    { data: coursesData, error: coursesErr },
+    { data: tasksData, error: tasksErr },
+    { data: notesData, error: notesErr },
+    { data: dpaData, error: dpaErr },
+    { data: studyData, error: studyErr },
   ] = await Promise.all([
     coursesQuery,
     tasksQuery,
@@ -72,6 +72,17 @@ export async function GET(request: NextRequest) {
       .gte("study_date", weekStart)
       .lte("study_date", weekEnd),
   ]);
+
+  if (coursesErr || tasksErr || notesErr || dpaErr || studyErr) {
+    const errMsg =
+      coursesErr?.message ||
+      tasksErr?.message ||
+      notesErr?.message ||
+      dpaErr?.message ||
+      studyErr?.message ||
+      "Failed to load academic telemetry.";
+    return corsJson({ success: false, error: errMsg }, 500);
+  }
 
   const courses = (coursesData as Course[]) ?? [];
   const tasks = (tasksData as Task[]) ?? [];

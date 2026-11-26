@@ -26,7 +26,14 @@ import {
   fetchSyncedRoadmapConfig,
 } from "@/lib/gpa";
 import { getCourseColor } from "@/lib/course-colors";
-import { getWibMondayKey, getWibSundayKey, parseDeadline } from "@/lib/date";
+import {
+  getWibDateKey,
+  getWibDayOfWeek,
+  getWibMondayKey,
+  getWibSundayKey,
+  parseDeadline,
+  toDate,
+} from "@/lib/date";
 import { sanitizeUrl } from "@/lib/utils";
 import {
   AiServiceError,
@@ -59,11 +66,6 @@ import {
   X,
 } from "lucide-react";
 
-function getDatabaseDayOfWeek(date: Date): number {
-  const day = date.getDay();
-  return day === 0 ? 7 : day;
-}
-
 export default function DashboardPage() {
   const supabase = createClient();
   const toast = useToast();
@@ -73,7 +75,7 @@ export default function DashboardPage() {
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [notes, setNotes] = useState<LectureNote[]>([]);
+  const [notes, setNotes] = useState<Pick<LectureNote, "id" | "course_id" | "course">[]>([]);
   const [dpaGuidances, setDpaGuidances] = useState<DpaGuidance[]>([]);
   const [studySessions, setStudySessions] = useState<
     Pick<CourseStudySession, "course_id" | "duration_minutes">[]
@@ -113,21 +115,6 @@ export default function DashboardPage() {
     setRoadmapSks(localRoadmap.sks);
     setRoadmapIpk(localRoadmap.ipk);
 
-    const syncedRoadmap = await fetchSyncedRoadmapConfig(
-      supabase,
-      user.id,
-      user.user_metadata?.graduation_roadmap
-    );
-    setRoadmapSks(syncedRoadmap.sks);
-    setRoadmapIpk(syncedRoadmap.ipk);
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", user.id)
-      .single();
-    setName(profile?.full_name?.split(" ")[0] ?? "");
-
     let taskQuery = supabase
       .from("tasks")
       .select("*")
@@ -138,8 +125,7 @@ export default function DashboardPage() {
       .order("start_time", { ascending: true, nullsFirst: false });
     let noteQuery = supabase
       .from("lecture_notes")
-      .select("*")
-      .order("note_date", { ascending: false });
+      .select("id, course_id, course");
     let dpaQuery = supabase
       .from("dpa_guidance")
       .select("*")
@@ -156,12 +142,24 @@ export default function DashboardPage() {
     const weekEnd = getWibSundayKey();
 
     const [
+      syncedRoadmap,
+      { data: profile },
       { data: tData, error: tErr },
       { data: cData, error: cErr },
       { data: nData, error: nErr },
       { data: dpaData, error: dpaErr },
       { data: ssData },
     ] = await Promise.all([
+      fetchSyncedRoadmapConfig(
+        supabase,
+        user.id,
+        user.user_metadata?.graduation_roadmap
+      ),
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", user.id)
+        .maybeSingle(),
       taskQuery,
       courseQuery,
       noteQuery,
@@ -173,6 +171,10 @@ export default function DashboardPage() {
         .lte("study_date", weekEnd),
     ]);
 
+    setRoadmapSks(syncedRoadmap.sks);
+    setRoadmapIpk(syncedRoadmap.ipk);
+    setName(profile?.full_name?.split(" ")[0] ?? "");
+
     if (tErr) toast.error(`${t.dashboard.toastTaskLoadErr}: ${tErr.message}`);
     if (cErr) toast.error(`${t.dashboard.toastCourseLoadErr}: ${cErr.message}`);
     if (nErr) toast.error(`${t.dashboard.toastNoteLoadErr}: ${nErr.message}`);
@@ -180,7 +182,7 @@ export default function DashboardPage() {
 
     setTasks((tData as Task[]) ?? []);
     setCourses((cData as Course[]) ?? []);
-    setNotes((nData as LectureNote[]) ?? []);
+    setNotes((nData as Pick<LectureNote, "id" | "course_id" | "course">[]) ?? []);
     setDpaGuidances((dpaData as DpaGuidance[]) ?? []);
     setStudySessions(
       (ssData as Pick<CourseStudySession, "course_id" | "duration_minutes">[]) ?? []
@@ -222,7 +224,7 @@ export default function DashboardPage() {
       .slice(0, 6);
   }, [tasks, targetDate]);
 
-  const targetDay = getDatabaseDayOfWeek(targetDate);
+  const targetDay = getWibDayOfWeek(targetDate);
   const classesToday = useMemo(() => {
     return courses.filter((c) => c.day_of_week === targetDay);
   }, [courses, targetDay]);
@@ -385,7 +387,7 @@ export default function DashboardPage() {
           meeting_number: meetingNumber,
           topic: t.dashboard.dpaTopics[meetingNumber - 1],
           is_completed: nextState,
-          guidance_date: new Date().toISOString().slice(0, 10),
+          guidance_date: getWibDateKey(),
         })
         .select()
         .single();
@@ -436,8 +438,7 @@ export default function DashboardPage() {
       ? t.dashboard.degreeSubtitleWithInfo(institutionParts.join(" · "))
       : t.dashboard.degreeSubtitleDefault;
 
-  const isToday =
-    format(targetDate, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd");
+  const isToday = getWibDateKey(targetDate) === getWibDateKey();
 
   return (
     <div className="space-y-6">
@@ -1175,7 +1176,7 @@ export default function DashboardPage() {
                       <span className="text-slate-400">{t.dashboard.dpaScheduleLabel}</span>
                       <span className="font-mono tabular-nums text-slate-300">
                         {record?.guidance_date
-                          ? format(new Date(record.guidance_date), "d MMM yyyy", {
+                          ? format(toDate(record.guidance_date), "d MMM yyyy", {
                               locale: dateLocale,
                             })
                           : t.dashboard.dpaUnscheduled}

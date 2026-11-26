@@ -185,6 +185,10 @@ function AcademicsContent() {
 
     const totalMeetings = Math.max(1, Number(form.total_meetings) || 14);
     const absentCount = Math.max(0, Math.min(totalMeetings, Number(form.absent_count) || 0));
+    const parsedStudyTarget = Number(form.weekly_study_target_hours);
+    const weeklyStudyTarget = Number.isFinite(parsedStudyTarget)
+      ? Math.max(0, Math.min(40, parsedStudyTarget))
+      : 2;
 
     const payload = {
       name: form.name.trim(),
@@ -201,7 +205,7 @@ function AcademicsContent() {
       total_meetings: totalMeetings,
       absent_count: absentCount,
       target_grade: form.target_grade.trim() || "A",
-      weekly_study_target_hours: Math.max(0, Math.min(40, Number(form.weekly_study_target_hours) || 2)),
+      weekly_study_target_hours: weeklyStudyTarget,
       semester_id: currentSemesterId,
     };
 

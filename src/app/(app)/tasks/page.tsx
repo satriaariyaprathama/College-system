@@ -28,7 +28,14 @@ import type {
   SubmissionState,
 } from "@/lib/types";
 import type { I18nDictionary, Lang } from "@/lib/i18n";
-import { formatMonthLabel, isPastDeadline, parseDeadline, toDateTimeLocalInput } from "@/lib/date";
+import {
+  formatMonthLabel,
+  isPastDeadline,
+  parseDeadline,
+  toDateTimeLocalInput,
+  WIB_TIMEZONE,
+} from "@/lib/date";
+import { sanitizeUrl } from "@/lib/utils";
 import { AiServiceError, parseTaskFromText } from "@/lib/aiService";
 import {
   Plus,
@@ -43,6 +50,7 @@ import {
   UploadCloud,
   Sparkles,
   Loader2,
+  Check,
 } from "lucide-react";
 
 const STATUS_IDS: TaskStatus[] = ["inbox", "planned", "in_progress", "review", "done"];
@@ -663,7 +671,8 @@ export default function TasksPage() {
 
 function fmtDate(d: string | null, lang: Lang, noDeadlineLabel: string) {
   if (!d) return noDeadlineLabel;
-  return new Date(d).toLocaleString(lang === "id" ? "id-ID" : "en-US", {
+  return parseDeadline(d).toLocaleString(lang === "id" ? "id-ID" : "en-US", {
+    timeZone: WIB_TIMEZONE,
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -707,6 +716,8 @@ function ListView({
         const subState = taskItem.submission_state ?? "not_started";
         const subLabel = t.submissionStates[subState];
         const subColor = SUBMISSION_COLOR[subState];
+        const safeElearningUrl = sanitizeUrl(courseObj?.elearning_url);
+        const safeTaskLink = sanitizeUrl(taskItem.link);
 
         return (
           <Card
@@ -751,21 +762,21 @@ function ListView({
                 <span className="font-mono tabular-nums">
                   • {t.tasks.deadlinePrefix}: {fmtDate(taskItem.due_date, lang, t.common.noDeadline)}
                 </span>
-                {courseObj?.elearning_url && (
+                {safeElearningUrl && (
                   <a
-                    href={courseObj.elearning_url}
+                    href={safeElearningUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline"
                   >
                     <ExternalLink size={11} /> {t.tasks.lmsMoodle}
                   </a>
                 )}
-                {taskItem.link && (
+                {safeTaskLink && (
                   <a
-                    href={taskItem.link}
+                    href={safeTaskLink}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] text-slate-600 hover:underline"
                   >
                     <UploadCloud size={11} /> {t.tasks.taskLink}
@@ -1000,10 +1011,15 @@ function CalendarView({
   const byDay: Record<number, Task[]> = {};
   tasks.forEach((taskItem) => {
     if (!taskItem.due_date) return;
-    const d = new Date(taskItem.due_date);
-    if (d.getFullYear() === year && d.getMonth() === m) {
-      byDay[d.getDate()] = byDay[d.getDate()] || [];
-      byDay[d.getDate()].push(taskItem);
+    const wibLocal = toDateTimeLocalInput(parseDeadline(taskItem.due_date).toISOString());
+    if (!wibLocal) return;
+    const [yStr, mStr, dStr] = wibLocal.slice(0, 10).split("-");
+    const dy = Number(yStr);
+    const dm = Number(mStr) - 1;
+    const dd = Number(dStr);
+    if (dy === year && dm === m) {
+      byDay[dd] = byDay[dd] || [];
+      byDay[dd].push(taskItem);
     }
   });
 
@@ -1053,7 +1069,9 @@ function CalendarView({
                           : "bg-blue-950/70 text-blue-300 border border-blue-500/20 font-medium hover:bg-blue-900/60"
                       }`}
                     >
-                      {taskItem.status === "done" ? "✓ " : ""}
+                      {taskItem.status === "done" && (
+                        <Check size={10} className="inline mr-0.5 shrink-0" />
+                      )}
                       {taskItem.title}
                     </button>
                   ))}
