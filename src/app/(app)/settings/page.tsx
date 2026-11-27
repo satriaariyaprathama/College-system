@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useUserPrefs, type CampusPortalLink } from "@/context/UserPrefsContext";
+import { NexusConnectCard } from "@/components/NexusConnectCard";
 import { sanitizeUrl } from "@/lib/utils";
 import {
   Badge,
@@ -739,6 +740,9 @@ export default function SettingsPage() {
           {semesters.length === 0 && <EmptyState text={t.settingsPage.emptySemesters} />}
         </div>
       </div>
+
+      {/* Nexus OS Link Token */}
+      <NexusConnectCard />
 
       {/* User Account */}
       <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
