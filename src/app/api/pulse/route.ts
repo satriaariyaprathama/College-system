@@ -2,7 +2,8 @@ import { type NextRequest } from "next/server";
 import { corsJson, corsOptions, resolveApiContext } from "@/lib/api-auth";
 import { getWibMondayKey, getWibSundayKey, parseDeadline } from "@/lib/date";
 import { computeAcademicHeuristic, evaluateUadAttendance } from "@/lib/heuristic";
-import type { Course, CourseStudySession, DpaGuidance, LectureNote, Semester, Task } from "@/lib/types";
+import { countProjectStatuses } from "@/lib/project-status";
+import type { Course, CourseStudySession, DpaGuidance, LectureNote, Project, Semester, Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -46,12 +47,14 @@ export async function GET(request: NextRequest) {
   let tasksQuery = supabase.from("tasks").select("*").eq("user_id", userId);
   let notesQuery = supabase.from("lecture_notes").select("id, course_id, course").eq("user_id", userId);
   let dpaQuery = supabase.from("dpa_guidance").select("*").eq("user_id", userId);
+  let projectsQuery = supabase.from("projects").select("id, status").eq("user_id", userId);
 
   if (activeSemester) {
     coursesQuery = coursesQuery.eq("semester_id", activeSemester.id);
     tasksQuery = tasksQuery.eq("semester_id", activeSemester.id);
     notesQuery = notesQuery.eq("semester_id", activeSemester.id);
     dpaQuery = dpaQuery.eq("semester_id", activeSemester.id);
+    projectsQuery = projectsQuery.eq("semester_id", activeSemester.id);
   }
 
   const [
@@ -59,12 +62,14 @@ export async function GET(request: NextRequest) {
     { data: tasksData, error: tasksErr },
     { data: notesData, error: notesErr },
     { data: dpaData, error: dpaErr },
+    { data: projectsData, error: projectsErr },
     { data: studyData, error: studyErr },
   ] = await Promise.all([
     coursesQuery,
     tasksQuery,
     notesQuery,
     dpaQuery,
+    projectsQuery,
     supabase
       .from("course_study_sessions")
       .select("course_id, duration_minutes")
@@ -73,12 +78,13 @@ export async function GET(request: NextRequest) {
       .lte("study_date", weekEnd),
   ]);
 
-  if (coursesErr || tasksErr || notesErr || dpaErr || studyErr) {
+  if (coursesErr || tasksErr || notesErr || dpaErr || projectsErr || studyErr) {
     const errMsg =
       coursesErr?.message ||
       tasksErr?.message ||
       notesErr?.message ||
       dpaErr?.message ||
+      projectsErr?.message ||
       studyErr?.message ||
       "Failed to load academic telemetry.";
     return corsJson({ success: false, error: errMsg }, 500);
@@ -88,6 +94,7 @@ export async function GET(request: NextRequest) {
   const tasks = (tasksData as Task[]) ?? [];
   const notes = (notesData as LectureNote[]) ?? [];
   const dpaGuidances = (dpaData as DpaGuidance[]) ?? [];
+  const projects = (projectsData as Pick<Project, "id" | "status">[]) ?? [];
   const studySessions = (studyData as Pick<CourseStudySession, "course_id" | "duration_minutes">[]) ?? [];
 
   const heuristic = computeAcademicHeuristic({
@@ -130,6 +137,8 @@ export async function GET(request: NextRequest) {
       ? "GOOD_STANDING"
       : "AT_RISK";
 
+  const projectCounts = countProjectStatuses(projects);
+
   return corsJson({
     system: "college-system",
     status: "online",
@@ -146,6 +155,15 @@ export async function GET(request: NextRequest) {
       attendance_cekal_risk: attendanceCekalRisk,
       urgent_elearning_tasks_count: urgentElearningTasksCount,
       weekly_independent_study_fulfillment: `${studyFulfillmentPct}%`,
+      active_projects: projectCounts.active,
+      projects_total: projectCounts.total,
+      project_status_counts: {
+        idea: projectCounts.idea,
+        planned: projectCounts.planned,
+        in_progress: projectCounts.in_progress,
+        completed: projectCounts.completed,
+        archived: projectCounts.archived,
+      },
     },
   });
 }
