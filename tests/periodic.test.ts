@@ -999,3 +999,178 @@ test("route keeps explicit user scoping and avoids forbidden integrations", () =
   assert.ok(source.includes('.gte("completed_at", windowStart)'));
   assert.ok(source.includes('.not("due_date", "is", null)'));
 });
+
+test("test hardening: monthly PLAN/REVIEW attribution warnings use plan and review scopes", () => {
+  const semesters = [
+    semester({ id: "sem-current", is_current: true, start_date: "2026-08-01", end_date: "2026-12-31" }),
+    semester({ id: "sem-old", is_current: false, start_date: "2026-01-01", end_date: "2026-06-30" }),
+  ];
+
+  const missing = buildCompleteMonth(
+    baseData({
+      semesters,
+      monthlyPlan: monthlyPlanRow({
+        id: "plan-row",
+        semester_id: "plan-sem-missing",
+        focus: "Plan",
+      }),
+      monthlyReview: monthlyReviewRow({
+        id: "review-row",
+        semester_id: "review-sem-missing",
+        academic_done: "Done",
+      }),
+    }),
+  );
+  const missingPlan = missing.warnings.find(
+    (warning) =>
+      warning.code === "semester_attribution_unresolved" &&
+      warning.message.includes("plan-sem-missing"),
+  );
+  const missingReview = missing.warnings.find(
+    (warning) =>
+      warning.code === "semester_attribution_unresolved" &&
+      warning.message.includes("review-sem-missing"),
+  );
+  assert.ok(missingPlan);
+  assert.equal(missingPlan?.scope, "plan");
+  assert.ok(missingReview);
+  assert.equal(missingReview?.scope, "review");
+  assert.equal(
+    missing.warnings.filter(
+      (warning) => warning.code === "semester_attribution_unresolved",
+    ).length,
+    2,
+  );
+
+  const ambiguous = buildCompleteMonth(
+    baseData({
+      semesters,
+      monthlyPlan: monthlyPlanRow({ semester_id: "sem-old", focus: "Plan" }),
+      monthlyReview: monthlyReviewRow({ semester_id: "sem-old", academic_done: "Done" }),
+    }),
+  );
+  const ambiguousWarnings = ambiguous.warnings.filter(
+    (warning) => warning.code === "semester_attribution_ambiguous",
+  );
+  assert.equal(ambiguousWarnings.length, 2);
+  assert.deepEqual(
+    ambiguousWarnings.map((warning) => warning.scope).sort(),
+    ["plan", "review"],
+  );
+});
+
+test("test hardening: monthly context-only with complete dates exposes native bounds and status", () => {
+  const envelope = buildCompleteMonth(
+    baseData({
+      monthlyPlan: null,
+      monthlyReview: null,
+      semesterPlan: semesterPlanRow({
+        id: "semester-plan-1",
+        semester_id: "sem-current",
+        focus: "Semester focus",
+      }),
+      semesterReview: semesterReviewRow({
+        id: "semester-review-1",
+        semester_id: "sem-current",
+        academic_progress: "Progress",
+      }),
+    }),
+  );
+
+  const planContexts = envelope.sections.plan.items.filter(
+    (item) => item.scope === "context",
+  );
+  const reviewContexts = envelope.sections.review.items.filter(
+    (item) => item.scope === "context",
+  );
+
+  assert.equal(planContexts.length, 1);
+  assert.equal(reviewContexts.length, 1);
+  assert.equal(envelope.sections.plan.state, "value");
+  assert.equal(envelope.sections.review.state, "value");
+
+  for (const item of [...planContexts, ...reviewContexts]) {
+    assert.equal(item.native?.kind, "semester");
+    assert.equal(item.native?.start, "2026-08-01");
+    assert.equal(item.native?.end, "2026-12-31");
+    assert.notEqual(item.meta.native_status, null);
+    assert.equal(item.meta.semester_id, "sem-current");
+  }
+});
+
+test("test hardening: missing or ambiguous active semester sets none coverage on PLAN and REVIEW", () => {
+  const none = buildCompleteMonth(
+    baseData({
+      semesters: [semester({ id: "sem-old", is_current: false })],
+    }),
+  );
+  for (const section of [none.sections.plan, none.sections.review]) {
+    assert.equal(section.state, "unspecified");
+    assert.equal(section.reason, "active_semester_not_set");
+    assert.equal(section.coverage.kind, "none");
+    assert.equal(section.coverage.expected, null);
+    assert.equal(section.coverage.observed, null);
+    assert.equal(section.coverage.in_progress, null);
+    assert.equal(section.coverage.upcoming, null);
+    assert.equal(section.coverage.ratio, null);
+    assert.equal(section.coverage.complete, null);
+    assert.deepEqual(section.coverage.absent_periods, []);
+  }
+
+  const ambiguous = buildCompleteMonth(
+    baseData({
+      semesters: [
+        semester({ id: "sem-a", is_current: true }),
+        semester({ id: "sem-b", is_current: true }),
+      ],
+    }),
+  );
+  for (const section of [ambiguous.sections.plan, ambiguous.sections.review]) {
+    assert.equal(section.state, "unspecified");
+    assert.equal(section.reason, "active_semester_ambiguous");
+    assert.equal(section.coverage.kind, "none");
+    assert.equal(section.coverage.expected, null);
+    assert.equal(section.coverage.observed, null);
+    assert.equal(section.coverage.ratio, null);
+    assert.equal(section.coverage.complete, null);
+    assert.deepEqual(section.coverage.absent_periods, []);
+  }
+});
+
+test("test hardening: incomplete semester dates produce a tidak lengkap note on both PLAN and REVIEW", () => {
+  const incompleteDateVariants: Partial<SemesterRow>[] = [
+    { start_date: null, end_date: "2026-12-31" },
+    { start_date: "2026-08-01", end_date: null },
+  ];
+
+  for (const overrides of incompleteDateVariants) {
+    const envelope = buildCompleteMonth(
+      baseData({
+        semesters: [semester({ id: "sem-current", is_current: true, ...overrides })],
+        semesterPlan: semesterPlanRow({
+          id: "semester-plan-1",
+          semester_id: "sem-current",
+          focus: "Semester focus",
+        }),
+        semesterReview: semesterReviewRow({
+          id: "semester-review-1",
+          semester_id: "sem-current",
+          academic_progress: "Progress",
+        }),
+      }),
+    );
+
+    for (const section of [envelope.sections.plan, envelope.sections.review]) {
+      const contextItems = section.items.filter(
+        (item) => item.scope === "context",
+      );
+      assert.ok(contextItems.length > 0);
+      for (const item of contextItems) {
+        assert.equal(item.native?.kind, "semester");
+        assert.equal(item.meta.native_status, null);
+      }
+      assert.ok(section.note !== null && section.note.length > 0);
+      assert.match(section.note, /tidak lengkap/i);
+    }
+  }
+});
