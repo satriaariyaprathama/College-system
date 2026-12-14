@@ -11,9 +11,9 @@ export interface AcademicAiLogoProps {
 }
 
 /**
- * Custom interactive SVG emblem for Kuliah Hub's Academic AI Assistant:
- * blends an assistant visor + comms headset with an academic mortarboard cap,
- * emerald tassel beacon, and orbital telemetry halo.
+ * Abstract Neural Prism emblem for Kuliah Hub's AI Assistant:
+ * faceted 4-point neural core, left/right assistant resonance waves,
+ * and crossed gyroscopic telemetry orbits.
  */
 export function AcademicAiLogo({
   size = 32,
@@ -24,8 +24,8 @@ export function AcademicAiLogo({
 }: AcademicAiLogoProps) {
   const uid = useId().replace(/:/g, "");
   const rimId = `kh-ai-rim-${uid}`;
-  const coreId = `kh-ai-core-${uid}`;
-  const capId = `kh-ai-cap-${uid}`;
+  const prismTopId = `kh-ai-top-${uid}`;
+  const prismSideId = `kh-ai-side-${uid}`;
 
   return (
     <svg
@@ -38,161 +38,133 @@ export function AcademicAiLogo({
       className={`shrink-0 select-none ${floating ? "kh-ai-float" : ""} ${className}`}
     >
       <defs>
-        <linearGradient id={rimId} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="55%" stopColor="#3B82F6" />
+        <linearGradient id={rimId} x1="14" y1="13" x2="50" y2="51.5" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7DD3FC" />
+          <stop offset="52%" stopColor="#3B82F6" />
           <stop offset="100%" stopColor="#34D399" />
         </linearGradient>
-        <linearGradient id={coreId} x1="18" y1="22" x2="46" y2="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1E293B" />
-          <stop offset="100%" stopColor="#0B1120" />
-        </linearGradient>
-        <linearGradient id={capId} x1="14" y1="10" x2="50" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#60A5FA" />
+        <linearGradient id={prismTopId} x1="21.5" y1="17.25" x2="42.5" y2="46.75" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#BAE6FD" />
+          <stop offset="45%" stopColor="#38BDF8" />
           <stop offset="100%" stopColor="#2563EB" />
+        </linearGradient>
+        <linearGradient id={prismSideId} x1="32" y1="17.25" x2="42.5" y2="46.75" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1D4ED8" />
+          <stop offset="100%" stopColor="#0F172A" />
         </linearGradient>
       </defs>
 
-      {/* Outer orbital telemetry halo */}
+      {/* Crossed gyroscopic telemetry orbits */}
       <g
         className={`kh-ai-orbit ${
           interactive ? "transition-transform duration-300 group-hover:scale-105" : ""
         }`}
         style={thinking ? { animationDuration: "5s" } : undefined}
       >
-        <circle
+        <ellipse
           cx="32"
-          cy="34"
-          r="27"
+          cy="32"
+          rx="25.25"
+          ry="11"
+          transform="rotate(-26 32 32)"
           stroke={`url(#${rimId})`}
-          strokeWidth="1.4"
-          strokeOpacity={thinking ? "0.85" : "0.45"}
-          strokeDasharray="6 4 2 4"
+          strokeOpacity={thinking ? "0.8" : "0.48"}
+          strokeWidth="1.2"
+          strokeDasharray="8 2.5 1.5 2.5"
+          strokeLinecap="round"
         />
-        <circle cx="32" cy="7" r="2" fill="#38BDF8" />
-        <circle cx="57" cy="43" r="1.6" fill="#34D399" />
+        <ellipse
+          cx="32"
+          cy="32"
+          rx="23"
+          ry="9.5"
+          transform="rotate(26 32 32)"
+          stroke="#38BDF8"
+          strokeOpacity={thinking ? "0.52" : "0.26"}
+          strokeWidth="1"
+          strokeDasharray="5 3"
+          strokeLinecap="round"
+        />
+        <circle cx="10.75" cy="42.75" r="1.3" fill="#3B82F6" />
+        <circle cx="53.25" cy="21.25" r="1.2" fill="#34D399" />
       </g>
 
-      {/* Assistant headset ear-pods (left & right) */}
-      <rect
-        x="11"
-        y="30"
-        width="5"
-        height="13"
-        rx="2.5"
-        fill="#1D4ED8"
-        stroke="#60A5FA"
-        strokeWidth="1.2"
-        className={interactive ? "transition-transform duration-200 group-hover:-translate-x-0.5" : ""}
-      />
-      <rect
-        x="48"
-        y="30"
-        width="5"
-        height="13"
-        rx="2.5"
-        fill="#1D4ED8"
-        stroke="#60A5FA"
-        strokeWidth="1.2"
-        className={interactive ? "transition-transform duration-200 group-hover:translate-x-0.5" : ""}
-      />
-
-      {/* Assistant head shell */}
-      <rect
-        x="15.5"
-        y="22.5"
-        width="33"
-        height="27"
-        rx="11"
-        fill={`url(#${coreId})`}
-        stroke={`url(#${rimId})`}
-        strokeWidth="1.8"
-      />
-
-      {/* Dark glass visor */}
-      <rect
-        x="20"
-        y="28"
-        width="24"
-        height="14"
-        rx="6"
-        fill="#050912"
-        stroke="#1E3A8A"
-        strokeWidth="1.1"
-      />
-
-      {/* Friendly glowing AI assistant eyes */}
-      <g className={interactive ? "transition-transform duration-200 group-hover:scale-110" : ""} style={{ transformOrigin: "32px 34px" }}>
-        <rect
-          x="24.5"
-          y="32"
-          width="4.2"
-          height="5.2"
-          rx="2.1"
-          fill="#38BDF8"
-          className="kh-ai-blink"
+      {/* Symmetric abstract assistant resonance / voice waves */}
+      <g
+        className={`kh-ai-wave ${
+          interactive ? "transition-transform duration-200 group-hover:scale-105" : ""
+        }`}
+        style={{
+          transformOrigin: "32px 32px",
+          ...(thinking ? { animationDuration: "0.9s" } : {}),
+        }}
+      >
+        <path
+          d="M18.75 22.75 C14 28 14 36 18.75 41.25"
+          stroke="#38BDF8"
+          strokeOpacity="0.9"
+          strokeWidth="1.5"
+          strokeLinecap="round"
         />
-        <rect
-          x="35.3"
-          y="32"
-          width="4.2"
-          height="5.2"
-          rx="2.1"
-          fill="#38BDF8"
-          className="kh-ai-blink"
+        <path
+          d="M21.75 26 C18.5 29.5 18.5 34.5 21.75 38"
+          stroke="#34D399"
+          strokeOpacity="0.82"
+          strokeWidth="1.25"
+          strokeLinecap="round"
+        />
+        <path
+          d="M45.25 22.75 C50 28 50 36 45.25 41.25"
+          stroke="#38BDF8"
+          strokeOpacity="0.9"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M42.25 26 C45.5 29.5 45.5 34.5 42.25 38"
+          stroke="#34D399"
+          strokeOpacity="0.82"
+          strokeWidth="1.25"
+          strokeLinecap="round"
         />
       </g>
 
-      {/* Friendly assistant voice/smile wave bar */}
-      <path
-        d={thinking ? "M26.5 45.2 Q32 42.5 37.5 45.2" : "M27 44.5 Q32 47.4 37 44.5"}
-        stroke="#34D399"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        className={interactive ? "transition-all duration-200 group-hover:stroke-cyan-300" : ""}
-      />
-
-      {/* Academic mortarboard cap crown + emerald tassel */}
+      {/* Centerpiece: Abstract faceted 4-point neural prism */}
       <g
         className={
           interactive
-            ? "transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:-rotate-3"
+            ? "transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6"
             : ""
         }
-        style={{ transformOrigin: "32px 18px" }}
+        style={{ transformOrigin: "32px 32px" }}
       >
         <path
-          d="M32 9L50 16.5L32 23.5L14 16.5L32 9Z"
-          fill={`url(#${capId})`}
-          stroke="#93C5FD"
-          strokeWidth="1.3"
+          d="M32 16.75 L36 28 L47.25 32 L36 36 L32 47.25 L28 36 L16.75 32 L28 28 Z"
+          fill={`url(#${prismTopId})`}
+          stroke="#BAE6FD"
+          strokeOpacity="0.65"
+          strokeWidth="0.9"
           strokeLinejoin="round"
         />
         <path
-          d="M23 19.5V23.2C23 24.4 27 25.5 32 25.5C37 25.5 41 24.4 41 23.2V19.5"
-          fill="#0F172A"
-          stroke="#60A5FA"
-          strokeWidth="1.2"
-          strokeLinejoin="round"
+          d="M32 16.75 L36 28 L47.25 32 L36 36 L32 47.25 L32 32 Z"
+          fill={`url(#${prismSideId})`}
+          fillOpacity="0.45"
         />
-        {/* Cap button + hanging emerald tassel */}
-        <circle cx="32" cy="16.2" r="1.5" fill="#E0F2FE" />
         <path
-          d="M33.5 16.5L47.5 19.5V26.5"
-          stroke="#34D399"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          d="M32 26.25 L34.5 32 L32 37.75 L29.5 32 Z"
+          fill="#ECFDF5"
+          fillOpacity="0.94"
         />
-        <circle cx="47.5" cy="27.5" r="1.7" fill="#34D399" />
+        <circle cx="32" cy="32" r="1.4" fill="#34D399" />
       </g>
 
-      {/* AI 4-point neural spark accent */}
+      {/* Micro secondary neural spark */}
       <path
-        d="M53.5 8.5L54.7 11.8L58 13L54.7 14.2L53.5 17.5L52.3 14.2L49 13L52.3 11.8L53.5 8.5Z"
+        d="M49.25 12 L50 14 L52 14.75 L50 15.5 L49.25 17.5 L48.5 15.5 L46.5 14.75 L48.5 14 Z"
         fill="#38BDF8"
         className={interactive ? "transition-transform duration-300 group-hover:rotate-45 group-hover:scale-110" : ""}
-        style={{ transformOrigin: "53.5px 13px" }}
+        style={{ transformOrigin: "49.25px 14.75px" }}
       />
     </svg>
   );

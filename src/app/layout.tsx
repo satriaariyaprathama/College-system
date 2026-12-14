@@ -27,16 +27,16 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico?v=4" },
-      { url: "/icon.svg?v=4", type: "image/svg+xml" },
-      { url: "/icon-192.png?v=4", sizes: "192x192", type: "image/png" },
-      { url: "/icon-512.png?v=4", sizes: "512x512", type: "image/png" },
-      { url: "/icon-maskable-192.png?v=4", sizes: "192x192", type: "image/png" },
-      { url: "/icon-maskable-512.png?v=4", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico?v=5" },
+      { url: "/icon.svg?v=5", type: "image/svg+xml" },
+      { url: "/icon-192.png?v=5", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png?v=5", sizes: "512x512", type: "image/png" },
+      { url: "/icon-maskable-192.png?v=5", sizes: "192x192", type: "image/png" },
+      { url: "/icon-maskable-512.png?v=5", sizes: "512x512", type: "image/png" },
     ],
-    shortcut: ["/icon-192.png?v=4"],
+    shortcut: ["/icon-192.png?v=5"],
     apple: [
-      { url: "/apple-icon.png?v=4", sizes: "180x180", type: "image/png" },
+      { url: "/apple-icon.png?v=5", sizes: "180x180", type: "image/png" },
     ],
   },
 };

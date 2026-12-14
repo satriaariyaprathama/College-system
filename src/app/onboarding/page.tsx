@@ -21,7 +21,7 @@ import {
 function BrandLogo({ className = "h-8 w-8" }: { className?: string }) {
   return (
     <Image
-      src="/icon.svg?v=4"
+      src="/icon.svg?v=5"
       alt="Kuliah Hub"
       width={32}
       height={32}
