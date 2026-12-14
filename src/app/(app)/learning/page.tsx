@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { useUserPrefs } from "@/context/UserPrefsContext";
 import {
   Badge,
   Button,
@@ -15,12 +16,18 @@ import {
   Input,
   Modal,
   PageHeader,
+  SegmentedTabs,
   Select,
   Textarea,
   useToast,
 } from "@/components/ui";
 import { getCourseColor } from "@/lib/course-colors";
 import { getWibDateKey, getWibDayOfWeek, getWibMondayKey, getWibSundayKey } from "@/lib/date";
+import {
+  computeElapsedSeconds,
+  computeLoggableMinutes,
+  formatTimerClock,
+} from "@/lib/focus-timer";
 import {
   analyzeUnclearPoint,
   AiServiceError,
@@ -37,8 +44,12 @@ import {
   Flame,
   HelpCircle,
   Loader2,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
   Sparkles,
+  Timer,
   Trash2,
 } from "lucide-react";
 
@@ -55,6 +66,11 @@ const emptySessionForm = {
 function formatHours(minutes: number): string {
   const hrs = Math.round((minutes / 60) * 100) / 100;
   return Number.isInteger(hrs) ? `${hrs}.0` : hrs.toFixed(1);
+}
+
+/** Kept outside the component so React's purity lint allows wall-clock reads in handlers. */
+function currentEpochMs(): number {
+  return Date.now();
 }
 
 export default function StudyFlightDeckPage() {
@@ -76,12 +92,196 @@ export default function StudyFlightDeckPage() {
 
   // AI Study Copilot state
   const { lang } = useLanguage();
+  const { prefs } = useUserPrefs();
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotLoading, setCopilotLoading] = useState(false);
   const [copilotNote, setCopilotNote] = useState<LectureNote | null>(null);
   const [copilotCourseName, setCopilotCourseName] = useState("");
   const [copilotResult, setCopilotResult] = useState<StudyCopilotResult | null>(null);
   const [copilotError, setCopilotError] = useState<string | null>(null);
+
+  /* ---------------------- Live Focus Timer (Pomodoro) ---------------------- */
+  const [timerUserId, setTimerUserId] = useState("");
+  const [timerRestored, setTimerRestored] = useState(false);
+  const [timerCourseId, setTimerCourseId] = useState("");
+  const [timerNoteId, setTimerNoteId] = useState("");
+  const [timerMode, setTimerMode] = useState<"pomodoro" | "deep" | "free">("pomodoro");
+  const [timerTopic, setTimerTopic] = useState("");
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerStartedAtMs, setTimerStartedAtMs] = useState<number | null>(null);
+  const [timerAccumulatedSeconds, setTimerAccumulatedSeconds] = useState(0);
+  const [timerNow, setTimerNow] = useState(() => Date.now());
+  const [timerSaving, setTimerSaving] = useState(false);
+
+  const timerStorageKey = timerUserId ? `kh_focus_timer_${timerUserId}` : "";
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (cancelled) return;
+        const uid = data.user?.id ?? "";
+        setTimerUserId(uid);
+        if (uid) {
+          try {
+            const raw = window.localStorage.getItem(`kh_focus_timer_${uid}`);
+            if (raw) {
+              const parsed = JSON.parse(raw) as {
+                courseId?: string;
+                noteId?: string;
+                mode?: string;
+                topic?: string;
+                startedAtMs?: number | null;
+                accumulatedSeconds?: number;
+              };
+              if (typeof parsed.courseId === "string") setTimerCourseId(parsed.courseId);
+              if (typeof parsed.noteId === "string") setTimerNoteId(parsed.noteId);
+              if (parsed.mode === "pomodoro" || parsed.mode === "deep" || parsed.mode === "free") {
+                setTimerMode(parsed.mode);
+              }
+              if (typeof parsed.topic === "string") setTimerTopic(parsed.topic);
+              if (typeof parsed.accumulatedSeconds === "number" && parsed.accumulatedSeconds > 0) {
+                setTimerAccumulatedSeconds(Math.floor(parsed.accumulatedSeconds));
+              }
+              if (typeof parsed.startedAtMs === "number" && parsed.startedAtMs > 0) {
+                setTimerStartedAtMs(parsed.startedAtMs);
+                setTimerRunning(true);
+              }
+            }
+          } catch {
+            // Corrupt payload — start with a clean timer instead of crashing.
+          }
+        }
+        setTimerRestored(true);
+      })
+      .catch(() => {
+        if (!cancelled) setTimerRestored(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!timerRestored || !timerStorageKey) return;
+    try {
+      window.localStorage.setItem(
+        timerStorageKey,
+        JSON.stringify({
+          courseId: timerCourseId,
+          noteId: timerNoteId,
+          mode: timerMode,
+          topic: timerTopic,
+          startedAtMs: timerRunning ? timerStartedAtMs : null,
+          accumulatedSeconds: timerAccumulatedSeconds,
+        })
+      );
+    } catch {
+      // Ignore storage quota/permission failures; the timer still works in-memory.
+    }
+  }, [
+    timerRestored,
+    timerStorageKey,
+    timerCourseId,
+    timerNoteId,
+    timerMode,
+    timerTopic,
+    timerRunning,
+    timerStartedAtMs,
+    timerAccumulatedSeconds,
+  ]);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const intervalId = window.setInterval(() => setTimerNow(Date.now()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, [timerRunning]);
+
+  const timerTargetSeconds =
+    timerMode === "pomodoro" ? 25 * 60 : timerMode === "deep" ? 50 * 60 : 0;
+
+  const timerElapsedSeconds = computeElapsedSeconds(
+    timerRunning ? timerStartedAtMs : null,
+    timerAccumulatedSeconds,
+    timerNow
+  );
+
+  function startTimer() {
+    const now = currentEpochMs();
+    setTimerNow(now);
+    setTimerStartedAtMs(now);
+    setTimerRunning(true);
+  }
+
+  function pauseTimer() {
+    setTimerAccumulatedSeconds(timerElapsedSeconds);
+    setTimerStartedAtMs(null);
+    setTimerRunning(false);
+  }
+
+  function resetTimer() {
+    setTimerRunning(false);
+    setTimerStartedAtMs(null);
+    setTimerAccumulatedSeconds(0);
+  }
+
+  async function logTimerSession() {
+    // `timerNow` already ticks once per second while running, so it is fresh
+    // enough for a 30-second minimum without an impure call during render.
+    const elapsed = computeElapsedSeconds(
+      timerRunning ? timerStartedAtMs : null,
+      timerAccumulatedSeconds,
+      timerNow
+    );
+    const minutes = computeLoggableMinutes(elapsed);
+    if (!timerCourseId) {
+      toast.error(t.learning.timerSelectCourseFirst);
+      return;
+    }
+    if (minutes <= 0) {
+      toast.error(t.learning.timerTooShort);
+      return;
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      toast.error(t.common.sessionExpired);
+      return;
+    }
+
+    setTimerSaving(true);
+    const linkedNote = timerNotesForCourse.find((n) => n.id === timerNoteId) ?? null;
+    const { error } = await supabase.from("course_study_sessions").insert({
+      user_id: user.id,
+      course_id: timerCourseId,
+      lecture_note_id: linkedNote?.id ?? null,
+      study_date: getWibDateKey(),
+      duration_minutes: Math.min(960, Math.max(1, minutes)),
+      topic_covered:
+        timerTopic.trim() ||
+        (linkedNote?.topic ? `${t.learning.studyTopicPrefix} ${linkedNote.topic}` : t.learning.timerTitle),
+      notes: linkedNote?.unclear_points
+        ? `${t.learning.clarifyFocusPrefix} ${linkedNote.unclear_points}`
+        : null,
+      is_unclear_resolved: Boolean(linkedNote),
+      source: "manual",
+    });
+    setTimerSaving(false);
+
+    if (error) {
+      toast.error(`${t.learning.timerLogErr}: ${error.message}`);
+      return;
+    }
+
+    toast.success(t.learning.timerLoggedToast(minutes));
+    setTimerNoteId("");
+    resetTimer();
+    loadStudyDeck();
+  }
 
   async function handleAnalyzeWithAi(note: LectureNote, courseName: string) {
     if (!note.unclear_points?.trim()) return;
@@ -97,6 +297,8 @@ export default function StudyFlightDeckPage() {
         topic: note.topic,
         unclearPoints: note.unclear_points,
         lang,
+        program: prefs.program,
+        university: prefs.university,
       });
       setCopilotResult(res);
     } catch (err) {
@@ -204,6 +406,10 @@ export default function StudyFlightDeckPage() {
       (n) => Boolean(n.unclear_points?.trim()) && !resolvedNoteIds.has(n.id)
     );
   }, [notes, resolvedNoteIds]);
+
+  const timerNotesForCourse = timerCourseId
+    ? unresolvedNotes.filter((n) => n.course_id === timerCourseId)
+    : [];
 
   const quotaSummary = useMemo(() => {
     const totalTargetMinutes = courses.reduce(
@@ -472,6 +678,215 @@ export default function StudyFlightDeckPage() {
         </div>
       </Card>
 
+      {/* LIVE FOCUS TIMER / POMODORO COCKPIT */}
+      <Card className="!p-4 sm:!p-5 space-y-3.5 border-slate-800">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-2.5">
+          <div className="flex items-start gap-2 min-w-0">
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                timerRunning
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
+                  : "border-blue-500/30 bg-blue-500/15 text-blue-400"
+              }`}
+            >
+              <Timer size={17} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-100">
+                {t.learning.timerTitle}
+              </h3>
+              <p className="text-[11px] text-slate-400 leading-snug">
+                {t.learning.timerSubtitle}
+              </p>
+            </div>
+          </div>
+          <Badge
+            color={timerRunning ? "emerald" : timerAccumulatedSeconds > 0 ? "amber" : "zinc"}
+            className="self-start sm:self-center shrink-0"
+          >
+            {timerRunning
+              ? t.learning.timerStatusRunning
+              : timerAccumulatedSeconds > 0
+              ? t.learning.timerStatusPaused
+              : t.learning.timerStatusIdle}
+          </Badge>
+        </div>
+
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3.5">
+          <div
+            className={`relative flex flex-col items-center justify-center rounded-xl border bg-[#0B1120] px-4 py-3 shrink-0 lg:w-56 transition-all duration-500 ease-out ${
+              timerRunning
+                ? "border-blue-500/50 shadow-[0_0_22px_-4px_rgba(59,130,246,0.45)]"
+                : "border-slate-800"
+            }`}
+          >
+            {timerRunning && (
+              <span className="kh-beacon absolute right-2.5 top-2.5 flex h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(56,189,248,0.95)]" />
+            )}
+            <span className="flex items-center gap-2">
+              {timerRunning && (
+                <span className="kh-beacon h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+              )}
+              <span
+                className={`font-mono tabular-nums font-black text-3xl sm:text-4xl tracking-tight ${
+                  timerRunning ? "text-emerald-300" : "text-slate-100"
+                }`}
+              >
+                {formatTimerClock(timerElapsedSeconds)}
+              </span>
+            </span>
+            {timerTargetSeconds > 0 ? (
+              <span
+                className={`mt-1 text-[10px] font-mono tabular-nums ${
+                  timerElapsedSeconds >= timerTargetSeconds
+                    ? "text-emerald-400 font-bold"
+                    : "text-slate-400"
+                }`}
+              >
+                {timerElapsedSeconds >= timerTargetSeconds
+                  ? t.learning.timerTargetReached
+                  : `${t.learning.timerRemainingLabel} ${formatTimerClock(
+                      timerTargetSeconds - timerElapsedSeconds
+                    )}`}
+              </span>
+            ) : (
+              <span className="mt-1 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                {t.learning.timerElapsedHint}
+              </span>
+            )}
+            {timerTargetSeconds > 0 && (
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ease-out ${
+                    timerElapsedSeconds >= timerTargetSeconds
+                      ? "bg-emerald-500"
+                      : "bg-gradient-to-r from-blue-500 to-cyan-400"
+                  }`}
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round((timerElapsedSeconds / timerTargetSeconds) * 100)
+                    )}%`,
+                  }}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="grid flex-1 grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                {t.learning.timerModeLabel}
+              </span>
+              <SegmentedTabs
+                value={timerMode}
+                onChange={setTimerMode}
+                size="sm"
+                className="inline-flex flex-wrap gap-1"
+                options={[
+                  { id: "pomodoro", label: t.learning.timerModePomodoro },
+                  { id: "deep", label: t.learning.timerModeDeep },
+                  { id: "free", label: t.learning.timerModeFree },
+                ]}
+              />
+            </div>
+
+            <Field label={t.learning.timerSelectCourse}>
+              <Select
+                value={timerCourseId}
+                onChange={(event) => {
+                  setTimerCourseId(event.target.value);
+                  setTimerNoteId("");
+                }}
+                className="!py-1.5 !text-xs"
+              >
+                <option value="">{t.learning.selectCoursePlaceholder}</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code ? `[${c.code}] ` : ""}
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t.learning.timerNoteLabel}>
+              <Select
+                value={timerNoteId}
+                onChange={(event) => setTimerNoteId(event.target.value)}
+                disabled={timerNotesForCourse.length === 0}
+                className="!py-1.5 !text-xs"
+              >
+                <option value="">{t.learning.timerNoNote}</option>
+                {timerNotesForCourse.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {t.learning.meetingPrefix(n.meeting_number ?? "?")}:{" "}
+                    {(n.unclear_points ?? "").slice(0, 50)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label={t.learning.fieldTopicCovered}>
+                <Input
+                  value={timerTopic}
+                  onChange={(event) => setTimerTopic(event.target.value)}
+                  placeholder={t.learning.timerTopicPlaceholder}
+                  className="!py-1.5 !text-xs"
+                />
+              </Field>
+            </div>
+
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-end gap-2">
+              {timerRunning ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={pauseTimer}
+                  className="!text-xs"
+                >
+                  <Pause size={13} /> {t.learning.timerPauseBtn}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={startTimer}
+                  disabled={courses.length === 0}
+                  className="!text-xs"
+                >
+                  <Play size={13} />{" "}
+                  {timerAccumulatedSeconds > 0
+                    ? t.learning.timerResumeBtn
+                    : t.learning.timerStartBtn}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={resetTimer}
+                disabled={!timerRunning && timerAccumulatedSeconds === 0}
+                className="!text-xs"
+              >
+                <RotateCcw size={13} /> {t.learning.timerResetBtn}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={logTimerSession}
+                disabled={timerSaving || timerElapsedSeconds < 30}
+                className="!text-xs"
+              >
+                {timerSaving ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <CheckCircle2 size={13} />
+                )}{" "}
+                {t.learning.timerFinishBtn}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Card>
+
       {/* WEEKEND DEFICIT RADAR */}
       {!loading && deficitCourses.length > 0 && (
         <div
@@ -601,7 +1016,7 @@ export default function StudyFlightDeckPage() {
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
                         <div
-                          className={`h-full rounded-full transition-all duration-500 ${
+                          className={`h-full rounded-full transition-all duration-500 ease-out ${
                             isMet
                               ? "bg-gradient-to-r from-emerald-500 to-teal-300"
                               : "bg-gradient-to-r from-blue-600 to-cyan-400"
@@ -640,7 +1055,7 @@ export default function StudyFlightDeckPage() {
 
                   <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <HelpCircle size={12} className={courseDoubts > 0 ? "text-amber-400" : "text-slate-500"} />
+                      <HelpCircle size={12} className={courseDoubts > 0 ? "text-amber-400" : "text-slate-400"} />
                       {courseDoubts > 0
                         ? t.learning.unresolvedCountText(courseDoubts)
                         : t.learning.noUnresolvedText}

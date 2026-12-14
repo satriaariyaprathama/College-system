@@ -155,6 +155,24 @@ export interface I18nDictionary {
     toastDpaUpdateErr: string;
     toastDpaSaveErr: string;
     toastDpaUpdated: string;
+    addToTasksBtn: string;
+    strategyTaskSavedBadge: string;
+    attendanceQuickAdjust: string;
+    quickAbsentMinusAria: string;
+    quickAbsentPlusAria: string;
+    evidenceActionAttendance: string;
+    evidenceActionStudy: string;
+    evidenceActionTasks: string;
+    dpaEditBtn: string;
+    dpaDateLabel: string;
+    dpaNotesLabel: string;
+    dpaNotesPlaceholder: string;
+    dpaSaveBtn: string;
+    toastStrategyTaskAdded: string;
+    toastStrategyTaskErr: string;
+    toastAbsentErr: string;
+    toastDpaDetailsSaved: string;
+    toastDpaDetailsErr: string;
   };
   learning: {
     pageTitle: string;
@@ -237,6 +255,31 @@ export interface I18nDictionary {
     toastTargetUpdated: (hours: number) => string;
     toastDeleteErr: string;
     toastSessionDeleted: string;
+    timerTitle: string;
+    timerSubtitle: string;
+    timerStatusIdle: string;
+    timerStatusRunning: string;
+    timerStatusPaused: string;
+    timerSelectCourse: string;
+    timerNoteLabel: string;
+    timerNoNote: string;
+    timerModeLabel: string;
+    timerModePomodoro: string;
+    timerModeDeep: string;
+    timerModeFree: string;
+    timerRemainingLabel: string;
+    timerTargetReached: string;
+    timerSelectCourseFirst: string;
+    timerTopicPlaceholder: string;
+    timerStartBtn: string;
+    timerPauseBtn: string;
+    timerResumeBtn: string;
+    timerFinishBtn: string;
+    timerResetBtn: string;
+    timerTooShort: string;
+    timerLoggedToast: (minutes: number) => string;
+    timerLogErr: string;
+    timerElapsedHint: string;
   };
   academics: {
     loadingPage: string;
@@ -269,6 +312,15 @@ export interface I18nDictionary {
     absentSummary: (absent: number, max: number, total: number) => string;
     presentPct: (pct: number) => string;
     quickAbsentCounter: string;
+    viewCardDeck: string;
+    viewTimetable: string;
+    conflictCountBadge: (count: number) => string;
+    conflictBannerTitle: string;
+    conflictBannerDesc: (count: number) => string;
+    conflictBadge: string;
+    timetableEmptyDay: string;
+    meetingDotsLabel: string;
+    meetingDotsHint: string;
     modalEditTitle: string;
     modalCreateTitle: string;
     fieldCourseName: string;
@@ -317,6 +369,9 @@ export interface I18nDictionary {
       unclearResolvedLabel: string;
       unclearLabel: string;
       resolveInStudyDeck: string;
+      clarifyBtn: string;
+      clarifyLoading: string;
+      clarifyContinueBtn: string;
       noDate: string;
       materialSlide: string;
       modalEditTitle: string;
@@ -398,6 +453,16 @@ export interface I18nDictionary {
     cycleSubmission: string;
     advanceBtn: string;
     emptyColumn: string;
+    quickCapturePlaceholder: string;
+    quickAddBtn: string;
+    aiParseBtn: string;
+    quickAddEmptyToast: string;
+    quickAddErr: string;
+    quickAddedToast: string;
+    kanbanDndHint: string;
+    selectedAgendaTitle: string;
+    selectedAgendaEmpty: string;
+    addTaskOnDateBtn: string;
     prevMonthAria: string;
     nextMonthAria: string;
     moreTasks: (count: number) => string;
@@ -486,6 +551,54 @@ export interface I18nDictionary {
     createAccountBtn: string;
     signupNotice: string;
     footer: string;
+    switchToSignupPrefix: string;
+    switchToSignup: string;
+  };
+  signupPage: {
+    subtitle: string;
+    switchToLoginPrefix: string;
+    switchToLogin: string;
+    emailConfirmNotice: string;
+  };
+  onboarding: {
+    subtitle: string;
+    title: string;
+    description: string;
+    switchAccountBtn: string;
+    profileSectionTitle: string;
+    profileSectionDesc: string;
+    fullNameLabel: string;
+    fullNamePlaceholder: string;
+    universityLabel: string;
+    universityPlaceholder: string;
+    programLabel: string;
+    programPlaceholder: string;
+    targetSksLabel: string;
+    targetSksHint: string;
+    semesterSectionTitle: string;
+    semesterSectionDesc: string;
+    academicYearLabel: string;
+    academicYearPlaceholder: string;
+    semesterNumberLabel: string;
+    semesterNumberPlaceholder: string;
+    semesterLabelLabel: string;
+    semesterLabelPlaceholder: string;
+    startDateLabel: string;
+    endDateLabel: string;
+    optionalSuffix: string;
+    submitBtn: string;
+    submittingBtn: string;
+    errNoSession: string;
+    errProfileSave: string;
+    errSemesterInsert: string;
+    errFullNameRequired: string;
+    errTargetSksInvalid: string;
+    errAcademicYearRequired: string;
+    errSemesterNumberInvalid: string;
+    errDateInvalid: string;
+    errEndDateBeforeStart: string;
+    errUnknown: string;
+    footer: string;
   };
   projects: {
     loadingPage: string;
@@ -512,6 +625,14 @@ export interface I18nDictionary {
     addUpdateBtn: string;
     emptyUpdates: string;
     deleteUpdateTitle: string;
+    workbenchHint: string;
+    quickTaskPlaceholder: string;
+    quickTaskAddBtn: string;
+    quickTaskAddedToast: string;
+    quickTaskErr: string;
+    taskToggleErr: string;
+    taskToggleDoneTitle: string;
+    taskToggleOpenTitle: string;
     modalEditTitle: string;
     modalCreateTitle: string;
     fieldName: string;
@@ -554,6 +675,13 @@ export interface I18nDictionary {
       badgeDraft: string;
       statusPrefix: string;
       openLink: string;
+      viewCaseStudy: string;
+      caseStudyTitle: string;
+      milestonesTitle: string;
+      noMilestones: string;
+      copyMarkdownBtn: string;
+      copiedToast: string;
+      copyErrToast: string;
     };
   };
   review: {
@@ -611,6 +739,14 @@ export interface I18nDictionary {
       fieldImprove: string;
       improvePlaceholder: string;
       saveReviewBtn: string;
+      prevWeekBtn: string;
+      nextWeekBtn: string;
+      pullTelemetryBtn: string;
+      telemetryBusy: string;
+      telemetryNoData: string;
+      telemetryFilled: string;
+      telemetryPullErr: string;
+      telemetryOverwriteConfirm: string;
       toastLoadErr: string;
       toastSavePlanErr: string;
       toastPlanSaved: string;
@@ -669,6 +805,14 @@ export interface I18nDictionary {
       fieldNextFocus: string;
       nextFocusPlaceholder: string;
       saveReviewBtn: string;
+      prevMonthBtn: string;
+      nextMonthBtn: string;
+      pullTelemetryBtn: string;
+      telemetryBusy: string;
+      telemetryNoData: string;
+      telemetryFilled: string;
+      telemetryPullErr: string;
+      telemetryOverwriteConfirm: string;
       toastSavePlanErr: string;
       toastPlanSaved: string;
       toastSaveReviewErr: string;
@@ -767,11 +911,71 @@ export interface I18nDictionary {
       toastReviewSaved: string;
       toastSimSaved: string;
       toastSimSaveErr: string;
+      canvasDraftAiBtn: string;
+      canvasDraftingBtn: string;
+      canvasZoomIn: string;
+      canvasZoomOut: string;
+      canvasResetLayout: string;
+      canvasFitView: string;
+      canvasResetZoomHint: string;
+      canvasToggleSizeAria: string;
+      canvasResizeHandleAria: string;
+      canvasDragHint: string;
+      canvasSaveBtn: string;
+      canvasSavedBadge: string;
+      canvasUnsavedBadge: string;
+      canvasSavedToast: string;
+      canvasSaveErrToast: string;
+      canvasAiDraftToast: string;
+      canvasAiErrToast: string;
+      canvasAddItem: string;
+      canvasItemPlaceholder: string;
+      canvasRemoveItemAria: string;
+      canvasEditHint: string;
+      canvasLiveCourses: (courses: number, sks: number) => string;
+      canvasLiveProjects: (count: number) => string;
+      canvasLiveTasks: (count: number) => string;
+      canvasLiveQuota: (logged: string, target: string) => string;
+      canvasNoSemesterHint: string;
+      canvasCoreFocusLabel: string;
+      canvasCoreFocusPlaceholder: string;
+      simSelectHint: string;
+      simInspectorTitle: (smt: number) => string;
+      simSksLabel: string;
+      simTargetIpsLabel: string;
+      simWorkloadLabel: string;
+      simPresetsLabel: string;
+      simPresetBalanced: string;
+      simPresetFastTrack: string;
+      simPresetReset: string;
+      simCourseGradesTitle: string;
+      simCourseGradesDesc: string;
+      simCourseGradesEmpty: string;
+      simGradeLabel: string;
+      simIpsResult: (gpa: string) => string;
+      simApplyToSemesterBtn: string;
+      simApplyToast: string;
+      simSaveBtn: string;
+      simSavingBtn: string;
+      simSavedToast: string;
+      simSaveErrToast: string;
+      simUnsavedBadge: string;
+      simSavedBadge: string;
+      simTrajectoryTitle: string;
+      simTrajectoryDesc: string;
+      simIpsLegend: string;
+      simIpkLegend: string;
+      simSksProgressLabel: (total: number, goal: number) => string;
+      simProjectedIpk: (ipk: string) => string;
     };
     calendar: {
       prevMonthAria: string;
       nextMonthAria: string;
       academicMilestoneLegend: string;
+      selectedAgendaTitle: string;
+      selectedAgendaEmpty: string;
+      addMilestoneOnDateBtn: string;
+      eventsOnDate: (count: number) => string;
       dpaTitle: string;
       dpaDesc: string;
       dpaProgress: (done: number) => string;
@@ -871,6 +1075,49 @@ export interface I18nDictionary {
       checklistTitle: string;
       applyToSessionBtn: string;
       poweredBy: (provider: string, model: string) => string;
+      drawerTitle: string;
+      drawerSubtitle: string;
+      openDrawerBtn: string;
+      shortcutHint: string;
+      closeDrawerAria: string;
+      clearChatBtn: string;
+      starterScheduleChip: string;
+      starterTaskChip: string;
+      starterPrioritiesChip: string;
+      starterClarifyChip: string;
+      inputPlaceholder: string;
+      sendBtn: string;
+      thinkingText: string;
+      emptyStateTitle: string;
+      emptyStateDesc: string;
+      noKeyDrawerHint: string;
+      contextLoading: string;
+      contextCourses: (count: number) => string;
+      contextTasks: (count: number) => string;
+      contextFocusMinutes: (minutes: number) => string;
+      cardTaskTitle: string;
+      cardScheduleTitle: string;
+      cardSprintTitle: string;
+      cardNoteTitle: string;
+      fieldTitle: string;
+      fieldCourse: string;
+      fieldPriority: string;
+      fieldDueDate: string;
+      fieldDescription: string;
+      noCourseOption: string;
+      saveTaskBtn: string;
+      savedTaskBadge: string;
+      taskSavedToast: string;
+      taskSaveErr: string;
+      sprintLogBtn: string;
+      sprintSavedToast: string;
+      sprintSaveErr: string;
+      sprintOpenLearningBtn: string;
+      attendanceRiskLabel: string;
+      attendanceSafeLabel: string;
+      attendanceAlert: (absent: number, max: number) => string;
+      followUpsLabel: string;
+      poweredByShort: (provider: string, model: string) => string;
     };
     parser: {
       sectionTitle: string;
@@ -1053,7 +1300,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       coursesUnit: "Matkul",
       scheduledInCatalog: "Terjadwal di katalog kuliah",
       zeroCourses: "0 Matkul",
-      registerCourseLink: "+ Daftar",
+      registerCourseLink: "Daftar",
       weeklyStudyLabel: "Belajar Mandiri Minggu Ini",
       studyTargetUnit: (target) => `/ ${target} Jam`,
       notesToStudyDeck: (count) => `${count} catatan kuliah · Buka Study Deck →`,
@@ -1070,6 +1317,24 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       toastDpaUpdateErr: "Gagal memperbarui bimbingan DPA",
       toastDpaSaveErr: "Gagal menyimpan milestone DPA",
       toastDpaUpdated: "Status bimbingan DPA diperbarui.",
+      addToTasksBtn: "Jadikan Tugas",
+      strategyTaskSavedBadge: "Tersimpan",
+      attendanceQuickAdjust: "Sesuaikan absen cepat:",
+      quickAbsentMinusAria: "Kurangi jumlah absen",
+      quickAbsentPlusAria: "Tambah jumlah absen",
+      evidenceActionAttendance: "Kelola Presensi",
+      evidenceActionStudy: "Buka Study Deck",
+      evidenceActionTasks: "Lihat Tugas Kritis",
+      dpaEditBtn: "Ubah detail sesi DPA",
+      dpaDateLabel: "Tanggal Bimbingan",
+      dpaNotesLabel: "Catatan Bimbingan",
+      dpaNotesPlaceholder: "Hasil konsultasi / arahan dosen pembimbing...",
+      dpaSaveBtn: "Simpan",
+      toastStrategyTaskAdded: "Prioritas AI berhasil ditambahkan ke Tugas Kuliah.",
+      toastStrategyTaskErr: "Gagal menambahkan tugas dari AI",
+      toastAbsentErr: "Gagal memperbarui presensi",
+      toastDpaDetailsSaved: "Detail sesi bimbingan DPA diperbarui.",
+      toastDpaDetailsErr: "Gagal memperbarui detail sesi DPA",
     },
     learning: {
       pageTitle: "Study Deck — Belajar Mandiri",
@@ -1169,6 +1434,33 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         `Target belajar mingguan diperbarui menjadi ${hours} jam/minggu.`,
       toastDeleteErr: "Gagal menghapus sesi",
       toastSessionDeleted: "Sesi belajar dihapus.",
+      timerTitle: "Focus Timer Cockpit",
+      timerSubtitle:
+        "Timer Pomodoro berjalan langsung — durasi terhitung otomatis dan bisa langsung disimpan ke riwayat belajar.",
+      timerStatusIdle: "Siap",
+      timerStatusRunning: "Berjalan",
+      timerStatusPaused: "Jeda",
+      timerSelectCourse: "Matkul Fokus",
+      timerNoteLabel: "Materi Belum Paham (Opsional)",
+      timerNoNote: "Tidak ditautkan",
+      timerModeLabel: "Mode:",
+      timerModePomodoro: "Pomodoro 25m",
+      timerModeDeep: "Deep Study 50m",
+      timerModeFree: "Stopwatch Bebas",
+      timerRemainingLabel: "Sisa",
+      timerTargetReached: "Target tercapai!",
+      timerSelectCourseFirst: "Pilih mata kuliah fokus terlebih dahulu.",
+      timerTopicPlaceholder: "Topik yang sedang didalami (opsional)",
+      timerStartBtn: "Mulai",
+      timerPauseBtn: "Jeda",
+      timerResumeBtn: "Lanjutkan",
+      timerFinishBtn: "Selesaikan & Simpan",
+      timerResetBtn: "Reset",
+      timerTooShort: "Sesi terlalu singkat (minimal 30 detik) untuk disimpan.",
+      timerLoggedToast: (minutes) =>
+        `Sesi fokus ${minutes} menit tersimpan ke riwayat belajar.`,
+      timerLogErr: "Gagal menyimpan sesi fokus",
+      timerElapsedHint: "Waktu terhitung otomatis selama timer berjalan.",
     },
     academics: {
       loadingPage: "Memuat Katalog Akademik...",
@@ -1206,6 +1498,16 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         `Absen: ${absent} / ${max} maks (${total}x)`,
       presentPct: (pct) => `${pct}% Hadir`,
       quickAbsentCounter: "Penghitung Absen Cepat:",
+      viewCardDeck: "Kartu Matkul",
+      viewTimetable: "Matriks Jadwal",
+      conflictCountBadge: (count) => `${count} jadwal bentrok`,
+      conflictBannerTitle: "Peringatan Bentrok Jadwal",
+      conflictBannerDesc: (count) =>
+        `${count} mata kuliah memiliki jam yang bertabrakan pada hari yang sama. Tinjau kembali jadwal di bawah.`,
+      conflictBadge: "Bentrok",
+      timetableEmptyDay: "Tidak ada jadwal",
+      meetingDotsLabel: "Penanda Pertemuan",
+      meetingDotsHint: "Klik titik ke-N untuk mengatur absen",
       modalEditTitle: "Ubah Mata Kuliah",
       modalCreateTitle: "Daftarkan Mata Kuliah Baru",
       fieldCourseName: "Nama Mata Kuliah",
@@ -1258,6 +1560,9 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         unclearResolvedLabel: "Poin Belum Tuntas (Tuntas)",
         unclearLabel: "Materi Belum Paham:",
         resolveInStudyDeck: "Selesaikan di Study Deck →",
+        clarifyBtn: "Bedah dengan AI",
+        clarifyLoading: "Menyiapkan penjelasan konsep...",
+        clarifyContinueBtn: "Lanjut Log Sesi di Study Deck",
         noDate: "Tanpa tanggal",
         materialSlide: "Materi / Slide",
         modalEditTitle: "Ubah Catatan Kuliah",
@@ -1341,6 +1646,17 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       cycleSubmission: "Ubah Status LMS",
       advanceBtn: "Lanjutkan →",
       emptyColumn: "Kosong",
+      quickCapturePlaceholder: "Tempel pengumuman tugas atau tulis judul singkat...",
+      quickAddBtn: "Tambah Cepat",
+      aiParseBtn: "AI Parse",
+      quickAddEmptyToast: "Tulis judul tugas terlebih dahulu.",
+      quickAddErr: "Gagal menambah tugas cepat",
+      quickAddedToast: "Tugas cepat ditambahkan ke Inbox.",
+      kanbanDndHint:
+        "Seret kartu antar kolom di desktop; tombol aksi tetap tersedia di mobile.",
+      selectedAgendaTitle: "Agenda Tanggal Terpilih",
+      selectedAgendaEmpty: "Tidak ada tugas pada tanggal ini.",
+      addTaskOnDateBtn: "Tambah Tugas di Tanggal Ini",
       prevMonthAria: "Bulan Sebelumnya",
       nextMonthAria: "Bulan Berikutnya",
       moreTasks: (count) => `+${count} lainnya`,
@@ -1429,6 +1745,54 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       createAccountBtn: "Buat Akun",
       signupNotice: "Akun berhasil dibuat. Silakan cek email untuk verifikasi, lalu masuk.",
       footer: "Pusat kendali akademik & sistem manajemen perkuliahan personal.",
+      switchToSignupPrefix: "Belum punya akun? ",
+      switchToSignup: "Daftar sekarang",
+    },
+    signupPage: {
+      subtitle: "Buat Akun Baru",
+      switchToLoginPrefix: "Sudah punya akun? ",
+      switchToLogin: "Masuk",
+      emailConfirmNotice: "Akun berhasil dibuat. Silakan cek email untuk verifikasi, lalu lanjutkan ke kalibrasi onboarding.",
+    },
+    onboarding: {
+      subtitle: "Pusat Kendali Akademik Mahasiswa",
+      title: "Kalibrasi Flight Deck",
+      description: "Atur profil akademik dan semester aktif pertama Anda sebelum masuk ke pusat kendali.",
+      switchAccountBtn: "Keluar / Ganti Akun",
+      profileSectionTitle: "Profil Akademik",
+      profileSectionDesc: "Identitas dan target kelulusan yang memandu seluruh telemetri.",
+      fullNameLabel: "Nama Lengkap",
+      fullNamePlaceholder: "mis. Budi Santoso",
+      universityLabel: "Perguruan Tinggi / Universitas",
+      universityPlaceholder: "mis. Universitas Indonesia",
+      programLabel: "Program Studi",
+      programPlaceholder: "mis. Teknik Informatika",
+      targetSksLabel: "Target SKS Lulus",
+      targetSksHint: "20–300 SKS. Default 144 untuk program sarjana.",
+      semesterSectionTitle: "Semester Aktif Pertama",
+      semesterSectionDesc: "Semester ini menjadi titik awal pelacakan mata kuliah, tugas, dan telemetri.",
+      academicYearLabel: "Tahun Akademik",
+      academicYearPlaceholder: "mis. 2026/2027",
+      semesterNumberLabel: "Semester Ke-",
+      semesterNumberPlaceholder: "mis. 1",
+      semesterLabelLabel: "Label Semester (opsional)",
+      semesterLabelPlaceholder: "mis. Ganjil / Semester 1",
+      startDateLabel: "Tanggal Mulai",
+      endDateLabel: "Tanggal Selesai",
+      optionalSuffix: "(opsional)",
+      submitBtn: "Selesaikan Kalibrasi",
+      submittingBtn: "Menyimpan...",
+      errNoSession: "Sesi tidak ditemukan. Silakan masuk kembali.",
+      errProfileSave: "Gagal menyimpan profil",
+      errSemesterInsert: "Gagal membuat semester pertama",
+      errFullNameRequired: "Nama lengkap wajib diisi.",
+      errTargetSksInvalid: "Target SKS harus bilangan bulat antara 20 dan 300.",
+      errAcademicYearRequired: "Tahun akademik wajib diisi.",
+      errSemesterNumberInvalid: "Semester ke- harus bilangan bulat antara 1 dan 14.",
+      errDateInvalid: "Format tanggal tidak valid.",
+      errEndDateBeforeStart: "Tanggal selesai tidak boleh sebelum tanggal mulai.",
+      errUnknown: "Terjadi kesalahan. Coba lagi.",
+      footer: "Pusat kendali akademik & sistem manajemen perkuliahan personal.",
     },
     projects: {
       loadingPage: "Memuat Proyek...",
@@ -1461,6 +1825,15 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       addUpdateBtn: "Tambah Log",
       emptyUpdates: "Belum ada catatan perkembangan proyek.",
       deleteUpdateTitle: "Hapus log",
+      workbenchHint:
+        "Workspace taktis: ubah status, kelola tugas terkait, dan catat milestone tanpa menutup panel.",
+      quickTaskPlaceholder: "Tambah tugas proyek (judul singkat)...",
+      quickTaskAddBtn: "Tambah",
+      quickTaskAddedToast: "Tugas proyek ditambahkan.",
+      quickTaskErr: "Gagal menambah tugas proyek",
+      taskToggleErr: "Gagal mengubah status tugas",
+      taskToggleDoneTitle: "Tandai selesai",
+      taskToggleOpenTitle: "Buka kembali tugas",
       modalEditTitle: "Ubah Proyek",
       modalCreateTitle: "Proyek Baru",
       fieldName: "Nama Proyek",
@@ -1503,6 +1876,13 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         badgeDraft: "Draf Portofolio",
         statusPrefix: "Status:",
         openLink: "Buka Tautan",
+        viewCaseStudy: "Lihat Studi Kasus",
+        caseStudyTitle: "Pratinjau Studi Kasus Portofolio",
+        milestonesTitle: "Log Milestone",
+        noMilestones: "Belum ada milestone tercatat untuk proyek ini.",
+        copyMarkdownBtn: "Salin Ringkasan Markdown",
+        copiedToast: "Ringkasan Markdown disalin ke clipboard.",
+        copyErrToast: "Gagal menyalin Markdown",
       },
     },
     review: {
@@ -1523,7 +1903,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         editPlanBtn: "Ubah Rencana",
         planEmptyTitle: "Belum ada rencana strategis untuk minggu ini",
         planEmptyDesc: "Tetapkan sasaran dan prioritas utama di awal pekan untuk mengarahkan fokus belajar Anda.",
-        setTargetsBtn: "+ Atur Target Mingguan",
+        setTargetsBtn: "Atur Target Mingguan",
         topPrioritiesTitle: "3 Prioritas Strategis Utama",
         keyAssignmentsTitle: "Tugas & Tenggat Utama:",
         deadlinePrefix: "Tenggat:",
@@ -1533,7 +1913,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         editReviewBtn: "Ubah Evaluasi",
         reviewEmptyTitle: "Belum ada evaluasi mingguan tercatat",
         reviewEmptyDesc: "Bandingkan hasil nyata dengan target di sebelah kiri untuk refleksi yang objektif.",
-        logReviewShortBtn: "+ Catat Evaluasi Mingguan",
+        logReviewShortBtn: "Catat Evaluasi Mingguan",
         winsTitle: "Capaian & Keberhasilan Pekan Ini",
         blockersTitle: "Hambatan & Materi Belum Paham",
         pendingPrefix: "Tertunda:",
@@ -1560,6 +1940,15 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         fieldImprove: "Komitmen Perbaikan untuk Minggu Depan",
         improvePlaceholder: "Kebiasaan yang perlu diperbaiki: hindari begadang, mulai kerjakan tugas sejak Senin...",
         saveReviewBtn: "Simpan Evaluasi Mingguan",
+        prevWeekBtn: "← Minggu Lalu",
+        nextWeekBtn: "Minggu Depan →",
+        pullTelemetryBtn: "Tarik Telemetri Periode Ini",
+        telemetryBusy: "Menarik telemetri...",
+        telemetryNoData: "Belum ada data aktual pada periode ini.",
+        telemetryFilled: "Telemetri periode ini berhasil ditarik ke form.",
+        telemetryPullErr: "Gagal menarik telemetri",
+        telemetryOverwriteConfirm:
+          "Sebagian field sudah berisi. Ganti dengan telemetri periode ini?",
         toastLoadErr: "Gagal memuat Evaluasi Mingguan",
         toastSavePlanErr: "Gagal menyimpan Rencana Mingguan",
         toastPlanSaved: "Rencana Mingguan tersimpan.",
@@ -1581,7 +1970,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         editPlanBtn: "Ubah Rencana",
         planEmptyTitle: (month) => `Belum ada sasaran strategis untuk ${month}`,
         planEmptyDesc: "Tetapkan fokus utama, target perkuliahan, dan capaian proyek untuk bulan ini.",
-        formulatePlanBtn: "+ Susun Rencana Bulanan",
+        formulatePlanBtn: "Susun Rencana Bulanan",
         primaryFocusTitle: "Fokus Utama Bulan Ini",
         academicGoalsTitle: "Target Akademik & Perkuliahan",
         projectGoalsTitle: "Capaian Proyek & Keahlian",
@@ -1591,7 +1980,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         editReviewBtn: "Ubah Evaluasi",
         reviewEmptyTitle: (month) => `Belum ada evaluasi tercatat untuk ${month}`,
         reviewEmptyDesc: "Bandingkan pencapaian nyata dengan sasaran strategis di sebelah kiri.",
-        logReviewShortBtn: "+ Catat Evaluasi Bulanan",
+        logReviewShortBtn: "Catat Evaluasi Bulanan",
         accomplishmentsTitle: "Capaian Akademik & Belajar Mandiri",
         skillPrefix: "Keahlian:",
         projectPrefix: "Proyek:",
@@ -1621,6 +2010,15 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         fieldNextFocus: "Komitmen & Fokus Utama Bulan Depan",
         nextFocusPlaceholder: "Fokus strategis utama untuk bulan berikutnya...",
         saveReviewBtn: "Simpan Evaluasi Bulanan",
+        prevMonthBtn: "← Bulan Lalu",
+        nextMonthBtn: "Bulan Depan →",
+        pullTelemetryBtn: "Tarik Telemetri Periode Ini",
+        telemetryBusy: "Menarik telemetri...",
+        telemetryNoData: "Belum ada data aktual pada periode ini.",
+        telemetryFilled: "Telemetri periode ini berhasil ditarik ke form.",
+        telemetryPullErr: "Gagal menarik telemetri",
+        telemetryOverwriteConfirm:
+          "Sebagian field sudah berisi. Ganti dengan telemetri periode ini?",
         toastSavePlanErr: "Gagal menyimpan Rencana Bulanan",
         toastPlanSaved: "Rencana Bulanan tersimpan.",
         toastSaveReviewErr: "Gagal menyimpan Evaluasi Bulanan",
@@ -1719,11 +2117,71 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         toastReviewSaved: "Evaluasi Semester tersimpan.",
         toastSimSaved: "Target SKS & IPK berhasil disimpan dan disinkronkan.",
         toastSimSaveErr: "Gagal menyinkronkan target ke cloud",
+        canvasDraftAiBtn: "Drafkan dengan AI",
+        canvasDraftingBtn: "Menyusun draf...",
+        canvasZoomIn: "Perbesar kanvas",
+        canvasZoomOut: "Perkecil kanvas",
+        canvasResetLayout: "Atur Ulang Tata Letak",
+        canvasFitView: "Muat Semua",
+        canvasResetZoomHint: "Klik untuk kembali ke 100%",
+        canvasToggleSizeAria: "Perbesar atau perkecil kartu",
+        canvasResizeHandleAria: "Ubah ukuran kartu",
+        canvasDragHint: "Geser kartu pilar untuk mengatur tata letak, seret latar untuk menggeser kanvas.",
+        canvasSaveBtn: "Simpan Kompas",
+        canvasSavedBadge: "Kompas tersimpan",
+        canvasUnsavedBadge: "Perubahan belum disimpan",
+        canvasSavedToast: "Kompas Semester tersimpan.",
+        canvasSaveErrToast: "Gagal menyimpan Kompas Semester",
+        canvasAiDraftToast: "Draf Kompas dari AI siap ditinjau. Sunting lalu simpan.",
+        canvasAiErrToast: "Gagal menyusun draf Kompas",
+        canvasAddItem: "Tambah target",
+        canvasItemPlaceholder: "Tulis target baru...",
+        canvasRemoveItemAria: "Hapus target ini",
+        canvasEditHint: "Klik kartu untuk mengedit langsung.",
+        canvasLiveCourses: (courses, sks) => `${courses} MK · ${sks} SKS`,
+        canvasLiveProjects: (count) => `${count} proyek aktif`,
+        canvasLiveTasks: (count) => `${count} tugas terbuka`,
+        canvasLiveQuota: (logged, target) => `Belajar ${logged}/${target} jam`,
+        canvasNoSemesterHint: "Pilih semester aktif terlebih dahulu untuk mengatur Kompas.",
+        canvasCoreFocusLabel: "Fokus Inti Semester",
+        canvasCoreFocusPlaceholder: "Tulis visi strategis utama semester ini...",
+        simSelectHint: "Ketuk kartu semester untuk membuka workbench inline.",
+        simInspectorTitle: (smt) => `Workbench Simulasi Semester ${smt}`,
+        simSksLabel: "Beban SKS",
+        simTargetIpsLabel: "Target IPS",
+        simWorkloadLabel: "Evaluasi Beban",
+        simPresetsLabel: "Preset Cepat",
+        simPresetBalanced: "Seimbang (20 SKS)",
+        simPresetFastTrack: "Fast Track",
+        simPresetReset: "Reset Default",
+        simCourseGradesTitle: "Simulasi Nilai Mata Kuliah (What-If)",
+        simCourseGradesDesc: "Ubah nilai huruf untuk melihat IPS hasil kalkulasi tanpa menyimpan ke database.",
+        simCourseGradesEmpty: "Belum ada mata kuliah terdaftar di semester aktif ini.",
+        simGradeLabel: "Nilai",
+        simIpsResult: (gpa) => `IPS Simulasi: ${gpa}`,
+        simApplyToSemesterBtn: "Terapkan ke Target Semester Ini",
+        simApplyToast: "Target IPS semester ini diperbarui dari simulasi nilai.",
+        simSaveBtn: "Simpan Roadmap ke Cloud",
+        simSavingBtn: "Menyimpan...",
+        simSavedToast: "Roadmap berhasil disimpan & disinkronkan.",
+        simSaveErrToast: "Gagal menyimpan roadmap",
+        simUnsavedBadge: "Belum disimpan",
+        simSavedBadge: "Tersimpan",
+        simTrajectoryTitle: "Kurva Trajektori 8 Semester",
+        simTrajectoryDesc: "Proyeksi IPS tiap semester, garis IPK kumulatif, dan progres SKS menuju target kelulusan.",
+        simIpsLegend: "IPS per semester",
+        simIpkLegend: "IPK kumulatif",
+        simSksProgressLabel: (total, goal) => `${total}/${goal} SKS terkumpul`,
+        simProjectedIpk: (ipk) => `Proyeksi IPK: ${ipk}`,
       },
       calendar: {
         prevMonthAria: "Bulan sebelumnya",
         nextMonthAria: "Bulan berikutnya",
         academicMilestoneLegend: "Agenda akademik",
+        selectedAgendaTitle: "Agenda Tanggal Terpilih",
+        selectedAgendaEmpty: "Tidak ada milestone pada tanggal ini.",
+        addMilestoneOnDateBtn: "Tambah Milestone pada Tanggal Ini",
+        eventsOnDate: (count) => `${count} milestone`,
         dpaTitle: "Bimbingan DPA (Dosen Pembimbing Akademik)",
         dpaDesc: "Protokol standar perwalian: 3 sesi konsultasi wajib per semester (Perwalian KRS, Evaluasi Tengah Semester, dan Evaluasi Akhir Semester).",
         dpaProgress: (done) => `Progres: ${done} dari 3 Selesai`,
@@ -1835,6 +2293,49 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         checklistTitle: "Checklist Belajar Mandiri (2 Jam)",
         applyToSessionBtn: "Catat ke Sesi Belajar",
         poweredBy: (provider, model) => `Ditenagai ${provider} (${model})`,
+        drawerTitle: "Flight Copilot",
+        drawerSubtitle: "Asisten akademik kontekstual: tugas, jadwal, presensi, & sprint belajar.",
+        openDrawerBtn: "Flight Copilot",
+        shortcutHint: "Ctrl/⌘ + K",
+        closeDrawerAria: "Tutup Flight Copilot",
+        clearChatBtn: "Bersihkan Obrolan",
+        starterScheduleChip: "Jadwal & risiko absen hari ini",
+        starterTaskChip: "Buat tugas dari teks WA/Moodle",
+        starterPrioritiesChip: "Prioritas belajar minggu ini",
+        starterClarifyChip: "Bantu jelaskan konsep yang belum paham",
+        inputPlaceholder: "Tanya Copilot soal jadwal, tugas, atau strategi belajar...",
+        sendBtn: "Kirim",
+        thinkingText: "Copilot sedang membaca telemetri semester...",
+        emptyStateTitle: "Copilot siap menerbangkan semester Anda",
+        emptyStateDesc: "Copilot membaca jadwal, presensi, tugas aktif, dan kuota belajar Anda. Mulai dengan salah satu prompt di atas.",
+        noKeyDrawerHint: "API Key AI belum diatur. Buka Pengaturan untuk mengaktifkan Copilot dengan key BYOK Anda.",
+        contextLoading: "Memuat telemetri semester...",
+        contextCourses: (count) => `${count} MK`,
+        contextTasks: (count) => `${count} tugas aktif`,
+        contextFocusMinutes: (minutes) => `Fokus ${Math.round(minutes / 60)} jam/minggu`,
+        cardTaskTitle: "Draf Tugas",
+        cardScheduleTitle: "Briefing Jadwal & Presensi",
+        cardSprintTitle: "Sprint Belajar",
+        cardNoteTitle: "Klarifikasi Konsep",
+        fieldTitle: "Judul tugas",
+        fieldCourse: "Mata kuliah",
+        fieldPriority: "Prioritas",
+        fieldDueDate: "Tenggat (WIB)",
+        fieldDescription: "Deskripsi",
+        noCourseOption: "Tanpa mata kuliah",
+        saveTaskBtn: "Simpan ke Tugas",
+        savedTaskBadge: "Tersimpan",
+        taskSavedToast: "Tugas berhasil disimpan.",
+        taskSaveErr: "Gagal menyimpan tugas",
+        sprintLogBtn: "Catat Sesi Sprint",
+        sprintSavedToast: "Sesi sprint belajar tercatat.",
+        sprintSaveErr: "Gagal mencatat sesi sprint",
+        sprintOpenLearningBtn: "Buka Study Deck",
+        attendanceRiskLabel: "Risiko presensi",
+        attendanceSafeLabel: "Presensi aman",
+        attendanceAlert: (absent, max) => `${absent} absen dari batas ${max}`,
+        followUpsLabel: "Pertanyaan lanjutan",
+        poweredByShort: (provider, model) => `${provider} · ${model}`,
       },
       parser: {
         sectionTitle: "Tempel Info Tugas (WA / Moodle)",
@@ -2015,7 +2516,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       coursesUnit: "Courses",
       scheduledInCatalog: "Scheduled in course catalog",
       zeroCourses: "0 Courses",
-      registerCourseLink: "+ Enroll",
+      registerCourseLink: "Enroll",
       weeklyStudyLabel: "Weekly Independent Study",
       studyTargetUnit: (target) => `/ ${target} hrs`,
       notesToStudyDeck: (count) => `${count} lecture notes · Open Study Deck →`,
@@ -2032,6 +2533,24 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       toastDpaUpdateErr: "Failed to update advisor milestone",
       toastDpaSaveErr: "Failed to save advisor milestone",
       toastDpaUpdated: "Academic advisor status updated.",
+      addToTasksBtn: "Add to Tasks",
+      strategyTaskSavedBadge: "Saved",
+      attendanceQuickAdjust: "Quick absence adjust:",
+      quickAbsentMinusAria: "Decrease absences",
+      quickAbsentPlusAria: "Increase absences",
+      evidenceActionAttendance: "Manage Attendance",
+      evidenceActionStudy: "Open Study Deck",
+      evidenceActionTasks: "View Critical Assignments",
+      dpaEditBtn: "Edit DPA session details",
+      dpaDateLabel: "Advisory Date",
+      dpaNotesLabel: "Advisory Notes",
+      dpaNotesPlaceholder: "Consultation outcome / advisor guidance...",
+      dpaSaveBtn: "Save",
+      toastStrategyTaskAdded: "AI priority added to Tasks successfully.",
+      toastStrategyTaskErr: "Failed to add AI task",
+      toastAbsentErr: "Failed to update attendance",
+      toastDpaDetailsSaved: "DPA advisory session details updated.",
+      toastDpaDetailsErr: "Failed to update DPA session details",
     },
     learning: {
       pageTitle: "Study Deck",
@@ -2128,6 +2647,33 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         `Weekly study target updated to ${hours} hrs/week.`,
       toastDeleteErr: "Failed to delete session",
       toastSessionDeleted: "Study session deleted.",
+      timerTitle: "Focus Timer Cockpit",
+      timerSubtitle:
+        "A live Pomodoro timer — elapsed time is tracked automatically and can be saved straight into your study history.",
+      timerStatusIdle: "Ready",
+      timerStatusRunning: "Running",
+      timerStatusPaused: "Paused",
+      timerSelectCourse: "Focus Course",
+      timerNoteLabel: "Unresolved Topic (Optional)",
+      timerNoNote: "Not linked",
+      timerModeLabel: "Mode:",
+      timerModePomodoro: "Pomodoro 25m",
+      timerModeDeep: "Deep Study 50m",
+      timerModeFree: "Free Stopwatch",
+      timerRemainingLabel: "Left",
+      timerTargetReached: "Target reached!",
+      timerSelectCourseFirst: "Select a focus course first.",
+      timerTopicPlaceholder: "Topic you are working on (optional)",
+      timerStartBtn: "Start",
+      timerPauseBtn: "Pause",
+      timerResumeBtn: "Resume",
+      timerFinishBtn: "Finish & Save",
+      timerResetBtn: "Reset",
+      timerTooShort: "Session is too short (at least 30 seconds) to save.",
+      timerLoggedToast: (minutes) =>
+        `${minutes}-minute focus session saved to your study history.`,
+      timerLogErr: "Failed to save focus session",
+      timerElapsedHint: "Elapsed time is tracked automatically while the timer runs.",
     },
     academics: {
       loadingPage: "Loading Academic Catalog...",
@@ -2165,6 +2711,16 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         `Absent: ${absent} / ${max} max (${total}x)`,
       presentPct: (pct) => `${pct}% Present`,
       quickAbsentCounter: "Quick Absence Counter:",
+      viewCardDeck: "Course Cards",
+      viewTimetable: "Timetable Matrix",
+      conflictCountBadge: (count) => `${count} conflicts`,
+      conflictBannerTitle: "Schedule Conflict Warning",
+      conflictBannerDesc: (count) =>
+        `${count} course(s) overlap in time on the same day. Review the weekly matrix below.`,
+      conflictBadge: "Conflict",
+      timetableEmptyDay: "No classes",
+      meetingDotsLabel: "Meeting Dots",
+      meetingDotsHint: "Click the Nth dot to set absences",
       modalEditTitle: "Edit Course",
       modalCreateTitle: "Register New Course",
       fieldCourseName: "Course Name",
@@ -2217,6 +2773,9 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         unclearResolvedLabel: "Unclear Concepts (Resolved)",
         unclearLabel: "Unresolved Topics:",
         resolveInStudyDeck: "Resolve in Study Deck →",
+        clarifyBtn: "Break Down with AI",
+        clarifyLoading: "Generating concept explanation...",
+        clarifyContinueBtn: "Continue to Study Deck Session",
         noDate: "No date",
         materialSlide: "Slides / Material",
         modalEditTitle: "Edit Lecture Note",
@@ -2301,6 +2860,17 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       cycleSubmission: "Cycle Submission",
       advanceBtn: "Advance →",
       emptyColumn: "Empty",
+      quickCapturePlaceholder: "Paste an assignment announcement or type a short title...",
+      quickAddBtn: "Quick Add",
+      aiParseBtn: "AI Parse",
+      quickAddEmptyToast: "Type a task title first.",
+      quickAddErr: "Failed to quick add task",
+      quickAddedToast: "Quick task added to Inbox.",
+      kanbanDndHint:
+        "Drag cards between columns on desktop; action buttons stay touch-friendly on mobile.",
+      selectedAgendaTitle: "Selected Date Agenda",
+      selectedAgendaEmpty: "No tasks on this date.",
+      addTaskOnDateBtn: "Add Task on Date",
       prevMonthAria: "Previous Month",
       nextMonthAria: "Next Month",
       moreTasks: (count) => `+${count} more`,
@@ -2389,6 +2959,54 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       createAccountBtn: "Create Account",
       signupNotice: "Account created. Please check your email for confirmation, then log in.",
       footer: "Executive academic flight deck & personal college management system.",
+      switchToSignupPrefix: "No account yet? ",
+      switchToSignup: "Register now",
+    },
+    signupPage: {
+      subtitle: "Create a New Account",
+      switchToLoginPrefix: "Already have an account? ",
+      switchToLogin: "Sign In",
+      emailConfirmNotice: "Account created. Please check your email for verification, then continue to onboarding calibration.",
+    },
+    onboarding: {
+      subtitle: "Executive Academic Flight Deck",
+      title: "Flight Deck Calibration",
+      description: "Set up your academic profile and first active semester before entering the control deck.",
+      switchAccountBtn: "Sign Out / Switch Account",
+      profileSectionTitle: "Academic Profile",
+      profileSectionDesc: "Identity and graduation target that drive all telemetry.",
+      fullNameLabel: "Full Name",
+      fullNamePlaceholder: "e.g. John Doe",
+      universityLabel: "College / University",
+      universityPlaceholder: "e.g. State University",
+      programLabel: "Study Program",
+      programPlaceholder: "e.g. Computer Science",
+      targetSksLabel: "Target Graduation Credits (SKS)",
+      targetSksHint: "20–300 credits. Default 144 for a bachelor's program.",
+      semesterSectionTitle: "First Active Semester",
+      semesterSectionDesc: "This semester is the starting point for courses, tasks, and telemetry.",
+      academicYearLabel: "Academic Year",
+      academicYearPlaceholder: "e.g. 2026/2027",
+      semesterNumberLabel: "Semester Number",
+      semesterNumberPlaceholder: "e.g. 1",
+      semesterLabelLabel: "Semester Label (optional)",
+      semesterLabelPlaceholder: "e.g. Fall / Semester 1",
+      startDateLabel: "Start Date",
+      endDateLabel: "End Date",
+      optionalSuffix: "(optional)",
+      submitBtn: "Finish Calibration",
+      submittingBtn: "Saving...",
+      errNoSession: "No session found. Please sign in again.",
+      errProfileSave: "Failed to save profile",
+      errSemesterInsert: "Failed to create the first semester",
+      errFullNameRequired: "Full name is required.",
+      errTargetSksInvalid: "Target credits must be an integer between 20 and 300.",
+      errAcademicYearRequired: "Academic year is required.",
+      errSemesterNumberInvalid: "Semester number must be an integer between 1 and 14.",
+      errDateInvalid: "Invalid date format.",
+      errEndDateBeforeStart: "End date cannot be before the start date.",
+      errUnknown: "Something went wrong. Please try again.",
+      footer: "Executive academic flight deck & personal college management system.",
     },
     projects: {
       loadingPage: "Loading Projects...",
@@ -2421,6 +3039,15 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       addUpdateBtn: "Add Update",
       emptyUpdates: "No project updates logged yet.",
       deleteUpdateTitle: "Delete update",
+      workbenchHint:
+        "Tactical workspace: switch status, manage related tasks, and log milestones without closing the panel.",
+      quickTaskPlaceholder: "Add project task (short title)...",
+      quickTaskAddBtn: "Add",
+      quickTaskAddedToast: "Project task added.",
+      quickTaskErr: "Failed to add project task",
+      taskToggleErr: "Failed to change task status",
+      taskToggleDoneTitle: "Mark as done",
+      taskToggleOpenTitle: "Reopen task",
       modalEditTitle: "Edit Project",
       modalCreateTitle: "New Project",
       fieldName: "Project Name",
@@ -2463,6 +3090,13 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         badgeDraft: "Draft Portfolio",
         statusPrefix: "Status:",
         openLink: "Open Link",
+        viewCaseStudy: "View Case Study",
+        caseStudyTitle: "Portfolio Case-Study Preview",
+        milestonesTitle: "Milestone Log",
+        noMilestones: "No milestones logged for this project yet.",
+        copyMarkdownBtn: "Copy Markdown Summary",
+        copiedToast: "Markdown summary copied to clipboard.",
+        copyErrToast: "Failed to copy Markdown",
       },
     },
     review: {
@@ -2483,7 +3117,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         editPlanBtn: "Edit Plan",
         planEmptyTitle: "No strategic plan set for this week",
         planEmptyDesc: "Define core objectives and priorities early to guide your academic focus throughout the week.",
-        setTargetsBtn: "+ Set Weekly Targets",
+        setTargetsBtn: "Set Weekly Targets",
         topPrioritiesTitle: "Top 3 Strategic Priorities",
         keyAssignmentsTitle: "Key Assignments & Deadlines:",
         deadlinePrefix: "Deadline:",
@@ -2493,7 +3127,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         editReviewBtn: "Edit Review",
         reviewEmptyTitle: "No weekly review logged yet",
         reviewEmptyDesc: "Compare realized outcomes against the targeted objectives on the left for objective reflection.",
-        logReviewShortBtn: "+ Log Weekly Review",
+        logReviewShortBtn: "Log Weekly Review",
         winsTitle: "Weekly Wins & Milestones",
         blockersTitle: "Roadblocks & Unresolved Topics",
         pendingPrefix: "Pending:",
@@ -2520,6 +3154,15 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         fieldImprove: "Self-Improvement Commitments for Next Week",
         improvePlaceholder: "Habits to refine: avoid late nights, commence assignments early on Monday...",
         saveReviewBtn: "Save Weekly Review",
+        prevWeekBtn: "← Previous Week",
+        nextWeekBtn: "Next Week →",
+        pullTelemetryBtn: "Pull Period Telemetry",
+        telemetryBusy: "Pulling telemetry...",
+        telemetryNoData: "No actual data recorded for this period yet.",
+        telemetryFilled: "Period telemetry pulled into the form.",
+        telemetryPullErr: "Failed to pull telemetry",
+        telemetryOverwriteConfirm:
+          "Some fields already contain text. Replace them with this period's telemetry?",
         toastLoadErr: "Failed to load Weekly Review",
         toastSavePlanErr: "Failed to save Weekly Plan",
         toastPlanSaved: "Weekly Plan saved.",
@@ -2541,7 +3184,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         editPlanBtn: "Edit Plan",
         planEmptyTitle: (month) => `No strategic objectives set for ${month}`,
         planEmptyDesc: "Define your primary focus, coursework milestones, and project deliverables for the upcoming month.",
-        formulatePlanBtn: "+ Formulate Monthly Plan",
+        formulatePlanBtn: "Formulate Monthly Plan",
         primaryFocusTitle: "Primary Monthly Focus",
         academicGoalsTitle: "Academic & Coursework Goals",
         projectGoalsTitle: "Projects & Skill Milestones",
@@ -2551,7 +3194,7 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         editReviewBtn: "Edit Review",
         reviewEmptyTitle: (month) => `No review logged for ${month} yet`,
         reviewEmptyDesc: "Compare realized achievements against targeted objectives on the left for strategic reflection.",
-        logReviewShortBtn: "+ Log Monthly Review",
+        logReviewShortBtn: "Log Monthly Review",
         accomplishmentsTitle: "Academic Accomplishments & Self-Study",
         skillPrefix: "Skill:",
         projectPrefix: "Project:",
@@ -2581,6 +3224,15 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         fieldNextFocus: "Commitments & Key Focus for Next Month",
         nextFocusPlaceholder: "Core strategic focal points for the upcoming month...",
         saveReviewBtn: "Save Monthly Review",
+        prevMonthBtn: "← Previous Month",
+        nextMonthBtn: "Next Month →",
+        pullTelemetryBtn: "Pull Period Telemetry",
+        telemetryBusy: "Pulling telemetry...",
+        telemetryNoData: "No actual data recorded for this period yet.",
+        telemetryFilled: "Period telemetry pulled into the form.",
+        telemetryPullErr: "Failed to pull telemetry",
+        telemetryOverwriteConfirm:
+          "Some fields already contain text. Replace them with this period's telemetry?",
         toastSavePlanErr: "Failed to save Monthly Plan",
         toastPlanSaved: "Monthly Plan saved.",
         toastSaveReviewErr: "Failed to save Monthly Review",
@@ -2679,11 +3331,71 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         toastReviewSaved: "Semester Review saved.",
         toastSimSaved: "Target Credits & GPA saved and synced successfully.",
         toastSimSaveErr: "Failed to sync target to cloud",
+        canvasDraftAiBtn: "Draft with AI",
+        canvasDraftingBtn: "Drafting...",
+        canvasZoomIn: "Zoom in canvas",
+        canvasZoomOut: "Zoom out canvas",
+        canvasResetLayout: "Reset Layout",
+        canvasFitView: "Fit View",
+        canvasResetZoomHint: "Click to reset to 100%",
+        canvasToggleSizeAria: "Expand or compact card",
+        canvasResizeHandleAria: "Resize card",
+        canvasDragHint: "Drag pillar cards to arrange the layout, drag the background to pan the canvas.",
+        canvasSaveBtn: "Save Compass",
+        canvasSavedBadge: "Compass saved",
+        canvasUnsavedBadge: "Unsaved changes",
+        canvasSavedToast: "Semester Compass saved.",
+        canvasSaveErrToast: "Failed to save Semester Compass",
+        canvasAiDraftToast: "AI Compass draft ready for review. Edit then save.",
+        canvasAiErrToast: "Failed to draft the Compass",
+        canvasAddItem: "Add target",
+        canvasItemPlaceholder: "Write a new target...",
+        canvasRemoveItemAria: "Remove this target",
+        canvasEditHint: "Click a card to edit inline.",
+        canvasLiveCourses: (courses, sks) => `${courses} courses · ${sks} SKS`,
+        canvasLiveProjects: (count) => `${count} active projects`,
+        canvasLiveTasks: (count) => `${count} open tasks`,
+        canvasLiveQuota: (logged, target) => `Studied ${logged}/${target} h`,
+        canvasNoSemesterHint: "Select an active semester first to configure the Compass.",
+        canvasCoreFocusLabel: "Semester Core Focus",
+        canvasCoreFocusPlaceholder: "Write this semester's strategic vision...",
+        simSelectHint: "Tap any semester card to open the inline workbench.",
+        simInspectorTitle: (smt) => `Semester ${smt} Simulation Workbench`,
+        simSksLabel: "Credit Load (SKS)",
+        simTargetIpsLabel: "Target GPA",
+        simWorkloadLabel: "Workload Evaluation",
+        simPresetsLabel: "Quick Presets",
+        simPresetBalanced: "Balanced (20 SKS)",
+        simPresetFastTrack: "Fast Track",
+        simPresetReset: "Reset Default",
+        simCourseGradesTitle: "What-If Course Grade Simulator",
+        simCourseGradesDesc: "Change letter grades to preview the computed GPA without writing to the database.",
+        simCourseGradesEmpty: "No courses enrolled in the active semester yet.",
+        simGradeLabel: "Grade",
+        simIpsResult: (gpa) => `Simulated GPA: ${gpa}`,
+        simApplyToSemesterBtn: "Apply to This Semester Target",
+        simApplyToast: "Semester target GPA updated from the grade simulation.",
+        simSaveBtn: "Save Roadmap to Cloud",
+        simSavingBtn: "Saving...",
+        simSavedToast: "Roadmap saved & synced successfully.",
+        simSaveErrToast: "Failed to save the roadmap",
+        simUnsavedBadge: "Unsaved",
+        simSavedBadge: "Saved",
+        simTrajectoryTitle: "8-Semester Trajectory Curve",
+        simTrajectoryDesc: "Projected semester GPA, cumulative GPA line, and credit progress toward graduation.",
+        simIpsLegend: "Semester GPA",
+        simIpkLegend: "Cumulative GPA",
+        simSksProgressLabel: (total, goal) => `${total}/${goal} credits earned`,
+        simProjectedIpk: (ipk) => `Projected GPA: ${ipk}`,
       },
       calendar: {
         prevMonthAria: "Previous month",
         nextMonthAria: "Next month",
         academicMilestoneLegend: "Academic milestone",
+        selectedAgendaTitle: "Selected Date Agenda",
+        selectedAgendaEmpty: "No milestones on this date.",
+        addMilestoneOnDateBtn: "Add Milestone on Date",
+        eventsOnDate: (count) => `${count} milestone${count === 1 ? "" : "s"}`,
         dpaTitle: "Academic Advisor (DPA) Guidance Milestones",
         dpaDesc: "Standard academic advisory protocol: 3 mandatory consultations per semester (KRS Consultation, Midterm Progress Review, and Post-Final Exam Evaluation).",
         dpaProgress: (done) => `Progress: ${done} of 3 Completed`,
@@ -2795,6 +3507,49 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         checklistTitle: "2-Hour Self-Study Checklist",
         applyToSessionBtn: "Log as Study Session",
         poweredBy: (provider, model) => `Powered by ${provider} (${model})`,
+        drawerTitle: "Flight Copilot",
+        drawerSubtitle: "Contextual academic assistant for tasks, schedules, attendance, and study sprints.",
+        openDrawerBtn: "Flight Copilot",
+        shortcutHint: "Ctrl/⌘ + K",
+        closeDrawerAria: "Close Flight Copilot",
+        clearChatBtn: "Clear Chat",
+        starterScheduleChip: "Today's schedule & absence risk",
+        starterTaskChip: "Create a task from WA/Moodle text",
+        starterPrioritiesChip: "This week's study priorities",
+        starterClarifyChip: "Explain a concept I still struggle with",
+        inputPlaceholder: "Ask Copilot about schedules, tasks, or study strategy...",
+        sendBtn: "Send",
+        thinkingText: "Copilot is reading your semester telemetry...",
+        emptyStateTitle: "Copilot is ready to fly your semester",
+        emptyStateDesc: "Copilot reads your schedule, attendance, open tasks, and study quota. Start with one of the prompts above.",
+        noKeyDrawerHint: "No AI API Key configured. Open Settings to enable the Copilot with your BYOK key.",
+        contextLoading: "Loading semester telemetry...",
+        contextCourses: (count) => `${count} courses`,
+        contextTasks: (count) => `${count} active tasks`,
+        contextFocusMinutes: (minutes) => `Focus ${Math.round(minutes / 60)} h/week`,
+        cardTaskTitle: "Task Draft",
+        cardScheduleTitle: "Schedule & Attendance Brief",
+        cardSprintTitle: "Study Sprint",
+        cardNoteTitle: "Concept Clarification",
+        fieldTitle: "Task title",
+        fieldCourse: "Course",
+        fieldPriority: "Priority",
+        fieldDueDate: "Deadline (WIB)",
+        fieldDescription: "Description",
+        noCourseOption: "No course",
+        saveTaskBtn: "Save to Tasks",
+        savedTaskBadge: "Saved",
+        taskSavedToast: "Task saved successfully.",
+        taskSaveErr: "Failed to save the task",
+        sprintLogBtn: "Log Sprint Session",
+        sprintSavedToast: "Study sprint session logged.",
+        sprintSaveErr: "Failed to log the sprint session",
+        sprintOpenLearningBtn: "Open Study Deck",
+        attendanceRiskLabel: "Attendance risk",
+        attendanceSafeLabel: "Attendance safe",
+        attendanceAlert: (absent, max) => `${absent} absences of ${max} allowed`,
+        followUpsLabel: "Follow-up questions",
+        poweredByShort: (provider, model) => `${provider} · ${model}`,
       },
       parser: {
         sectionTitle: "Paste Assignment Info (WA / Moodle)",

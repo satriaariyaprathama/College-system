@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { useUserPrefs } from "@/context/UserPrefsContext";
 import {
   Button,
   Card,
@@ -18,9 +19,10 @@ import {
   useToast,
 } from "@/components/ui";
 import type { LectureNote, Course, CourseStudySession } from "@/lib/types";
-import { Plus, Pencil, Trash2, Search, BookOpen, ExternalLink, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, BookOpen, ExternalLink, AlertTriangle, CheckCircle2, Bot, Loader2, Sparkles, X } from "lucide-react";
 import { sanitizeUrl } from "@/lib/utils";
 import { getWibDateKey } from "@/lib/date";
+import { analyzeUnclearPoint, AiServiceError, type StudyCopilotResult } from "@/lib/aiService";
 
 const emptyForm = {
   id: "" as string | null,
@@ -52,7 +54,8 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
   const supabase = createClient();
   const toast = useToast();
   const { currentSemesterId } = useSemesters();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const { prefs } = useUserPrefs();
   const [items, setItems] = useState<LectureNote[]>([]);
   const [resolvedNoteIds, setResolvedNoteIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -61,6 +64,44 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [clarifyNoteId, setClarifyNoteId] = useState<string | null>(null);
+  const [clarifyLoading, setClarifyLoading] = useState(false);
+  const [clarifyResult, setClarifyResult] = useState<StudyCopilotResult | null>(null);
+  const [clarifyError, setClarifyError] = useState<string | null>(null);
+
+  function closeClarify() {
+    setClarifyNoteId(null);
+    setClarifyResult(null);
+    setClarifyError(null);
+    setClarifyLoading(false);
+  }
+
+  async function handleClarifyAI(note: LectureNote, courseName: string) {
+    if (!note.unclear_points?.trim()) return;
+    setClarifyNoteId(note.id);
+    setClarifyResult(null);
+    setClarifyError(null);
+    setClarifyLoading(true);
+    try {
+      const res = await analyzeUnclearPoint({
+        courseName,
+        topic: note.topic,
+        unclearPoints: note.unclear_points,
+        lang,
+        program: prefs.program,
+        university: prefs.university,
+      });
+      setClarifyResult(res);
+    } catch (err) {
+      if (err instanceof AiServiceError && err.code === "NO_API_KEY") {
+        setClarifyError(t.ai.noKeyHint);
+      } else {
+        setClarifyError(err instanceof Error ? err.message : t.ai.genericError);
+      }
+    } finally {
+      setClarifyLoading(false);
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -330,12 +371,110 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                           )}
                         </span>
                         {!isDoubtResolved && (
-                          <Link href="/learning" className="text-[10px] font-semibold text-amber-300 hover:underline">
-                            {t.academics.notes.resolveInStudyDeck}
-                          </Link>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                clarifyNoteId === n.id
+                                  ? closeClarify()
+                                  : handleClarifyAI(n, courseObj?.name ?? n.course)
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-violet-500/40 bg-violet-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200 hover:bg-violet-900/50 transition cursor-pointer"
+                            >
+                              <Bot size={11} className="text-violet-300" />
+                              {t.academics.notes.clarifyBtn}
+                            </button>
+                            <Link href="/learning" className="text-[10px] font-semibold text-amber-300 hover:underline">
+                              {t.academics.notes.resolveInStudyDeck}
+                            </Link>
+                          </div>
                         )}
                       </div>
                       <span className="line-clamp-2">{n.unclear_points}</span>
+
+                      {clarifyNoteId === n.id && (
+                        <div className="mt-2 space-y-2 rounded-lg border border-violet-500/30 bg-[#0B1120]/70 p-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-violet-300">
+                              <Sparkles size={11} /> {t.ai.copilot.modalTitle}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={closeClarify}
+                              aria-label={t.common.close}
+                              className="rounded p-0.5 text-slate-400 hover:text-slate-200 cursor-pointer"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+
+                          {clarifyLoading && (
+                            <p className="flex items-center gap-1.5 text-[11px] text-slate-300">
+                              <Loader2 size={12} className="animate-spin text-violet-400" />
+                              {t.academics.notes.clarifyLoading}
+                            </p>
+                          )}
+
+                          {clarifyError && (
+                            <div className="text-[11px] text-rose-200">
+                              <span>{clarifyError}</span>{" "}
+                              <Link
+                                href="/settings"
+                                className="font-semibold text-blue-300 underline"
+                              >
+                                {t.ai.goToSettings}
+                              </Link>
+                            </div>
+                          )}
+
+                          {clarifyResult && (
+                            <div className="space-y-2">
+                              <div className="rounded-md border border-slate-800 bg-[#0F172A] p-2">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
+                                  {t.ai.copilot.conceptTitle}
+                                </p>
+                                <p className="mt-0.5 whitespace-pre-line text-[11px] leading-relaxed text-slate-200">
+                                  {clarifyResult.conceptExplanation}
+                                </p>
+                              </div>
+                              <div className="rounded-md border border-slate-800 bg-[#0F172A] p-2">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                                  {t.ai.copilot.analogyTitle}
+                                </p>
+                                <p className="mt-0.5 whitespace-pre-line text-[11px] leading-relaxed text-slate-200">
+                                  {clarifyResult.practicalAnalogy}
+                                </p>
+                              </div>
+                              {clarifyResult.twoHourChecklist.length > 0 && (
+                                <div className="rounded-md border border-violet-500/25 bg-violet-950/20 p-2">
+                                  <p className="text-[10px] font-bold uppercase tracking-wider text-violet-300">
+                                    {t.ai.copilot.checklistTitle}
+                                  </p>
+                                  <ul className="mt-1 space-y-1 text-[11px] text-slate-200">
+                                    {clarifyResult.twoHourChecklist.map((step, index) => (
+                                      <li key={index} className="flex items-start gap-1.5">
+                                        <CheckCircle2
+                                          size={11}
+                                          className="mt-0.5 shrink-0 text-violet-400"
+                                        />
+                                        <span className="leading-snug">{step}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              <div className="flex justify-end pt-0.5">
+                                <Link
+                                  href="/learning"
+                                  className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-blue-500 transition"
+                                >
+                                  <Sparkles size={11} /> {t.academics.notes.clarifyContinueBtn}
+                                </Link>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

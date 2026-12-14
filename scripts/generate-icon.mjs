@@ -1,20 +1,21 @@
 /**
- * Generates the Kuliah Hub app icons (SVG, PNG, ICO).
+ * Generates the Kuliah Hub (college-system) app icons (SVG, PNG, ICO).
  *
- * Design concept: "The Scholar Book & Cap"
- *   - Dark Obsidian Squircle Base (#0F172A -> #070B14)
- *   - Precision Gradient Border & Ambient Center Glow
- *   - Top Half: Executive Mortarboard Cap (Graduation Diamond Roof #60A5FA -> #2563EB)
- *   - Central Hub Node & Graduation Tassel (#34D399 / #10B981)
- *   - Bottom Half: Open Scholar Book (#38BDF8 -> #0284C7 & #34D399 -> #059669)
+ * Design concept: "Academic Flight Compass & Scholar Crest"
+ *   - Obsidian navy squircle base (#0F172A -> #070B14) with telemetry halo rings
+ *   - Thin #3B82F6 flight-deck border (standard variant only)
+ *   - Compass bezel (`#38BDF8` -> `#2563EB`) enclosing a faceted delta flight wing
+ *   - Emerald (#34D399) compass hub + horizon nodes (open horizon instrument line)
+ *   - Maskable variant is full-bleed: no rounded corners / border, all emblem
+ *     geometry kept inside the central 80% safe zone (radius <= ~190px).
  *
  * Targets:
  *   - public/icon.svg, src/app/icon.svg
- *   - public/icon.png, src/app/icon.png (512x512)
+ *   - public/icon.png, src/app/icon.png, public/icon-512.png (512x512)
  *   - public/icon-192.png (192x192)
- *   - public/icon-512.png (512x512)
+ *   - public/icon-maskable-192.png (192x192 maskable), public/icon-maskable-512.png (512x512 maskable)
  *   - public/apple-icon.png, src/app/apple-icon.png (180x180)
- *   - src/app/favicon.ico
+ *   - src/app/favicon.ico, public/favicon.ico (16, 32, 48 multi-resolution)
  */
 import sharp from 'sharp';
 import { writeFileSync, mkdirSync } from 'fs';
@@ -26,96 +27,130 @@ const rootDir = join(__dirname, '..');
 const appDir = join(rootDir, 'src', 'app');
 const publicDir = join(rootDir, 'public');
 
-const SVG_CONTENT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
+const DEFS = `<defs>
     <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#0F172A" />
       <stop offset="100%" stop-color="#070B14" />
     </linearGradient>
-    <linearGradient id="borderGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#1E293B" stop-opacity="0.2" />
-    </linearGradient>
-    <linearGradient id="capGrad" x1="256" y1="78" x2="256" y2="262" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#60A5FA" />
+    <linearGradient id="ringGrad" x1="118" y1="112" x2="394" y2="376" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="55%" stop-color="#3B82F6" />
       <stop offset="100%" stop-color="#2563EB" />
     </linearGradient>
-    <linearGradient id="bookLeftGrad" x1="116" y1="252" x2="246" y2="416" gradientUnits="userSpaceOnUse">
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.16" />
+    </linearGradient>
+    <linearGradient id="wingGrad" x1="256" y1="118" x2="256" y2="330" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#38BDF8" />
-      <stop offset="100%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#2563EB" />
     </linearGradient>
-    <linearGradient id="bookRightGrad" x1="396" y1="252" x2="266" y2="416" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#34D399" />
-      <stop offset="100%" stop-color="#059669" />
+    <linearGradient id="horizonGrad" x1="150" y1="352" x2="362" y2="352" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="50%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#10B981" />
     </linearGradient>
-    <radialGradient id="centerGlow" cx="256" cy="220" r="190" gradientUnits="userSpaceOnUse">
+    <radialGradient id="centerGlow" cx="256" cy="240" r="182" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22" />
       <stop offset="100%" stop-color="#070B14" stop-opacity="0" />
     </radialGradient>
-  </defs>
+  </defs>`;
 
-  <!-- 1. Dark Obsidian Squircle Base -->
-  <rect width="512" height="512" rx="116" fill="url(#bgGrad)" />
-  <circle cx="256" cy="220" r="190" fill="url(#centerGlow)" />
-  <rect x="14" y="14" width="484" height="484" rx="104" fill="none" stroke="url(#borderGrad)" stroke-width="6" />
+/** Emblem geometry: compass bezel, open-horizon instrument line, delta flight wing. */
+const EMBLEM = `<!-- Compass bezel -->
+  <circle cx="256" cy="244" r="132" stroke="url(#ringGrad)" stroke-width="16" />
+  <!-- Open horizon: dark casing then emerald instrument line -->
+  <path d="M140 352 H372" stroke="#070B14" stroke-width="30" stroke-linecap="round" />
+  <path d="M152 352 H360" stroke="url(#horizonGrad)" stroke-width="15" stroke-linecap="round" />
+  <!-- Emerald compass hub + horizon nodes -->
+  <circle cx="196" cy="352" r="8" fill="#34D399" />
+  <circle cx="316" cy="352" r="8" fill="#34D399" />
+  <circle cx="256" cy="352" r="17" fill="#34D399" stroke="#070B14" stroke-width="6" />
+  <circle cx="256" cy="352" r="6" fill="#D1FAE5" />
+  <!-- Delta flight wing (north needle) with faceted right half -->
+  <path d="M256 124 L344 322 L256 272 L168 322 Z" fill="url(#wingGrad)" />
+  <path d="M256 124 L344 322 L256 272 Z" fill="#0B1120" fill-opacity="0.24" />
+  <!-- Mortarboard inner bevel -->
+  <path d="M256 158 L310 218 L256 278 L202 218 Z" stroke="#E0F2FE" stroke-opacity="0.26" stroke-width="5" fill="none" />`;
 
-  <!-- 2. BOTTOM HALF: Open Scholar Book (Knowledge & Portfolio Pages) -->
-  <!-- Left Book Wing -->
-  <path d="M116 258 C164 258, 214 276, 244 304 L244 418 C214 390, 164 374, 116 374 Z" fill="url(#bookLeftGrad)" />
-  <!-- Right Book Wing -->
-  <path d="M396 258 C348 258, 298 276, 268 304 L268 418 C298 390, 348 374, 396 374 Z" fill="url(#bookRightGrad)" />
-  <!-- Subtle Book Spine Base Curve -->
-  <path d="M148 412 C192 412, 232 424, 256 438 C280 424, 320 412, 364 412" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="10" stroke-linecap="round" fill="none" />
+function buildStandardSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  ${DEFS}
 
-  <!-- 3. TOP HALF: Executive Mortarboard Cap (Graduation Diamond Roof) -->
-  <path d="M256 78 L440 170 L256 262 L72 170 Z" fill="url(#capGrad)" />
-  <!-- Subtle Inner Diamond Bevel Highlight -->
-  <path d="M256 96 L404 170 L256 244 L108 170 Z" stroke="#93C5FD" stroke-opacity="0.3" stroke-width="4" fill="none" />
+  <!-- Obsidian squircle base + telemetry halo -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <circle cx="256" cy="240" r="182" fill="url(#centerGlow)" />
+  <circle cx="256" cy="244" r="190" stroke="#3B82F6" stroke-opacity="0.10" stroke-width="5" stroke-dasharray="12 20" />
+  <rect x="12" y="12" width="488" height="488" rx="100" stroke="url(#borderGrad)" stroke-width="6" />
 
-  <!-- 4. CENTRAL HUB NODE & GRADUATION TASSEL (Rumbai Toga) -->
-  <!-- Tassel Cord from Hub Center to Right Edge & Dropping Down -->
-  <path d="M256 170 L406 196 L406 296" stroke="#34D399" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-  <!-- Tassel Emerald Pendant -->
-  <circle cx="406" cy="306" r="18" fill="#10B981" />
-  <circle cx="406" cy="306" r="8" fill="#D1FAE5" />
-  <!-- Central Hub Node -->
-  <circle cx="256" cy="170" r="20" fill="#0F172A" />
-  <circle cx="256" cy="170" r="10" fill="#E0F2FE" />
+  <!-- Academic Flight Compass & Scholar Crest -->
+  <g>
+  ${EMBLEM}
+  </g>
 </svg>`;
+}
+
+function buildMaskableSvg() {
+  // Full-bleed background, no rounded corners or border. Emblem scaled to
+  // 0.86 and re-centred so every element stays inside the 80% safe zone.
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  ${DEFS}
+
+  <!-- Full-bleed obsidian base (maskable) -->
+  <rect width="512" height="512" fill="url(#bgGrad)" />
+  <circle cx="256" cy="252" r="200" fill="url(#centerGlow)" />
+  <circle cx="256" cy="252" r="182" stroke="#3B82F6" stroke-opacity="0.10" stroke-width="5" stroke-dasharray="12 20" />
+
+  <!-- Academic Flight Compass & Scholar Crest (safe zone) -->
+  <g transform="translate(256 256) scale(0.86) translate(-256 -244) translate(0 6)">
+  ${EMBLEM}
+  </g>
+</svg>`;
+}
 
 async function buildIcons() {
   mkdirSync(appDir, { recursive: true });
   mkdirSync(publicDir, { recursive: true });
 
-  const svgBuffer = Buffer.from(SVG_CONTENT);
+  const svgContent = buildStandardSvg();
+  const maskableSvgContent = buildMaskableSvg();
+  const svgBuffer = Buffer.from(svgContent);
+  const maskableSvgBuffer = Buffer.from(maskableSvgContent);
 
-  // 1. Save SVG files
-  const appSvgPath = join(appDir, 'icon.svg');
-  const publicSvgPath = join(publicDir, 'icon.svg');
-  writeFileSync(appSvgPath, SVG_CONTENT, 'utf-8');
-  writeFileSync(publicSvgPath, SVG_CONTENT, 'utf-8');
-  console.log(`✓ SVG saved: ${appSvgPath}`);
-  console.log(`✓ SVG saved: ${publicSvgPath}`);
+  // 1. SVG files
+  writeFileSync(join(appDir, 'icon.svg'), svgContent, 'utf-8');
+  writeFileSync(join(publicDir, 'icon.svg'), svgContent, 'utf-8');
+  console.log('✓ SVG saved: src/app/icon.svg');
+  console.log('✓ SVG saved: public/icon.svg');
 
-  // 2. Generate 512x512 PNGs
+  // 2. 512x512 PNGs (standard)
   const png512Buffer = await sharp(svgBuffer).resize(512, 512).png().toBuffer();
   writeFileSync(join(appDir, 'icon.png'), png512Buffer);
   writeFileSync(join(publicDir, 'icon.png'), png512Buffer);
   writeFileSync(join(publicDir, 'icon-512.png'), png512Buffer);
-  console.log(`✓ PNG 512x512 saved: src/app/icon.png, public/icon.png, public/icon-512.png`);
+  console.log('✓ PNG 512x512 saved: src/app/icon.png, public/icon.png, public/icon-512.png');
 
-  // 3. Generate 192x192 PNG
+  // 3. 192x192 PNG (standard)
   const png192Buffer = await sharp(svgBuffer).resize(192, 192).png().toBuffer();
   writeFileSync(join(publicDir, 'icon-192.png'), png192Buffer);
-  console.log(`✓ PNG 192x192 saved: public/icon-192.png`);
+  console.log('✓ PNG 192x192 saved: public/icon-192.png');
 
-  // 4. Generate 180x180 Apple Touch Icons
+  // 4. Maskable PNGs (full-bleed)
+  const maskable512Buffer = await sharp(maskableSvgBuffer).resize(512, 512).png().toBuffer();
+  writeFileSync(join(publicDir, 'icon-maskable-512.png'), maskable512Buffer);
+  console.log('✓ PNG 512x512 maskable saved: public/icon-maskable-512.png');
+
+  const maskable192Buffer = await sharp(maskableSvgBuffer).resize(192, 192).png().toBuffer();
+  writeFileSync(join(publicDir, 'icon-maskable-192.png'), maskable192Buffer);
+  console.log('✓ PNG 192x192 maskable saved: public/icon-maskable-192.png');
+
+  // 5. 180x180 Apple touch icons
   const appleBuffer = await sharp(svgBuffer).resize(180, 180).png().toBuffer();
   writeFileSync(join(appDir, 'apple-icon.png'), appleBuffer);
   writeFileSync(join(publicDir, 'apple-icon.png'), appleBuffer);
-  console.log(`✓ Apple touch icon 180x180 saved: src/app/apple-icon.png, public/apple-icon.png`);
+  console.log('✓ Apple touch icon 180x180 saved: src/app/apple-icon.png, public/apple-icon.png');
 
-  // 5. Generate Multi-Resolution ICO (16x16, 32x32, 48x48)
+  // 6. Multi-resolution ICO (16x16, 32x32, 48x48)
   const icoSizes = [16, 32, 48];
   const icoImages = [];
   for (const size of icoSizes) {
@@ -146,11 +181,11 @@ async function buildIcons() {
   }
 
   const icoBuffer = Buffer.concat([header, ...entries, ...icoImages.map((i) => i.buffer)]);
-  const icoAppPath = join(appDir, 'favicon.ico');
-  writeFileSync(icoAppPath, icoBuffer);
-  console.log(`✓ ICO saved: ${icoAppPath}`);
+  writeFileSync(join(appDir, 'favicon.ico'), icoBuffer);
+  writeFileSync(join(publicDir, 'favicon.ico'), icoBuffer);
+  console.log('✓ ICO saved: src/app/favicon.ico, public/favicon.ico');
 
-  console.log('\nAll The Scholar Book & Cap icons generated successfully!');
+  console.log('\nAll Academic Flight Compass & Scholar Crest icons generated successfully!');
 }
 
 buildIcons().catch((err) => {

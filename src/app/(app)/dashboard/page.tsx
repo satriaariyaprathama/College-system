@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useUserPrefs } from "@/context/UserPrefsContext";
-import { Badge, Button, Card, EmptyState, useToast } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Input, TactileSurface, Textarea, useToast } from "@/components/ui";
 import type {
   Task,
   Course,
@@ -16,6 +16,7 @@ import type {
   CourseStudySession,
 } from "@/lib/types";
 import { computeAcademicHeuristic, evaluateUadAttendance } from "@/lib/heuristic";
+import type { HeuristicEvidence } from "@/lib/heuristic";
 import {
   evaluateSksWorkload,
   calculateCoursesGpa,
@@ -59,7 +60,10 @@ import {
   Loader2,
   MapPin,
   MessageCircle,
+  Pencil,
+  Plus,
   RotateCcw,
+  Save,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -88,6 +92,11 @@ export default function DashboardPage() {
   const [strategistLoading, setStrategistLoading] = useState(false);
   const [strategistResult, setStrategistResult] = useState<StrategicAnalysisResult | null>(null);
   const [strategistError, setStrategistError] = useState<string | null>(null);
+  const [strategistSaved, setStrategistSaved] = useState<Set<number>>(new Set());
+  const [userId, setUserId] = useState("");
+  const [dpaEditing, setDpaEditing] = useState<number | null>(null);
+  const [dpaSaving, setDpaSaving] = useState(false);
+  const [dpaDraft, setDpaDraft] = useState({ guidance_date: "", notes: "" });
 
   const dateLocale = lang === "id" ? idLocale : enUS;
 
@@ -111,6 +120,7 @@ export default function DashboardPage() {
       return;
     }
 
+    setUserId(user.id);
     const localRoadmap = getRoadmapConfig(user.id);
     setRoadmapSks(localRoadmap.sks);
     setRoadmapIpk(localRoadmap.ipk);
@@ -256,6 +266,7 @@ export default function DashboardPage() {
   async function handleRunStrategist() {
     setStrategistLoading(true);
     setStrategistError(null);
+    setStrategistSaved(new Set());
     try {
       const attendanceRisks = attendanceAlerts.map((c) => {
         const att = evaluateUadAttendance(c.absent_count, c.total_meetings, lang);
@@ -287,6 +298,9 @@ export default function DashboardPage() {
         studyTargetHours: studyTelemetry.targetHours,
         studyPct: studyTelemetry.pct,
         lang,
+        program: prefs.program,
+        university: prefs.university,
+        userId: userId || undefined,
       });
       setStrategistResult(res);
     } catch (err) {
@@ -298,6 +312,178 @@ export default function DashboardPage() {
     } finally {
       setStrategistLoading(false);
     }
+  }
+
+  async function addStrategistTask(item: StrategicAnalysisResult["priorities"][number], index: number) {
+    if (!currentSemesterId) {
+      toast.error(t.academics.toastSelectSemester);
+      return;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      toast.error(t.common.sessionExpired);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("tasks")
+      .insert({
+        user_id: user.id,
+        semester_id: currentSemesterId,
+        title: item.action.slice(0, 140),
+        description: item.reason || null,
+        priority: item.urgency,
+        source: "personal",
+        status: "planned",
+        submission_state: "not_started",
+      })
+      .select()
+      .single();
+
+    if (error) {
+      toast.error(`${t.dashboard.toastStrategyTaskErr}: ${error.message}`);
+      return;
+    }
+
+    if (data) setTasks((prev) => [...prev, data as Task]);
+    setStrategistSaved((prev) => new Set(prev).add(index));
+    toast.success(t.dashboard.toastStrategyTaskAdded);
+  }
+
+  async function adjustCourseAbsence(course: Course, delta: number) {
+    const total = Math.max(1, course.total_meetings || 14);
+    const nextCount = Math.max(0, Math.min(total, (course.absent_count || 0) + delta));
+    if (nextCount === (course.absent_count || 0)) return;
+
+    const { error } = await supabase
+      .from("courses")
+      .update({ absent_count: nextCount })
+      .eq("id", course.id);
+
+    if (error) {
+      toast.error(`${t.dashboard.toastAbsentErr}: ${error.message}`);
+      return;
+    }
+
+    setCourses((prev) =>
+      prev.map((c) => (c.id === course.id ? { ...c, absent_count: nextCount } : c))
+    );
+
+    const status = evaluateUadAttendance(nextCount, total, lang);
+    if (status.tier === "cekal") {
+      toast.error(t.academics.toastCekalAlert(course.name, nextCount));
+    } else if (status.tier === "limit") {
+      toast.info(t.academics.toastLimitAlert(course.name));
+    }
+  }
+
+  function openDpaEditor(meetingNumber: number) {
+    const record = dpaGuidances.find((d) => d.meeting_number === meetingNumber);
+    setDpaDraft({ guidance_date: record?.guidance_date ?? "", notes: record?.notes ?? "" });
+    setDpaEditing(meetingNumber);
+  }
+
+  async function saveDpaDetails(meetingNumber: number) {
+    if (!currentSemesterId) {
+      toast.error(t.academics.toastSelectSemester);
+      return;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      toast.error(t.common.sessionExpired);
+      return;
+    }
+
+    setDpaSaving(true);
+    const existing = dpaGuidances.find((d) => d.meeting_number === meetingNumber);
+    const payload = {
+      guidance_date: dpaDraft.guidance_date || null,
+      notes: dpaDraft.notes.trim() || null,
+    };
+
+    if (existing) {
+      const { data, error } = await supabase
+        .from("dpa_guidance")
+        .update(payload)
+        .eq("id", existing.id)
+        .select()
+        .single();
+      setDpaSaving(false);
+      if (error) {
+        toast.error(`${t.dashboard.toastDpaDetailsErr}: ${error.message}`);
+        return;
+      }
+      if (data) {
+        setDpaGuidances((prev) =>
+          prev.map((d) => (d.id === existing.id ? (data as DpaGuidance) : d))
+        );
+      }
+    } else {
+      const { data, error } = await supabase
+        .from("dpa_guidance")
+        .insert({
+          user_id: user.id,
+          semester_id: currentSemesterId,
+          meeting_number: meetingNumber,
+          topic: t.dashboard.dpaTopics[meetingNumber - 1],
+          is_completed: false,
+          ...payload,
+        })
+        .select()
+        .single();
+      setDpaSaving(false);
+      if (error) {
+        toast.error(`${t.dashboard.toastDpaDetailsErr}: ${error.message}`);
+        return;
+      }
+      if (data) setDpaGuidances((prev) => [...prev, data as DpaGuidance]);
+    }
+
+    setDpaEditing(null);
+    toast.success(t.dashboard.toastDpaDetailsSaved);
+  }
+
+  function scrollToCriticalAssignments() {
+    document
+      .getElementById("critical-assignments")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderEvidenceAction(ev: HeuristicEvidence) {
+    if (ev.severity === "positive") return null;
+    if (ev.category === "attendance") {
+      return (
+        <Link
+          href="/academics?tab=attendance"
+          className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-300 hover:underline"
+        >
+          {t.dashboard.evidenceActionAttendance} <ArrowRight size={10} />
+        </Link>
+      );
+    }
+    if (ev.category === "pacing") {
+      return (
+        <Link
+          href="/learning"
+          className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-300 hover:underline"
+        >
+          {t.dashboard.evidenceActionStudy} <ArrowRight size={10} />
+        </Link>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={scrollToCriticalAssignments}
+        className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-300 hover:underline cursor-pointer"
+      >
+        {t.dashboard.evidenceActionTasks} <ArrowRight size={10} />
+      </button>
+    );
   }
 
   async function updateSubmissionState(taskId: string, submission_state: SubmissionState) {
@@ -513,7 +699,7 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
             {/* Left 8 col: Academic Health Telemetry */}
             <div className="lg:col-span-8 flex flex-col">
-              <Card className="!p-5 h-full flex flex-col justify-between bg-gradient-to-br from-[#0F172A] via-[#0F172A] to-[#131C31] border-slate-800 shadow-xs">
+              <Card interactive className="!p-5 h-full flex flex-col justify-between bg-gradient-to-br from-[#0F172A] via-[#0F172A] to-[#131C31] border-slate-800 shadow-xs">
                 <div>
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3.5 border-b border-slate-800/80 pb-4">
                     <div className="min-w-0 flex-1">
@@ -646,38 +832,60 @@ export default function DashboardPage() {
 
                       {strategistResult.priorities.length > 0 && (
                         <div className="space-y-1.5">
-                          {strategistResult.priorities.map((item, idx) => (
-                            <div
-                              key={idx}
-                              className="rounded-lg border border-slate-800 bg-[#0B1120]/80 px-2.5 py-2 text-xs flex items-start gap-2"
-                            >
-                              <Badge
-                                color={
-                                  item.urgency === "high"
-                                    ? "red"
-                                    : item.urgency === "medium"
-                                    ? "amber"
-                                    : "zinc"
-                                }
+                          {strategistResult.priorities.map((item, idx) => {
+                            const isSaved = strategistSaved.has(idx);
+                            return (
+                              <div
+                                key={idx}
+                                className="rounded-lg border border-slate-800 bg-[#0B1120]/80 px-2.5 py-2 text-xs flex flex-col gap-1.5"
                               >
-                                {item.urgency === "high"
-                                  ? t.ai.strategist.urgencyHigh
-                                  : item.urgency === "medium"
-                                  ? t.ai.strategist.urgencyMedium
-                                  : t.ai.strategist.urgencyLow}
-                              </Badge>
-                              <div className="min-w-0 flex-1">
-                                <p className="font-semibold text-slate-100 leading-snug">
-                                  {item.action}
-                                </p>
-                                {item.reason && (
-                                  <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
-                                    {item.reason}
-                                  </p>
-                                )}
+                                <div className="flex items-start gap-2">
+                                  <Badge
+                                    color={
+                                      item.urgency === "high"
+                                        ? "red"
+                                        : item.urgency === "medium"
+                                        ? "amber"
+                                        : "zinc"
+                                    }
+                                  >
+                                    {item.urgency === "high"
+                                      ? t.ai.strategist.urgencyHigh
+                                      : item.urgency === "medium"
+                                      ? t.ai.strategist.urgencyMedium
+                                      : t.ai.strategist.urgencyLow}
+                                  </Badge>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="font-semibold text-slate-100 leading-snug">
+                                      {item.action}
+                                    </p>
+                                    {item.reason && (
+                                      <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                                        {item.reason}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex justify-end">
+                                  {isSaved ? (
+                                    <Badge color="emerald">
+                                      <CheckCircle2 size={11} className="mr-1" />{" "}
+                                      {t.dashboard.strategyTaskSavedBadge}
+                                    </Badge>
+                                  ) : (
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      onClick={() => addStrategistTask(item, idx)}
+                                      className="!text-[11px] !py-1 !px-2.5"
+                                    >
+                                      <Plus size={12} /> {t.dashboard.addToTasksBtn}
+                                    </Button>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
 
@@ -722,6 +930,7 @@ export default function DashboardPage() {
                             <span>{ev.title}</span>
                           </div>
                           <p className="text-[11px] text-slate-300 leading-snug">{ev.description}</p>
+                          {renderEvidenceAction(ev)}
                         </div>
                       ))}
                     </div>
@@ -796,7 +1005,7 @@ export default function DashboardPage() {
             {/* Right 4 col: Today's Schedule + 75% Attendance Radar */}
             <div className="lg:col-span-4 flex flex-col gap-5">
               {/* Today's Schedule (SIMERU) */}
-              <Card className="!p-4 flex-1 flex flex-col justify-start space-y-3">
+              <Card interactive className="!p-4 flex-1 flex flex-col justify-start space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Calendar size={16} className="text-blue-400 shrink-0" />
@@ -899,7 +1108,7 @@ export default function DashboardPage() {
               </Card>
 
               {/* 75% Attendance Radar */}
-              <Card className="!p-4 space-y-3">
+              <Card interactive className="!p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <ShieldAlert size={16} className="text-amber-400 shrink-0" />
@@ -931,33 +1140,63 @@ export default function DashboardPage() {
                       return (
                         <div
                           key={c.id}
-                          className={`rounded-lg border p-2 text-xs flex items-center justify-between gap-2 ${
+                          className={`rounded-lg border p-2 text-xs flex flex-col gap-1.5 ${
                             isDanger
                               ? "border-rose-500/30 bg-rose-950/40 text-rose-200"
                               : "border-amber-500/30 bg-amber-950/40 text-amber-200"
                           }`}
                         >
-                          <div className="min-w-0">
-                            <p className="font-bold text-[11px] truncate">{c.name}</p>
-                            <p className="text-[10px] opacity-80 font-mono tabular-nums">
-                              {t.dashboard.absentSummary(
-                                att.absentCount,
-                                att.maxAllowedAbsent,
-                                att.attendancePercent
-                              )}
-                            </p>
+                          <div className="flex items-start justify-between gap-2 min-w-0">
+                            <div className="min-w-0">
+                              <p className="font-bold text-[11px] truncate">{c.name}</p>
+                              <p className="text-[10px] opacity-80 font-mono tabular-nums">
+                                {t.dashboard.absentSummary(
+                                  att.absentCount,
+                                  att.maxAllowedAbsent,
+                                  att.attendancePercent
+                                )}
+                              </p>
+                            </div>
+                            <span
+                              className={`rounded px-2 py-0.5 text-[10px] font-bold shrink-0 font-mono tabular-nums ${
+                                att.tier === "cekal"
+                                  ? "bg-rose-600 text-white"
+                                  : att.tier === "limit"
+                                  ? "bg-amber-600 text-white"
+                                  : "bg-amber-900 text-amber-200 border border-amber-500/40"
+                              }`}
+                            >
+                              {att.label}
+                            </span>
                           </div>
-                          <span
-                            className={`rounded px-2 py-0.5 text-[10px] font-bold shrink-0 font-mono tabular-nums ${
-                              att.tier === "cekal"
-                                ? "bg-rose-600 text-white"
-                                : att.tier === "limit"
-                                ? "bg-amber-600 text-white"
-                                : "bg-amber-900 text-amber-200 border border-amber-500/40"
-                            }`}
-                          >
-                            {att.label}
-                          </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] opacity-75">
+                              {t.dashboard.attendanceQuickAdjust}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => adjustCourseAbsence(c, -1)}
+                                disabled={att.absentCount <= 0}
+                                aria-label={t.dashboard.quickAbsentMinusAria}
+                                className="min-h-8 rounded bg-slate-900/70 px-2 py-0.5 text-xs font-bold text-slate-200 hover:bg-slate-800 disabled:opacity-40 transition cursor-pointer"
+                              >
+                                -1
+                              </button>
+                              <span className="w-6 text-center font-bold text-xs font-mono tabular-nums text-slate-100">
+                                {att.absentCount}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => adjustCourseAbsence(c, 1)}
+                                disabled={att.absentCount >= att.totalMeetings}
+                                aria-label={t.dashboard.quickAbsentPlusAria}
+                                className="min-h-8 rounded bg-blue-600 px-2 py-0.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-40 transition cursor-pointer"
+                              >
+                                +1
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       );
                     })}
@@ -968,6 +1207,7 @@ export default function DashboardPage() {
           </div>
 
           {/* BLOK 2 — FULL-WIDTH CRITICAL ASSIGNMENTS & LMS SUBMISSION RADAR */}
+          <div id="critical-assignments" className="scroll-mt-24">
           <Card className="!p-4 sm:!p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-800 pb-3">
               <div className="flex items-start sm:items-center gap-2.5 min-w-0">
@@ -1108,9 +1348,10 @@ export default function DashboardPage() {
               </div>
             )}
           </Card>
+          </div>
 
           {/* BLOK 3 — FULL-WIDTH ACADEMIC ADVISOR (DPA) MILESTONES */}
-          <Card className="!p-5 space-y-4">
+          <Card interactive className="!p-5 space-y-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400 border border-blue-500/30">
@@ -1144,22 +1385,27 @@ export default function DashboardPage() {
               {[1, 2, 3].map((num) => {
                 const record = dpaGuidances.find((d) => d.meeting_number === num);
                 const isDone = record?.is_completed ?? false;
+                const isEditing = dpaEditing === num;
 
                 return (
                   <div
                     key={num}
-                    onClick={() => toggleDpaMeeting(num, isDone)}
-                    className={`h-full flex flex-col justify-between rounded-xl border p-3.5 cursor-pointer transition ${
-                      isDone
-                        ? "border-emerald-500/30 bg-emerald-950/40 text-emerald-300"
-                        : "border-slate-800 bg-[#0B1120] text-slate-300 hover:border-slate-700"
+                    onClick={isEditing ? undefined : () => toggleDpaMeeting(num, isDone)}
+                    className={`h-full flex flex-col justify-between rounded-xl border p-3.5 transition ${
+                      isEditing
+                        ? "border-blue-500/40 bg-[#0B1120] text-slate-200"
+                        : isDone
+                        ? "cursor-pointer border-emerald-500/30 bg-emerald-950/40 text-emerald-300"
+                        : "cursor-pointer border-slate-800 bg-[#0B1120] text-slate-300 hover:border-slate-700"
                     }`}
                   >
                     <div className="flex items-start gap-2.5">
                       <input
                         type="checkbox"
                         checked={isDone}
-                        onChange={() => {}}
+                        onChange={() => {
+                          if (!isEditing) toggleDpaMeeting(num, isDone);
+                        }}
                         className="mt-0.5 rounded text-emerald-500 focus:ring-0 cursor-pointer"
                       />
                       <div className="min-w-0 flex-1">
@@ -1171,17 +1417,88 @@ export default function DashboardPage() {
                           {t.dashboard.dpaTopics[num - 1]}
                         </p>
                       </div>
+                      {!isEditing && (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openDpaEditor(num);
+                          }}
+                          aria-label={t.dashboard.dpaEditBtn}
+                          title={t.dashboard.dpaEditBtn}
+                          className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      )}
                     </div>
-                    <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-400">{t.dashboard.dpaScheduleLabel}</span>
-                      <span className="font-mono tabular-nums text-slate-300">
-                        {record?.guidance_date
-                          ? format(toDate(record.guidance_date), "d MMM yyyy", {
-                              locale: dateLocale,
-                            })
-                          : t.dashboard.dpaUnscheduled}
-                      </span>
-                    </div>
+
+                    {isEditing ? (
+                      <div
+                        className="mt-3 pt-2.5 border-t border-slate-800/80 space-y-1.5"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          {t.dashboard.dpaDateLabel}
+                        </label>
+                        <Input
+                          type="date"
+                          value={dpaDraft.guidance_date}
+                          onChange={(event) =>
+                            setDpaDraft((prev) => ({ ...prev, guidance_date: event.target.value }))
+                          }
+                          className="!py-1 !text-xs"
+                        />
+                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          {t.dashboard.dpaNotesLabel}
+                        </label>
+                        <Textarea
+                          rows={2}
+                          value={dpaDraft.notes}
+                          onChange={(event) =>
+                            setDpaDraft((prev) => ({ ...prev, notes: event.target.value }))
+                          }
+                          placeholder={t.dashboard.dpaNotesPlaceholder}
+                          className="!text-xs"
+                        />
+                        <div className="flex justify-end gap-1.5 pt-0.5">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setDpaEditing(null)}
+                            className="!text-[11px] !py-1"
+                          >
+                            {t.common.cancel}
+                          </Button>
+                          <Button
+                            type="button"
+                            onClick={() => saveDpaDetails(num)}
+                            disabled={dpaSaving}
+                            className="!text-[11px] !py-1"
+                          >
+                            <Save size={12} /> {t.dashboard.dpaSaveBtn}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-3 pt-2.5 border-t border-slate-800/80 space-y-1 text-[11px]">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-400">{t.dashboard.dpaScheduleLabel}</span>
+                          <span className="font-mono tabular-nums text-slate-300">
+                            {record?.guidance_date
+                              ? format(toDate(record.guidance_date), "d MMM yyyy", {
+                                  locale: dateLocale,
+                                })
+                              : t.dashboard.dpaUnscheduled}
+                          </span>
+                        </div>
+                        {record?.notes && (
+                          <p className="line-clamp-2 text-slate-400 leading-snug">
+                            {record.notes}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -1225,7 +1542,7 @@ export default function DashboardPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5 pt-1">
               {/* Metric 1: Actual Enrolled Credits */}
-              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
+              <TactileSurface className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
                 <div>
                   <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 leading-tight">
                     {t.dashboard.actualSksLabel}
@@ -1243,7 +1560,7 @@ export default function DashboardPage() {
                 <p className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-snug sm:line-clamp-2">
                   {workloadRisk.description}
                 </p>
-              </div>
+              </TactileSurface>
 
               {/* Metric 2: Target IPK / Target GPA (Integrated Tactical Stat Card) */}
               <div
@@ -1269,7 +1586,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Metric 3: Enrolled Courses */}
-              <div className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
+              <TactileSurface className="rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
                 <div>
                   <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 leading-tight">
                     {t.dashboard.activeCoursesLabel}
@@ -1292,11 +1609,11 @@ export default function DashboardPage() {
                       href="/academics"
                       className="text-blue-400 font-semibold hover:underline inline-flex items-center gap-0.5"
                     >
-                      {t.dashboard.registerCourseLink} <ArrowRight size={10} />
+                      <Plus size={11} /> {t.dashboard.registerCourseLink} <ArrowRight size={10} />
                     </Link>
                   </p>
                 )}
-              </div>
+              </TactileSurface>
 
               {/* Metric 4: Weekly Independent Study */}
               <Link
@@ -1322,7 +1639,7 @@ export default function DashboardPage() {
               </Link>
 
               {/* Metric 5: Bachelor's Degree Progress */}
-              <div className="col-span-2 sm:col-span-2 lg:col-span-1 rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
+              <TactileSurface className="col-span-2 sm:col-span-2 lg:col-span-1 rounded-xl bg-slate-900/80 p-3 sm:p-3.5 border border-slate-800/90 flex flex-col justify-between">
                 <div>
                   <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1 leading-tight">
                     {t.dashboard.bachelorProgressLabel(targetSksGoal)}
@@ -1343,13 +1660,13 @@ export default function DashboardPage() {
 
                 <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-500 ease-out"
                     style={{
                       width: `${gradProgressPct}%`,
                     }}
                   />
                 </div>
-              </div>
+              </TactileSurface>
             </div>
           </div>
         </>

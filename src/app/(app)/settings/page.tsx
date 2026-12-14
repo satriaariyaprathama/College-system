@@ -81,6 +81,7 @@ export default function SettingsPage() {
   const [portalUrl, setPortalUrl] = useState("");
 
   // AI BYOK State (Zero-Reveal Policy: raw stored keys are never held in DOM input value)
+  const [aiUserId, setAiUserId] = useState("");
   const [aiProvider, setAiProvider] = useState<AiProvider>("gemini");
   const [aiModels, setAiModels] = useState<Partial<Record<AiProvider, string>>>({});
   const [maskedKeys, setMaskedKeys] = useState<Partial<Record<AiProvider, string | null>>>({});
@@ -91,14 +92,24 @@ export default function SettingsPage() {
   const [customModelMode, setCustomModelMode] = useState<Partial<Record<AiProvider, boolean>>>({});
 
   useEffect(() => {
-    const cfg = getAiConfig();
-    setAiProvider(cfg.provider);
-    setAiModels(cfg.models);
-    setMaskedKeys({
-      gemini: getMaskedApiKey("gemini", cfg),
-      openrouter: getMaskedApiKey("openrouter", cfg),
-      groq: getMaskedApiKey("groq", cfg),
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled) return;
+      const id = data.user?.id ?? "";
+      setAiUserId(id);
+      const cfg = getAiConfig(id || undefined);
+      setAiProvider(cfg.provider);
+      setAiModels(cfg.models);
+      setMaskedKeys({
+        gemini: getMaskedApiKey("gemini", cfg),
+        openrouter: getMaskedApiKey("openrouter", cfg),
+        groq: getMaskedApiKey("groq", cfg),
+      });
     });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function isLikelyValidKey(provider: AiProvider, key: string): boolean {
@@ -110,7 +121,7 @@ export default function SettingsPage() {
   }
 
   function buildUpdatedConfig(providerOverride?: AiProvider): AiConfig {
-    const latest = getAiConfig();
+    const latest = getAiConfig(aiUserId || undefined);
     const activeProv = providerOverride ?? aiProvider;
     const draft = apiKeyInput.trim();
     return {
@@ -137,7 +148,7 @@ export default function SettingsPage() {
     silent = false
   ) {
     const prov = providerOverride ?? aiProvider;
-    const latest = getAiConfig();
+    const latest = getAiConfig(aiUserId || undefined);
     const key = (keyOverride ?? apiKeyInput.trim()) || (latest.apiKeys[prov] ?? "");
     setDetectingModels(true);
     try {
@@ -158,7 +169,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const prov = aiProvider;
-    const latest = getAiConfig();
+    const latest = getAiConfig(aiUserId || undefined);
     const key = apiKeyInput.trim() || (latest.apiKeys[prov] ?? "");
     if (!isLikelyValidKey(prov, key)) return;
     if (detectedModels[prov]?.length) return;
@@ -172,21 +183,21 @@ export default function SettingsPage() {
   function handleSaveAiConfig(e: React.FormEvent) {
     e.preventDefault();
     const next = buildUpdatedConfig();
-    saveAiConfig(next);
+    saveAiConfig(next, aiUserId || undefined);
     syncMaskedFromConfig(next);
     setApiKeyInput("");
     toast.success(t.ai.settings.savedToast);
   }
 
   function handleClearAiKey() {
-    const latest = getAiConfig();
+    const latest = getAiConfig(aiUserId || undefined);
     const next: AiConfig = {
       ...latest,
       provider: aiProvider,
       models: aiModels,
       apiKeys: { ...latest.apiKeys, [aiProvider]: "" },
     };
-    saveAiConfig(next);
+    saveAiConfig(next, aiUserId || undefined);
     syncMaskedFromConfig(next);
     setApiKeyInput("");
     toast.info(t.ai.settings.clearedToast);
@@ -194,13 +205,13 @@ export default function SettingsPage() {
 
   async function handleTestAi() {
     const next = buildUpdatedConfig();
-    saveAiConfig(next);
+    saveAiConfig(next, aiUserId || undefined);
     syncMaskedFromConfig(next);
     setApiKeyInput("");
     setTestingAi(true);
     try {
       const [res] = await Promise.all([
-        testAiConnection(),
+        testAiConnection(aiUserId || undefined),
         handleDetectModels(aiProvider, next.apiKeys[aiProvider], true),
       ]);
       toast.success(t.ai.settings.testSuccess(res.provider, res.model));
@@ -464,7 +475,7 @@ export default function SettingsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-slate-100 truncate">{portal.label}</p>
                   <a
-                    href={portal.url}
+                    href={sanitizeUrl(portal.url) ?? "#"}
                     target="_blank"
                     rel="noreferrer"
                     className="text-[11px] text-blue-400 hover:underline inline-flex items-center gap-1 truncate max-w-full"

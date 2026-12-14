@@ -81,10 +81,16 @@ function AcademicCalendar({
   items,
   month,
   setMonth,
+  selectedDate,
+  onSelectDate,
+  onAddOnDate,
 }: {
   items: AcademicEvent[];
   month: Date;
   setMonth: (date: Date) => void;
+  selectedDate: string;
+  onSelectDate: (dateKey: string) => void;
+  onAddOnDate: (dateKey: string) => void;
 }) {
   const { lang, t } = useLanguage();
   const year = month.getFullYear();
@@ -140,35 +146,43 @@ function AcademicCalendar({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-slate-400">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1 text-center text-[10px] font-medium text-slate-400">
         {t.weekdaysShort.map((day) => (
-          <div key={day} className="py-1">
+          <div key={day} className="min-w-0 truncate py-1">
             {day}
           </div>
         ))}
       </div>
 
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      <div className="mt-1 grid grid-cols-7 gap-0.5 sm:gap-1">
         {cells.map((day, index) => {
           if (!day) {
-            return <div key={index} className="min-h-10 rounded-lg" />;
+            return <div key={`empty-${index}`} className="min-h-10 rounded-lg" />;
           }
 
+          const key = dateKey(day);
           const event = hasEvent(day);
-          const isToday = dateKey(day) === todayKey;
+          const isToday = key === todayKey;
+          const isSelected = key === selectedDate;
 
           return (
-            <div
-              key={day}
-              className={`flex min-h-10 flex-col items-center justify-center rounded-lg border text-xs ${
-                isToday
-                  ? "border-blue-500/40 bg-blue-950/40 text-blue-300"
-                  : "border-slate-800 bg-[#0B1120] text-slate-300"
+            <button
+              type="button"
+              key={key}
+              onClick={() => onSelectDate(key)}
+              aria-pressed={isSelected}
+              aria-label={key}
+              className={`flex min-h-10 min-w-0 cursor-pointer flex-col items-center justify-center rounded-lg border text-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${
+                isSelected
+                  ? "border-blue-500 bg-blue-950/60 text-blue-200 ring-1 ring-blue-500/50"
+                  : isToday
+                  ? "border-blue-500/40 bg-blue-950/40 text-blue-300 hover:bg-blue-950/60"
+                  : "border-slate-800 bg-[#0B1120] text-slate-300 hover:border-slate-700 hover:bg-slate-900"
               }`}
             >
               <span
                 className={`font-medium ${
-                  isToday ? "text-blue-300 font-bold" : "text-slate-300"
+                  isSelected || isToday ? "text-blue-300 font-bold" : "text-slate-300"
                 }`}
               >
                 {day}
@@ -177,7 +191,7 @@ function AcademicCalendar({
               {event && (
                 <span className="mt-1 h-1.5 w-1.5 rounded-full bg-blue-400" />
               )}
-            </div>
+            </button>
           );
         })}
       </div>
@@ -186,6 +200,58 @@ function AcademicCalendar({
         <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
         {t.review.calendar.academicMilestoneLegend}
       </div>
+
+      {(() => {
+        const agenda = items.filter((event) => {
+          const end = event.end_date ?? event.start_date;
+          return selectedDate >= event.start_date && selectedDate <= end;
+        });
+
+        return (
+          <div className="mt-4 rounded-xl border border-slate-800 bg-[#0B1120] p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+              <p className="text-xs font-semibold text-slate-200">
+                {t.review.calendar.selectedAgendaTitle}
+                <span className="ml-1.5 font-mono text-[11px] text-blue-300">
+                  {selectedDate}
+                </span>
+              </p>
+              <Badge color={agenda.length > 0 ? "indigo" : "zinc"}>
+                {t.review.calendar.eventsOnDate(agenda.length)}
+              </Badge>
+            </div>
+
+            {agenda.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-slate-800 px-3 py-3 text-center text-xs text-slate-400">
+                {t.review.calendar.selectedAgendaEmpty}
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                {agenda.map((event) => (
+                  <div
+                    key={event.id}
+                    className="rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2"
+                  >
+                    <p className="text-xs font-medium text-slate-200">{event.name}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      {t.review.calendar.eventTypes[formatEventType(event.type)] ??
+                        formatEventType(event.type)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <Button
+              variant="secondary"
+              onClick={() => onAddOnDate(selectedDate)}
+              className="mt-2.5 min-h-10 w-full !text-xs"
+            >
+              <Plus size={13} /> {t.review.calendar.addMilestoneOnDateBtn}
+            </Button>
+          </div>
+        );
+      })()}
     </Card>
   );
 }
@@ -220,10 +286,13 @@ export default function CalendarDpaTab() {
   const [loading, setLoading] = useState(true);
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [eventForm, setEventForm] = useState(emptyEventForm);
-  const [calendarMonth, setCalendarMonth] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
+    // Derive from the WIB date key so SSR prerender and client hydration agree
+    // regardless of the host server timezone.
+    const [y, m] = getWibDateKey().split("-").map(Number);
+    return new Date(y, m - 1, 1);
   });
+  const [selectedDateKey, setSelectedDateKey] = useState(() => getWibDateKey());
 
   async function loadData() {
     setLoading(true);
@@ -354,8 +423,8 @@ export default function CalendarDpaTab() {
   }
 
   // Academic Events handlers
-  function openCreateEvent() {
-    setEventForm(emptyEventForm);
+  function openCreateEvent(prefillStart?: string) {
+    setEventForm({ ...emptyEventForm, start_date: prefillStart ?? "" });
     setEventModalOpen(true);
   }
 
@@ -483,6 +552,7 @@ export default function CalendarDpaTab() {
             return (
               <Card
                 key={num}
+                interactive
                 className={`flex flex-col justify-between transition min-w-0 max-w-full overflow-hidden border ${
                   isDone
                     ? "border-emerald-500/30 bg-emerald-950/20"
@@ -581,7 +651,7 @@ export default function CalendarDpaTab() {
               ))}
             </Select>
 
-            <Button onClick={openCreateEvent} className="!text-xs !py-1.5 shrink-0 whitespace-nowrap">
+            <Button onClick={() => openCreateEvent()} className="!text-xs !py-1.5 shrink-0 whitespace-nowrap">
               <Plus size={14} className="shrink-0" /> {t.review.calendar.newMilestoneBtn}
             </Button>
           </div>
@@ -598,6 +668,9 @@ export default function CalendarDpaTab() {
                 items={events}
                 month={calendarMonth}
                 setMonth={setCalendarMonth}
+                selectedDate={selectedDateKey}
+                onSelectDate={setSelectedDateKey}
+                onAddOnDate={(dateKey) => openCreateEvent(dateKey)}
               />
             </div>
 
@@ -610,15 +683,25 @@ export default function CalendarDpaTab() {
 
                   const normalizedType = formatEventType(ev.type);
                   const displayType = t.review.calendar.eventTypes[normalizedType] ?? normalizedType;
+                  const eventEnd = ev.end_date ?? ev.start_date;
+                  const coversSelected =
+                    selectedDateKey >= ev.start_date && selectedDateKey <= eventEnd;
 
                   return (
                     <div key={ev.id} className="relative">
                       <span
                         className={`absolute -left-[23px] top-3.5 h-2.5 w-2.5 rounded-full border-2 border-[#070B14] ${
-                          past ? "bg-slate-600" : "bg-blue-500"
+                          coversSelected ? "bg-blue-400" : past ? "bg-slate-600" : "bg-blue-500"
                         }`}
                       />
-                      <Card className="flex items-start justify-between gap-3 !p-3.5 hover:border-slate-700 transition">
+                      <Card
+                        interactive
+                        className={`flex items-start justify-between gap-3 !p-3.5 transition hover:border-slate-700 ${
+                          coversSelected
+                            ? "border-blue-500/50 ring-1 ring-blue-500/40"
+                            : ""
+                        }`}
+                      >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-semibold text-slate-100">

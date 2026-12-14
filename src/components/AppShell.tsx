@@ -17,17 +17,26 @@ import {
   X,
   Compass,
   Globe,
+  Sparkles,
+  ChevronRight,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { getAiConfig, setAiActiveUserId } from "@/lib/aiService";
+import { FlightCopilotDrawer } from "@/components/FlightCopilotDrawer";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useUserPrefs } from "@/context/UserPrefsContext";
+import { sanitizeUrl } from "@/lib/utils";
+import {
+  LEGACY_CURRENT_SEMESTER_KEY,
+  currentSemesterStorageKey,
+} from "@/lib/user-prefs";
 
 function BrandLogo({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
     <Image
-      src="/icon.svg"
+      src="/icon.svg?v=4"
       alt="Kuliah Hub"
       width={size}
       height={size}
@@ -119,9 +128,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const supabase = createClient();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { semesters, currentSemesterId, setCurrentSemesterId } = useSemesters();
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotPing, setCopilotPing] = useState(false);
+  const { semesters, currentSemesterId, setCurrentSemesterId, loading: semestersLoading } = useSemesters();
   const { t } = useLanguage();
-  const { prefs } = useUserPrefs();
+  const { prefs, loaded: prefsLoaded } = useUserPrefs();
+
+  // Non-trapping onboarding guard: only brand-new accounts (zero semesters AND
+  // no onboarding flag) are pushed to /onboarding. Legacy users with semesters
+  // are never redirected, whether or not schema patch V7 is applied remotely.
+  useEffect(() => {
+    if (!prefsLoaded || semestersLoading) return;
+    if (semesters.length === 0 && !prefs.onboardingCompleted) {
+      router.replace("/onboarding");
+    }
+  }, [prefsLoaded, semestersLoading, semesters.length, prefs.onboardingCompleted, router]);
+
+  // Bind the BYOK resolver to the signed-in user so every legacy AI caller reads
+  // the correct userId-scoped bucket without threading the id through props.
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (cancelled) return;
+        const id = data.user?.id ?? null;
+        setAiActiveUserId(id);
+        // Touch the config once so any legacy unscoped key is migrated eagerly.
+        if (id) getAiConfig(id);
+      })
+      .catch(() => setAiActiveUserId(null));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Global Cmd/Ctrl + K shortcut for the Flight Copilot drawer.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCopilotPing(true);
+        setCopilotOpen((prev) => !prev);
+        window.setTimeout(() => setCopilotPing(false), 650);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // 6 Core Navigation Pillars
   const mainNav = [
@@ -144,6 +199,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   async function handleLogout() {
+    setAiActiveUserId(null);
+    // Drop the per-user focus timer snapshot and active-semester selection so a
+    // shared device never resumes a previous user's session.
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        window.localStorage.removeItem(`kh_focus_timer_${user.id}`);
+        window.localStorage.removeItem(currentSemesterStorageKey(user.id));
+      }
+      window.localStorage.removeItem(LEGACY_CURRENT_SEMESTER_KEY);
+    } catch {
+      // Storage may be unavailable (private mode / quota) — logout must proceed.
+    }
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
@@ -169,10 +239,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Active Semester Context Selector */}
-        <div className="mb-4 rounded-xl border border-slate-800/80 bg-[#070B14]/75 p-2">
-          <p className="mb-1 px-1 text-[9px] font-semibold uppercase tracking-wider text-slate-500">
-            {t.common.activeTermLabel}
-          </p>
+        <div className="mb-4 rounded-xl border border-slate-800/80 bg-[#070B14]/75 p-2 transition-colors hover:border-blue-500/35">
+          <div className="mb-1 flex items-center justify-between px-1">
+            <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+              {t.common.activeTermLabel}
+            </p>
+            <span
+              className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                currentSemesterId
+                  ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
+                  : "bg-slate-600"
+              }`}
+            />
+          </div>
           <SemesterSelect
             semesters={semesters}
             value={currentSemesterId}
@@ -183,7 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Primary Navigation Section */}
         <div>
-          <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
             {t.common.navSectionLabel}
           </p>
           <nav className="space-y-0.5">
@@ -195,30 +274,62 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
+                  className={`group kh-nav-item flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium active:scale-[0.985] outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
                     active
-                      ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold shadow-2xs"
-                      : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
+                      ? "bg-blue-600/15 text-white border border-blue-500/35 font-semibold shadow-2xs"
+                      : "border border-transparent text-slate-400 hover:border-slate-800/80 hover:bg-slate-900/70 hover:text-slate-100"
                   }`}
                 >
                   {active && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-blue-400" />
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,0.85)]" />
                   )}
                   <Icon
                     size={16}
-                    className={`shrink-0 ${active ? "text-blue-400" : "text-slate-400"}`}
+                    className={`shrink-0 transition-transform duration-200 ${
+                      active
+                        ? "scale-105 text-blue-400"
+                        : "text-slate-400 group-hover:scale-110 group-hover:text-blue-300"
+                    }`}
                   />
-                  <span className="truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate transition-transform duration-150 group-hover:translate-x-0.5">
+                    {item.label}
+                  </span>
+                  {!active && (
+                    <ChevronRight
+                      size={13}
+                      className="shrink-0 -translate-x-1 text-slate-500 opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:text-blue-300 group-hover:opacity-80"
+                    />
+                  )}
                 </Link>
               );
             })}
           </nav>
+
+          <button
+            type="button"
+            onClick={() => setCopilotOpen(true)}
+            data-testid="flight-copilot-trigger"
+            className={`group kh-shimmer relative mt-2 flex w-full items-center gap-2.5 overflow-hidden rounded-lg border bg-blue-950/30 px-2.5 py-2 text-[13px] font-semibold text-blue-200 transition hover:border-blue-500/50 hover:bg-blue-900/40 hover:text-white outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer ${
+              copilotPing ? "kh-save-pulse border-blue-400/60" : "border-blue-500/25"
+            }`}
+          >
+            <Sparkles
+              size={16}
+              className="shrink-0 text-blue-400 transition-transform duration-200 group-hover:rotate-12 group-hover:scale-110"
+            />
+            <span className="truncate">{t.ai.copilot.openDrawerBtn}</span>
+            <kbd className="ml-auto shrink-0 rounded border border-slate-700 bg-[#070B14] px-1 py-0.5 font-mono text-[9px] font-medium text-slate-400 transition-transform group-active:translate-y-px">
+              {t.ai.copilot.shortcutHint}
+            </kbd>
+            <span className="absolute left-1.5 top-1/2 -mt-0.5 hidden h-1.5 w-1.5 -translate-y-3 rounded-full bg-cyan-400 shadow-[0_0_6px_rgba(56,189,248,0.9)] md:block" />
+            <span className="kh-beacon absolute right-2 top-2 h-1 w-1 rounded-full bg-cyan-400" />
+          </button>
         </div>
 
         {/* Campus Portals (Optional — rendered only when user configured portals in Settings) */}
         {prefs.portals.length > 0 && (
           <div className="mt-4 border-t border-slate-800/70 pt-3.5">
-            <div className="mb-1.5 flex items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="mb-1.5 flex items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               <Compass size={11} />
               <span>{t.common.universityPortals}</span>
             </div>
@@ -226,13 +337,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {prefs.portals.map((link) => (
                 <a
                   key={link.id}
-                  href={link.url}
+                  href={sanitizeUrl(link.url) ?? "#"}
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50"
                 >
                   <span className="truncate">{link.label}</span>
-                  <ExternalLink size={11} className="text-slate-600 shrink-0" />
+                  <ExternalLink size={11} className="text-slate-400 shrink-0" />
                 </a>
               ))}
             </div>
@@ -246,14 +357,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="border-t border-slate-800/80 pt-2.5 space-y-0.5">
           <Link
             href="/settings"
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
+            className={`group kh-nav-item flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium active:scale-[0.985] outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 ${
               pathname === "/settings"
-                ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold"
-                : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
+                ? "bg-blue-600/15 text-white border border-blue-500/35 font-semibold"
+                : "border border-transparent text-slate-400 hover:border-slate-800/80 hover:bg-slate-900/70 hover:text-slate-100"
             }`}
           >
-            <Settings size={16} />
-            <span>{t.common.settings}</span>
+            {pathname === "/settings" && (
+              <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,0.85)]" />
+            )}
+            <Settings
+              size={16}
+              className={`shrink-0 transition-transform duration-200 ${
+                pathname === "/settings"
+                  ? "text-blue-400"
+                  : "group-hover:rotate-45 group-hover:text-blue-300"
+              }`}
+            />
+            <span className="truncate transition-transform duration-150 group-hover:translate-x-0.5">
+              {t.common.settings}
+            </span>
           </Link>
 
           <LanguageSwitchRow />
@@ -294,6 +417,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => setCopilotOpen(true)}
+            aria-label={t.ai.copilot.openDrawerBtn}
+            className={`relative flex min-h-10 min-w-10 items-center justify-center rounded-lg border bg-blue-950/40 text-blue-300 transition hover:bg-blue-900/50 hover:text-white outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer ${
+              copilotPing ? "kh-save-pulse border-blue-400/60" : "border-blue-500/25"
+            }`}
+          >
+            <Sparkles size={17} className="transition-transform duration-200 active:rotate-12 active:scale-110" />
+            <span className="kh-beacon absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-cyan-400" />
+          </button>
 
           <button
             onClick={() => setMobileMenuOpen((v) => !v)}
@@ -337,7 +472,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               {/* Active Semester Selector in Drawer */}
               <div className="rounded-xl border border-slate-800/80 bg-[#070B14]/75 p-2">
-                <p className="mb-1 px-1 text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+                <p className="mb-1 px-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400">
                   {t.common.activeTermLabel}
                 </p>
                 <SemesterSelect
@@ -350,7 +485,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               {/* Primary Navigation in Drawer */}
               <div>
-                <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   {t.common.navSectionLabel}
                 </p>
                 <nav className="space-y-0.5">
@@ -363,17 +498,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={item.href}
                         href={item.href}
                         onClick={() => setMobileMenuOpen(false)}
-                        className={`relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
+                        className={`group kh-nav-item flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium active:scale-[0.985] ${
                           active
-                            ? "bg-blue-600/15 text-white border border-blue-500/30 font-semibold"
-                            : "border border-transparent text-slate-400 hover:bg-slate-900/80 hover:text-slate-200"
+                            ? "bg-blue-600/15 text-white border border-blue-500/35 font-semibold"
+                            : "border border-transparent text-slate-400 hover:bg-slate-900/70 hover:text-slate-100"
                         }`}
                       >
                         {active && (
-                          <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-blue-400" />
+                          <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,0.85)]" />
                         )}
-                        <Icon size={16} className={`shrink-0 ${active ? "text-blue-400" : "text-slate-400"}`} />
-                        <span className="truncate">{item.label}</span>
+                        <Icon
+                          size={16}
+                          className={`shrink-0 transition-transform duration-200 ${
+                            active
+                              ? "text-blue-400"
+                              : "text-slate-400 group-hover:scale-110 group-hover:text-blue-300"
+                          }`}
+                        />
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
                       </Link>
                     );
                   })}
@@ -383,20 +525,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {/* Campus Portals (Optional) */}
               {prefs.portals.length > 0 && (
                 <div className="border-t border-slate-800/70 pt-3">
-                  <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1.5">
+                  <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1.5">
                     <Compass size={11} /> {t.common.universityPortals}
                   </p>
                   <div className="space-y-0.5">
                     {prefs.portals.map((link) => (
                       <a
                         key={link.id}
-                        href={link.url}
+                        href={sanitizeUrl(link.url) ?? "#"}
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-slate-400 hover:bg-slate-900/80 hover:text-blue-400 transition outline-none focus:outline-none"
                       >
                         <span className="truncate">{link.label}</span>
-                        <ExternalLink size={12} className="text-slate-600 shrink-0" />
+                        <ExternalLink size={12} className="text-slate-400 shrink-0" />
                       </a>
                     ))}
                   </div>
@@ -435,8 +577,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main content */}
-      <main className="min-w-0 w-full max-w-full flex-1 h-dvh overflow-y-auto overflow-x-hidden bg-[#070B14] px-3.5 pb-24 pt-16 sm:px-6 md:px-8 md:py-7 max-md:no-scrollbar">
-        <div className="mx-auto w-full max-w-6xl min-w-0">{children}</div>
+      <main className="min-w-0 w-full max-w-full flex-1 h-dvh overflow-y-auto overflow-x-hidden bg-[#070B14] px-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-16 sm:px-6 md:px-8 md:py-7 max-md:no-scrollbar">
+        <div key={pathname} className="kh-tab-enter mx-auto w-full max-w-6xl min-w-0">
+          {children}
+        </div>
       </main>
 
       {/* Mobile bottom nav: 6 direct pillars */}
@@ -450,20 +594,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative flex flex-col items-center justify-center py-1.5 text-[10px] transition outline-none focus:outline-none ${
+                className={`group relative flex min-w-0 flex-col items-center justify-center px-0.5 py-1.5 text-[10px] transition active:scale-90 outline-none focus:outline-none ${
                   active ? "text-blue-400 font-semibold" : "text-slate-400 hover:text-slate-200"
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 inset-x-2 h-0.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+                  <span className="absolute top-0 inset-x-2 h-0.5 rounded-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.95)]" />
                 )}
-                <Icon size={17} />
-                <span className="mt-0.5 truncate">{item.label}</span>
+                <Icon
+                  size={17}
+                  className={`shrink-0 transition-transform duration-200 ${
+                    active ? "-translate-y-0.5 scale-105" : "group-hover:scale-105"
+                  }`}
+                />
+                <span className="mt-0.5 block w-full truncate text-center leading-tight">{item.label}</span>
               </Link>
             );
           })}
         </div>
       </nav>
+
+      <FlightCopilotDrawer open={copilotOpen} onClose={() => setCopilotOpen(false)} />
     </div>
   );
 }
@@ -488,7 +639,7 @@ function SemesterSelect({
     <select
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value || null)}
-      className="w-full rounded-lg border border-slate-800/90 bg-[#0B1120] px-2 py-1.5 text-xs font-medium text-slate-200 shadow-2xs focus:border-blue-500 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer"
+      className="w-full rounded-lg border border-slate-800/90 bg-[#0B1120] px-2 py-1.5 text-xs font-medium text-slate-200 shadow-2xs transition hover:border-slate-700 focus:border-blue-500 outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer"
     >
       <option value="">{allSemestersLabel}</option>
       {semesters.map((s) => (

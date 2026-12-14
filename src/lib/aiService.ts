@@ -1,6 +1,25 @@
 import type { Course, Priority, TaskSource } from "@/lib/types";
 import type { Lang } from "@/lib/i18n";
 import { getWibDateKey } from "@/lib/date";
+import {
+  clampCopilotHistory,
+  normalizeCopilotTurn,
+  type CopilotChatMessage,
+  type CopilotContext,
+  type CopilotTurnResult,
+} from "@/lib/copilot";
+
+export type {
+  CopilotActionCard,
+  CopilotChatMessage,
+  CopilotContext,
+  CopilotScheduleBriefCard,
+  CopilotScheduleItem,
+  CopilotStudySprintCard,
+  CopilotTaskDraftCard,
+  CopilotNoteClarifyCard,
+  CopilotTurnResult,
+} from "@/lib/copilot";
 
 export type AiProvider = "gemini" | "openrouter" | "groq";
 
@@ -35,6 +54,27 @@ export class AiServiceError extends Error {
 }
 
 const AI_STORAGE_KEY = "kuliah_hub_ai_byok_v1";
+
+/**
+ * Multi-user browser safety: BYOK config is scoped per Supabase user.
+ * `registeredAiUserId` lets legacy callers (which never pass userId) still read
+ * the correct scoped bucket once the app shell resolves the session.
+ * The raw API key is never written anywhere except this userId-scoped bucket.
+ */
+let registeredAiUserId: string | null = null;
+
+export function setAiActiveUserId(userId: string | null): void {
+  registeredAiUserId = userId && userId.trim() ? userId : null;
+}
+
+function resolveAiUserId(userId?: string | null): string | null {
+  const candidate = (userId ?? registeredAiUserId ?? "").trim();
+  return candidate.length > 0 ? candidate : null;
+}
+
+function aiStorageKey(userId: string | null): string {
+  return userId ? `${AI_STORAGE_KEY}_${userId}` : AI_STORAGE_KEY;
+}
 
 export const DEFAULT_PROVIDER_MODELS: Record<AiProvider, string> = {
   gemini: "gemini-2.5-flash-lite",
@@ -282,50 +322,76 @@ const EMPTY_CONFIG: AiConfig = {
   models: {},
 };
 
-export function getAiConfig(): AiConfig {
+function parseStoredConfig(raw: string): AiConfig {
+  const parsed = JSON.parse(raw) as Partial<AiConfig>;
+  const provider: AiProvider =
+    parsed.provider === "openrouter" || parsed.provider === "groq"
+      ? parsed.provider
+      : "gemini";
+  return {
+    provider,
+    apiKeys: {
+      gemini: parsed.apiKeys?.gemini ?? "",
+      openrouter: parsed.apiKeys?.openrouter ?? "",
+      groq: parsed.apiKeys?.groq ?? "",
+    },
+    models: parsed.models ?? {},
+  };
+}
+
+/**
+ * Reads the userId-scoped BYOK config, migrating a single legacy (unscoped) key
+ * into the scoped bucket on first read. Never logs or returns raw keys.
+ */
+export function getAiConfig(userId?: string): AiConfig {
   if (typeof window === "undefined") return EMPTY_CONFIG;
+  const resolvedId = resolveAiUserId(userId);
+  const scopedKey = aiStorageKey(resolvedId);
   try {
-    const raw = window.localStorage.getItem(AI_STORAGE_KEY);
-    if (!raw) return EMPTY_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<AiConfig>;
-    const provider: AiProvider =
-      parsed.provider === "openrouter" || parsed.provider === "groq"
-        ? parsed.provider
-        : "gemini";
-    return {
-      provider,
-      apiKeys: {
-        gemini: parsed.apiKeys?.gemini ?? "",
-        openrouter: parsed.apiKeys?.openrouter ?? "",
-        groq: parsed.apiKeys?.groq ?? "",
-      },
-      models: parsed.models ?? {},
-    };
+    const rawScoped = window.localStorage.getItem(scopedKey);
+    if (rawScoped) return parseStoredConfig(rawScoped);
+
+    if (resolvedId) {
+      const legacyRaw = window.localStorage.getItem(AI_STORAGE_KEY);
+      if (legacyRaw) {
+        try {
+          window.localStorage.setItem(scopedKey, legacyRaw);
+        } catch {
+          // Ignore storage quota / restricted mode errors
+        }
+        return parseStoredConfig(legacyRaw);
+      }
+    }
+    return EMPTY_CONFIG;
   } catch {
     return EMPTY_CONFIG;
   }
 }
 
-export function saveAiConfig(config: AiConfig): void {
+export function saveAiConfig(config: AiConfig, userId?: string): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(config));
+    window.localStorage.setItem(
+      aiStorageKey(resolveAiUserId(userId)),
+      JSON.stringify(config)
+    );
   } catch {
     // Ignore storage quota / restricted mode errors
   }
 }
 
-export function getActiveApiKey(config: AiConfig = getAiConfig()): string {
-  return (config.apiKeys[config.provider] ?? "").trim();
+export function getActiveApiKey(config?: AiConfig, userId?: string): string {
+  const cfg = config ?? getAiConfig(userId);
+  return (cfg.apiKeys[cfg.provider] ?? "").trim();
 }
 
-export function hasActiveAiKey(): boolean {
-  return getActiveApiKey().length > 0;
+export function hasActiveAiKey(userId?: string): boolean {
+  return getActiveApiKey(undefined, userId).length > 0;
 }
 
 function clampTokens(tokens?: number): number {
   if (!tokens || !Number.isFinite(tokens)) return 800;
-  return Math.max(128, Math.min(1200, Math.round(tokens)));
+  return Math.max(128, Math.min(1600, Math.round(tokens)));
 }
 
 async function callGeminiModel(
@@ -436,9 +502,10 @@ async function callOpenAiCompatible(
  * Uniform multi-provider BYOK text generator with automatic fallback models on 404/rate-limit.
  */
 export async function generateAiText(
-  opts: AiGenerateOptions
+  opts: AiGenerateOptions,
+  userId?: string
 ): Promise<AiGenerateResult> {
-  const config = getAiConfig();
+  const config = getAiConfig(userId);
   const apiKey = getActiveApiKey(config);
 
   if (!apiKey) {
@@ -487,7 +554,19 @@ export async function generateAiText(
       const text = await invokeModel(model);
       return { text, provider: config.provider, model };
     } catch (err) {
-      lastErr = err;
+      lastErr =
+        err instanceof AiServiceError
+          ? new AiServiceError(
+              err.code,
+              sanitizeAiErrorText(err.message, apiKey)
+            )
+          : new AiServiceError(
+              "API_ERROR",
+              sanitizeAiErrorText(
+                err instanceof Error ? err.message : String(err),
+                apiKey
+              )
+            );
     }
   }
   throw lastErr;
@@ -517,13 +596,18 @@ function extractJsonObject<T>(raw: string): T {
   }
 }
 
-export async function testAiConnection(): Promise<{ model: string; provider: AiProvider }> {
-  const result = await generateAiText({
-    systemPrompt: "Reply with exactly: OK",
-    userPrompt: "Ping",
-    maxOutputTokens: 128,
-    temperature: 0,
-  });
+export async function testAiConnection(
+  userId?: string
+): Promise<{ model: string; provider: AiProvider }> {
+  const result = await generateAiText(
+    {
+      systemPrompt: "Reply with exactly: OK",
+      userPrompt: "Ping",
+      maxOutputTokens: 128,
+      temperature: 0,
+    },
+    userId
+  );
   return { model: result.model, provider: result.provider };
 }
 
@@ -544,20 +628,34 @@ export async function analyzeUnclearPoint(params: {
   topic: string | null;
   unclearPoints: string;
   lang: Lang;
+  program?: string | null;
+  university?: string | null;
+  userId?: string;
 }): Promise<StudyCopilotResult> {
   const isId = params.lang === "id";
+  const programLabel = (params.program ?? "").trim();
+  const universityLabel = (params.university ?? "").trim();
+
+  const persona = isId
+    ? `Kamu adalah AI Study Copilot untuk ${programLabel || "seorang mahasiswa"}${
+        universityLabel ? ` di ${universityLabel}` : ""
+      }.`
+    : `You are an AI Study Copilot for ${
+        programLabel || "an undergraduate student"
+      }${universityLabel ? ` at ${universityLabel}` : ""}.`;
+
   const systemPrompt = isId
-    ? `Kamu adalah AI Study Copilot untuk mahasiswa S1 Sistem Informasi Universitas Ahmad Dahlan (UAD).
+    ? `${persona}
 Kembalikan HANYA JSON valid dengan struktur:
 {
-  "conceptExplanation": "Penjelasan konsep yang terstruktur, jelas, dan mudah dipahami mahasiswa S1 Sistem Informasi (maks 160 kata)",
+  "conceptExplanation": "Penjelasan konsep yang terstruktur, jelas, dan mudah dipahami mahasiswa (maks 160 kata)",
   "practicalAnalogy": "Analogi praktis dunia nyata / sistem IT yang relatable (maks 90 kata)",
   "twoHourChecklist": ["Langkah 1 (0-30 mnt): ...", "Langkah 2 (30-75 mnt): ...", "Langkah 3 (75-105 mnt): ...", "Langkah 4 (105-120 mnt): ..."]
 }`
-    : `You are an AI Study Copilot for an Information Systems (S1) undergraduate student at UAD.
+    : `${persona}
 Return ONLY valid JSON with this exact shape:
 {
-  "conceptExplanation": "Clear, structured concept explanation tailored to an IS undergraduate (max 160 words)",
+  "conceptExplanation": "Clear, structured concept explanation tailored to the student's level (max 160 words)",
   "practicalAnalogy": "Relatable real-world or IT systems analogy (max 90 words)",
   "twoHourChecklist": ["Step 1 (0-30m): ...", "Step 2 (30-75m): ...", "Step 3 (75-105m): ...", "Step 4 (105-120m): ..."]
 }`;
@@ -576,7 +674,7 @@ Return ONLY valid JSON with this exact shape:
     maxOutputTokens: 900,
     temperature: 0.35,
     jsonMode: true,
-  });
+  }, params.userId);
 
   const parsed = extractJsonObject<{
     conceptExplanation?: string;
@@ -737,10 +835,22 @@ export async function generateStrategicAnalysis(params: {
   studyTargetHours: string;
   studyPct: number;
   lang: Lang;
+  program?: string | null;
+  university?: string | null;
+  userId?: string;
 }): Promise<StrategicAnalysisResult> {
   const isId = params.lang === "id";
+  const programLabel = (params.program ?? "").trim();
+  const universityLabel = (params.university ?? "").trim();
+  const personaId = `${
+    programLabel ? `mahasiswa ${programLabel}` : "seorang mahasiswa"
+  }${universityLabel ? ` di ${universityLabel}` : ""}`;
+  const personaEn = `${
+    programLabel ? `a ${programLabel} student` : "an undergraduate student"
+  }${universityLabel ? ` at ${universityLabel}` : ""}`;
+
   const systemPrompt = isId
-    ? `Kamu adalah Academic Strategist untuk mahasiswa S1 Sistem Informasi.
+    ? `Kamu adalah Academic Strategist untuk ${personaId}.
 Berdasarkan telemetri heuristik berikut, susun rencana prioritas aksi konkret minggu ini.
 Kembalikan HANYA JSON valid:
 {
@@ -751,7 +861,7 @@ Kembalikan HANYA JSON valid:
   "studyFocus": "Rekomendasi strategi Belajar Mandiri minggu ini (maks 50 kata)"
 }
 Maksimal 4 item di priorities.`
-    : `You are an Academic Strategist for an Information Systems undergraduate.
+    : `You are an Academic Strategist for ${personaEn}.
 Based on the deterministic telemetry below, produce a concrete weekly priority action plan.
 Return ONLY valid JSON:
 {
@@ -776,13 +886,16 @@ Maximum 4 items in priorities.`;
     },
   });
 
-  const res = await generateAiText({
-    systemPrompt,
-    userPrompt,
-    maxOutputTokens: 850,
-    temperature: 0.3,
-    jsonMode: true,
-  });
+  const res = await generateAiText(
+    {
+      systemPrompt,
+      userPrompt,
+      maxOutputTokens: 850,
+      temperature: 0.3,
+      jsonMode: true,
+    },
+    params.userId
+  );
 
   const parsed = extractJsonObject<{
     headline?: string;
@@ -809,6 +922,258 @@ Maximum 4 items in priorities.`;
     headline: (parsed.headline ?? "").trim(),
     priorities: priorities.filter((p) => p.action.length > 0),
     studyFocus: (parsed.studyFocus ?? "").trim(),
+    model: res.model,
+    provider: res.provider,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* OPSI D: GLOBAL FLIGHT COPILOT (Generative UI Action Cards, Cmd/Ctrl + K)   */
+/* -------------------------------------------------------------------------- */
+
+function formatCopilotContext(
+  context: CopilotContext,
+  lang: Lang
+): string {
+  const attendance = context.courses.map((course) => {
+    const total = Math.max(0, course.totalMeetings || 0);
+    const maxAllowed = total > 0 ? Math.floor(total * 0.25) : 0;
+    const percent =
+      total > 0 ? Math.round(((total - course.absentCount) / total) * 100) : 100;
+    return {
+      courseId: course.id,
+      course: course.name,
+      code: course.code ?? null,
+      dayOfWeek: course.dayOfWeek,
+      time:
+        course.startTime && course.endTime
+          ? `${course.startTime}-${course.endTime}`
+          : course.startTime ?? null,
+      room: course.room,
+      absences: course.absentCount,
+      totalMeetings: total,
+      maxAllowedAbsences: maxAllowed,
+      attendancePercent: percent,
+      atRisk: total > 0 && course.absentCount >= maxAllowed,
+    };
+  });
+
+  return JSON.stringify(
+    {
+      language: lang,
+      todayWib: context.todayWib,
+      activeSemester: context.semesterLabel ?? null,
+      program: context.program ?? null,
+      university: context.university ?? null,
+      courses: attendance,
+      openTasks: context.openTasks,
+      openUnclearPoints: context.unclearPoints,
+      weeklyStudyQuota: context.studyQuota ?? null,
+    },
+    null,
+    1
+  );
+}
+
+function formatCopilotTranscript(messages: CopilotChatMessage[]): string {
+  const history = clampCopilotHistory(messages);
+  const lines = history.map(
+    (message) => `${message.role === "user" ? "Student" : "Copilot"}: ${message.text}`
+  );
+  return lines.join("\n");
+}
+
+export interface FlightCopilotTurnParams {
+  messages: CopilotChatMessage[];
+  context: CopilotContext;
+  lang: Lang;
+  userId?: string;
+}
+
+export async function runFlightCopilotTurn(
+  params: FlightCopilotTurnParams
+): Promise<CopilotTurnResult> {
+  const isId = params.lang === "id";
+  const systemPrompt = isId
+    ? `Kamu adalah Flight Copilot pada aplikasi akademik "Kuliah Hub" untuk mahasiswa.
+Kamu membantu mahasiswa merencanakan tugas, membaca jadwal, mengelola risiko presensi (batas minimal 75%), dan menyusun sprint belajar.
+Jawab ringkas, konkret, dan hanya berdasarkan data telemetri yang diberikan. Jangan mengarang mata kuliah, tugas, atau deadline.
+
+Kembalikan HANYA JSON valid dengan bentuk:
+{
+  "reply": "Jawaban ringkas maksimal 120 kata dalam Bahasa Indonesia.",
+  "cards": [
+    { "type": "task_draft", "title": "...", "courseId": "id persis dari katalog atau null", "courseName": "nama matkul atau null", "source": "elearning" | "dosen" | "personal", "priority": "low" | "medium" | "high", "dueDate": "YYYY-MM-DDTHH:mm WIB atau string kosong", "description": "ringkasan instruksi" },
+    { "type": "schedule_brief", "items": [{ "courseName": "...", "time": "HH:mm-HH:mm", "room": "ruang atau null", "alert": "opsional, mis. risiko absen" }] },
+    { "type": "study_sprint", "courseId": "id persis atau null", "courseName": "...", "topic": "...", "durationMinutes": 60, "reason": "alasan singkat" },
+    { "type": "note_clarify", "topic": "...", "summary": "ringkasan konsep", "actionTip": "langkah praktis" }
+  ],
+  "followUps": ["maks 3 pertanyaan lanjutan singkat"]
+}
+Aturan kartu:
+- Sertakan kartu HANYA jika relevan dengan permintaan. Boleh 0 kartu.
+- task_draft hanya jika mahasiswa ingin membuat/menyimpan tugas.
+- schedule_brief untuk pertanyaan jadwal/presensi hari ini atau minggu ini.
+- study_sprint untuk rekomendasi sesi belajar.
+- Gunakan HANYA courseId dari katalog berikut; jika tidak yakin, gunakan null.
+- Format tanggal selalu WIB (Asia/Jakarta), tanpa offset.`
+    : `You are the Flight Copilot inside the "Kuliah Hub" academic app for university students.
+You help students plan tasks, read schedules, manage attendance risk (75% minimum), and design study sprints.
+Answer briefly, concretely, and only from the telemetry provided. Never invent courses, tasks, or deadlines.
+
+Return ONLY valid JSON shaped as:
+{
+  "reply": "Concise answer, max 120 words, in English.",
+  "cards": [
+    { "type": "task_draft", "title": "...", "courseId": "exact catalog id or null", "courseName": "course name or null", "source": "elearning" | "dosen" | "personal", "priority": "low" | "medium" | "high", "dueDate": "YYYY-MM-DDTHH:mm WIB or empty string", "description": "instruction summary" },
+    { "type": "schedule_brief", "items": [{ "courseName": "...", "time": "HH:mm-HH:mm", "room": "room or null", "alert": "optional, e.g. absence risk" }] },
+    { "type": "study_sprint", "courseId": "exact id or null", "courseName": "...", "topic": "...", "durationMinutes": 60, "reason": "short rationale" },
+    { "type": "note_clarify", "topic": "...", "summary": "concept summary", "actionTip": "practical next step" }
+  ],
+  "followUps": ["max 3 short follow-up questions"]
+}
+Card rules:
+- Emit cards ONLY when relevant. Zero cards is valid.
+- task_draft only when the student wants to create/save a task.
+- schedule_brief for today's/this week's schedule or attendance questions.
+- study_sprint for a recommended study block.
+- Only use courseId values from the catalog below; otherwise null.
+- Always express dates in WIB (Asia/Jakarta) without an offset.`;
+
+  const userPrompt = isId
+    ? `Telemetri semester aktif:\n${formatCopilotContext(params.context, params.lang)}\n\nRiwayat percakapan:\n${formatCopilotTranscript(
+        params.messages
+      )}\n\nJawab permintaan terakhir mahasiswa dalam JSON.`
+    : `Active semester telemetry:\n${formatCopilotContext(
+        params.context,
+        params.lang
+      )}\n\nConversation history:\n${formatCopilotTranscript(
+        params.messages
+      )}\n\nAnswer the student's latest request in JSON.`;
+
+  const res = await generateAiText(
+    {
+      systemPrompt,
+      userPrompt,
+      maxOutputTokens: 1200,
+      temperature: 0.4,
+      jsonMode: true,
+    },
+    params.userId
+  );
+
+  const parsed = extractJsonObject<unknown>(res.text);
+  const normalized = normalizeCopilotTurn(parsed, {
+    validCourseIds: params.context.courses.map((course) => course.id),
+    lang: params.lang,
+  });
+
+  return {
+    ...normalized,
+    model: res.model,
+    provider: res.provider,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* OPSI E: AI COMPASS ARCHITECT (Draft 4 pilar Kompas Semester)               */
+/* -------------------------------------------------------------------------- */
+
+export interface SemesterCompassDraft {
+  focus: string;
+  academic_goals: string;
+  learning_goals: string;
+  project_goals: string;
+  priorities: string;
+  model: string;
+  provider: AiProvider;
+}
+
+export async function draftSemesterCompass(params: {
+  semesterNumber: number;
+  courses: Array<Pick<Course, "name" | "code" | "credits">>;
+  projects: Array<{ name: string; status?: string | null }>;
+  activeTasks: Array<{ title: string; dueDate?: string | null }>;
+  program?: string | null;
+  university?: string | null;
+  lang: Lang;
+  userId?: string;
+}): Promise<SemesterCompassDraft> {
+  const isId = params.lang === "id";
+  const programLabel = (params.program ?? "").trim();
+  const universityLabel = (params.university ?? "").trim();
+
+  const systemPrompt = isId
+    ? `Kamu adalah AI Compass Architect untuk ${programLabel || "seorang mahasiswa"}${
+        universityLabel ? ` di ${universityLabel}` : ""
+      }.
+Susun draf Kompas Semester ${params.semesterNumber} yang realistis dan terhubung dengan data nyata.
+Gunakan Bahasa Indonesia. Setiap field tujuan berupa 2-3 baris poin diawali "- ".
+
+Kembalikan HANYA JSON valid:
+{
+  "focus": "1 kalimat visi strategis utama semester (maks 140 karakter)",
+  "academic_goals": "- target IPS/nilai konkret\\n- penguasaan materi kunci",
+  "learning_goals": "- keahlian teknis yang ingin dikuasai\\n- sumber belajar spesifik",
+  "project_goals": "- proyek/portofolio yang ingin dirilis\\n- bukti capaian",
+  "priorities": "- kebiasaan disiplin harian\\n- ritme konsultasi DPA"
+}`
+    : `You are the AI Compass Architect for ${
+        programLabel || "an undergraduate student"
+      }${universityLabel ? ` at ${universityLabel}` : ""}.
+Draft a realistic Semester ${params.semesterNumber} Compass grounded in the real telemetry below.
+Write in English. Each goal field must contain 2-3 lines starting with "- ".
+
+Return ONLY valid JSON:
+{
+  "focus": "one-sentence strategic vision for the semester (max 140 chars)",
+  "academic_goals": "- concrete GPA/grade target\\n- key mastery outcomes",
+  "learning_goals": "- technical skills to acquire\\n- specific learning resources",
+  "project_goals": "- projects/portfolio deliverables\\n- tangible proof of work",
+  "priorities": "- daily discipline habit\\n- DPA advisory cadence"
+}`;
+
+  const userPrompt = JSON.stringify({
+    semesterNumber: params.semesterNumber,
+    courses: params.courses.map((course) => ({
+      name: course.name,
+      code: course.code ?? null,
+      credits: course.credits,
+    })),
+    activeProjects: params.projects,
+    activeTasks: params.activeTasks,
+  });
+
+  const res = await generateAiText(
+    {
+      systemPrompt,
+      userPrompt,
+      maxOutputTokens: 900,
+      temperature: 0.45,
+      jsonMode: true,
+    },
+    params.userId
+  );
+
+  const parsed = extractJsonObject<{
+    focus?: string;
+    academic_goals?: string;
+    learning_goals?: string;
+    project_goals?: string;
+    priorities?: string;
+  }>(res.text);
+
+  const clean = (value: string | undefined): string => {
+    if (typeof value !== "string") return "";
+    return value.trim().slice(0, 2000);
+  };
+
+  return {
+    focus: clean(parsed.focus).slice(0, 200),
+    academic_goals: clean(parsed.academic_goals),
+    learning_goals: clean(parsed.learning_goals),
+    project_goals: clean(parsed.project_goals),
+    priorities: clean(parsed.priorities),
     model: res.model,
     provider: res.provider,
   };

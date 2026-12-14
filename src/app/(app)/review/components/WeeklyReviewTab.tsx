@@ -7,6 +7,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { Button, Card, Field, Modal, Textarea, useToast } from "@/components/ui";
 import type { WeeklyReview } from "@/lib/types";
 import { getWibMondayKey } from "@/lib/date";
+import { computePeriodBounds, synthesizeReviewDraft } from "@/lib/review-telemetry";
 import { format } from "date-fns";
 import { enUS, id as idLocale } from "date-fns/locale";
 import {
@@ -18,6 +19,10 @@ import {
   Sparkles,
   Target,
   ClipboardList,
+  ChevronLeft,
+  ChevronRight,
+  DownloadCloud,
+  Loader2,
 } from "lucide-react";
 
 const emptyWeekly = {
@@ -49,9 +54,10 @@ export default function WeeklyReviewTab() {
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
 
   const [form, setForm] = useState(emptyWeekly);
-  const [selectedWeekStart, setSelectedWeekStart] = useState(() =>
+  const [selectedWeekStart, setSelectedWeekStart] = useState<string>(() =>
     getWibMondayKey()
   );
+  const [telemetryBusy, setTelemetryBusy] = useState(false);
 
   const selectedWeek = items.find(
     (item) => item.week_start === selectedWeekStart
@@ -124,6 +130,189 @@ export default function WeeklyReviewTab() {
       next_improve: selectedWeek?.next_improve ?? "",
     });
     setReviewModalOpen(true);
+  }
+
+  function shiftWeek(delta: number) {
+    const base = new Date(`${selectedWeekStart}T12:00:00+07:00`);
+    if (Number.isNaN(base.getTime())) return;
+    base.setUTCDate(base.getUTCDate() + delta * 7);
+    setSelectedWeekStart(getWibMondayKey(base));
+  }
+
+  async function pullTelemetry(target: "plan" | "review") {
+    if (!currentSemesterId) {
+      toast.error(t.common.selectActiveSemesterFirst);
+      return;
+    }
+
+    const bounds = computePeriodBounds("week", selectedWeekStart);
+    setTelemetryBusy(true);
+
+    try {
+      const tasksQuery = supabase
+        .from("tasks")
+        .select("title, status, completed_at, due_date, course")
+        .eq("semester_id", currentSemesterId);
+      const notesQuery = supabase
+        .from("lecture_notes")
+        .select("course, topic, unclear_points, note_date")
+        .eq("semester_id", currentSemesterId);
+      const sessionsQuery = supabase
+        .from("course_study_sessions")
+        .select("course_id, study_date, duration_minutes, topic_covered")
+        .gte("study_date", bounds.start)
+        .lte("study_date", bounds.end);
+      const updatesQuery = supabase
+        .from("project_updates")
+        .select("update_date, content, project_id")
+        .gte("update_date", bounds.start)
+        .lte("update_date", bounds.end);
+      const projectsQuery = supabase
+        .from("projects")
+        .select("id, name")
+        .eq("semester_id", currentSemesterId);
+      const coursesQuery = supabase
+        .from("courses")
+        .select("id")
+        .eq("semester_id", currentSemesterId);
+
+      const [tasksRes, notesRes, sessionsRes, updatesRes, projectsRes, coursesRes] =
+        await Promise.all([
+          tasksQuery,
+          notesQuery,
+          sessionsQuery,
+          updatesQuery,
+          projectsQuery,
+          coursesQuery,
+        ]);
+
+      const firstError = [
+        tasksRes.error,
+        notesRes.error,
+        sessionsRes.error,
+        updatesRes.error,
+        projectsRes.error,
+        coursesRes.error,
+      ].find(Boolean);
+      if (firstError) {
+        toast.error(`${t.review.weekly.telemetryPullErr}: ${firstError.message}`);
+        return;
+      }
+
+      const courseIds = new Set(
+        ((coursesRes.data ?? []) as Array<{ id: string }>).map((row) => row.id)
+      );
+      const studySessions = (
+        (sessionsRes.data ?? []) as Array<{
+          course_id: string | null;
+          study_date: string;
+          duration_minutes: number;
+          topic_covered: string;
+        }>
+      )
+        .filter((row) => (row.course_id ? courseIds.has(row.course_id) : false))
+        .map((row) => ({
+          study_date: row.study_date,
+          duration_minutes: row.duration_minutes,
+          topic_covered: row.topic_covered,
+        }));
+
+      const projectsById = new Map(
+        ((projectsRes.data ?? []) as Array<{ id: string; name: string }>).map(
+          (project) => [project.id, project.name]
+        )
+      );
+      const projectUpdates = (
+        (updatesRes.data ?? []) as Array<{
+          update_date: string;
+          content: string;
+          project_id: string | null;
+        }>
+      )
+        .filter((row) => (row.project_id ? projectsById.has(row.project_id) : false))
+        .map((row) => ({
+          update_date: row.update_date,
+          content: row.content,
+          projectName: row.project_id ? projectsById.get(row.project_id) : undefined,
+        }));
+
+      const draft = synthesizeReviewDraft({
+        tasks: (tasksRes.data ?? []) as Array<{
+          title: string;
+          status: string;
+          completed_at: string | null;
+          due_date: string | null;
+          course: string | null;
+        }>,
+        studySessions,
+        projectUpdates,
+        unclearNotes: (notesRes.data ?? []) as Array<{
+          course: string;
+          topic: string | null;
+          unclear_points: string | null;
+          note_date: string | null;
+        }>,
+        periodStart: bounds.start,
+        periodEnd: bounds.end,
+        lang,
+      });
+
+      if (target === "plan") {
+        if (!draft.openTasksSummary) {
+          toast.info(t.review.weekly.telemetryNoData);
+          return;
+        }
+        const planHasContent = Boolean(
+          form.task_open.trim() ||
+            form.next_priorities.trim() ||
+            form.task_next_deadline.trim() ||
+            form.learning_what.trim()
+        );
+        if (planHasContent && !window.confirm(t.review.weekly.telemetryOverwriteConfirm)) {
+          return;
+        }
+        setForm({ ...form, task_open: draft.openTasksSummary });
+        toast.success(t.review.weekly.telemetryFilled);
+        return;
+      }
+
+      const reviewHasContent = Boolean(
+        form.academic_done.trim() ||
+          form.academic_unclear.trim() ||
+          form.project_progress.trim() ||
+          form.learning_progress.trim() ||
+          form.academic_pending.trim() ||
+          form.next_improve.trim()
+      );
+      const hasDraft = Boolean(
+        draft.doneSummary ||
+          draft.unclearSummary ||
+          draft.projectSummary ||
+          draft.learningSummary
+      );
+      if (!hasDraft) {
+        toast.info(t.review.weekly.telemetryNoData);
+        return;
+      }
+      if (reviewHasContent && !window.confirm(t.review.weekly.telemetryOverwriteConfirm)) {
+        return;
+      }
+
+      setForm({
+        ...form,
+        academic_done: draft.doneSummary || form.academic_done,
+        academic_unclear: draft.unclearSummary || form.academic_unclear,
+        project_progress: draft.projectSummary || form.project_progress,
+        learning_progress: draft.learningSummary || form.learning_progress,
+      });
+      toast.success(t.review.weekly.telemetryFilled);
+    } catch (err) {
+      toast.error(
+        `${t.review.weekly.telemetryPullErr}: ${err instanceof Error ? err.message : ""}`
+      );
+    } finally {
+      setTelemetryBusy(false);
+    }
   }
 
   async function savePlan(e: React.FormEvent) {
@@ -259,18 +448,41 @@ export default function WeeklyReviewTab() {
           <label className="mb-1 block text-xs font-semibold text-slate-300">
             {t.review.weekly.selectWeekLabel}
           </label>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <input
-              type="date"
-              value={selectedWeekStart}
-              onChange={(e) => {
-                if (!e.target.value) return;
-                setSelectedWeekStart(
-                  getWibMondayKey(new Date(`${e.target.value}T12:00:00+07:00`))
-                );
-              }}
-              className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none"
-            />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => shiftWeek(-1)}
+                aria-label={t.review.weekly.prevWeekBtn}
+                title={t.review.weekly.prevWeekBtn}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-700/90 bg-[#0B1120] text-slate-300 transition hover:bg-slate-800 hover:text-white cursor-pointer sm:h-8 sm:w-8"
+              >
+                <ChevronLeft size={16} />
+              </button>
+
+              <input
+                type="date"
+                value={selectedWeekStart}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  setSelectedWeekStart(
+                    getWibMondayKey(new Date(`${e.target.value}T12:00:00+07:00`))
+                  );
+                }}
+                className="min-w-0 flex-1 sm:flex-none rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none"
+              />
+
+              <button
+                type="button"
+                onClick={() => shiftWeek(1)}
+                aria-label={t.review.weekly.nextWeekBtn}
+                title={t.review.weekly.nextWeekBtn}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-700/90 bg-[#0B1120] text-slate-300 transition hover:bg-slate-800 hover:text-white cursor-pointer sm:h-8 sm:w-8"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+
             <span className="text-xs text-slate-400">
               {t.review.weekly.mondayPrefix(selectedWeekStart)}
             </span>
@@ -307,7 +519,7 @@ export default function WeeklyReviewTab() {
           {/* ======================================================== */}
           {/* LEFT PANEL: Weekly Plan (Early Week Targets - Monday)    */}
           {/* ======================================================== */}
-          <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
+          <Card interactive className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-950/70 border border-blue-500/30 text-blue-400 shrink-0">
@@ -410,7 +622,7 @@ export default function WeeklyReviewTab() {
           {/* ======================================================== */}
           {/* RIGHT PANEL: Weekly Review (Evaluation - Sunday)         */}
           {/* ======================================================== */}
-          <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
+          <Card interactive className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-950/70 border border-emerald-500/30 text-emerald-400 shrink-0">
@@ -532,6 +744,23 @@ export default function WeeklyReviewTab() {
             {t.review.weekly.modalPlanHint}
           </div>
 
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => pullTelemetry("plan")}
+            disabled={telemetryBusy}
+            className="w-full min-h-10 !text-xs sm:min-h-0"
+          >
+            {telemetryBusy ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <DownloadCloud size={14} className="text-blue-300" />
+            )}
+            {telemetryBusy
+              ? t.review.weekly.telemetryBusy
+              : t.review.weekly.pullTelemetryBtn}
+          </Button>
+
           <Field label={t.review.weekly.fieldPriorities}>
             <Textarea
               rows={3}
@@ -604,6 +833,23 @@ export default function WeeklyReviewTab() {
           <div className="rounded-lg bg-emerald-950/40 p-2.5 text-xs text-emerald-200 border border-emerald-500/30">
             {t.review.weekly.modalReviewHint}
           </div>
+
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => pullTelemetry("review")}
+            disabled={telemetryBusy}
+            className="w-full min-h-10 !text-xs sm:min-h-0"
+          >
+            {telemetryBusy ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <DownloadCloud size={14} className="text-emerald-300" />
+            )}
+            {telemetryBusy
+              ? t.review.weekly.telemetryBusy
+              : t.review.weekly.pullTelemetryBtn}
+          </Button>
 
           <Field label={t.review.weekly.fieldDone}>
             <Textarea

@@ -12,7 +12,7 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
-  const isAuthRoute = pathname.startsWith("/login");
+  const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/signup");
   const isPublicRoute =
     pathname === "/manifest.webmanifest" ||
     pathname === "/manifest.json" ||
@@ -22,6 +22,8 @@ export async function updateSession(request: NextRequest) {
     pathname === "/icon.png" ||
     pathname === "/icon-192.png" ||
     pathname === "/icon-512.png" ||
+    pathname === "/icon-maskable-192.png" ||
+    pathname === "/icon-maskable-512.png" ||
     pathname === "/apple-icon.png";
 
   if (!supabaseUrl || !supabaseAnonKey) {

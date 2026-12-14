@@ -14,6 +14,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  SegmentedTabs,
   Select,
   Textarea,
   useToast,
@@ -30,6 +31,7 @@ import type {
 import type { I18nDictionary, Lang } from "@/lib/i18n";
 import {
   formatMonthLabel,
+  getWibDateKey,
   isPastDeadline,
   parseDeadline,
   toDateTimeLocalInput,
@@ -115,14 +117,16 @@ export default function TasksPage() {
   const [form, setForm] = useState(emptyForm);
   const [rawTaskText, setRawTaskText] = useState("");
   const [parsingTask, setParsingTask] = useState(false);
+  const [quickCapture, setQuickCapture] = useState("");
+  const [quickAdding, setQuickAdding] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
 
     let taskQuery = supabase
       .from("tasks")
@@ -184,8 +188,8 @@ export default function TasksPage() {
 
   const calendarTasks = filtered;
 
-  function openCreate() {
-    setForm(emptyForm);
+  function openCreate(prefill: Partial<typeof emptyForm> = {}) {
+    setForm({ ...emptyForm, ...prefill });
     setRawTaskText("");
     setModalOpen(true);
   }
@@ -210,31 +214,48 @@ export default function TasksPage() {
     setModalOpen(true);
   }
 
-  async function handleParseTaskWithAi() {
-    if (!rawTaskText.trim()) {
+  async function handleParseTaskWithAi(source: "modal" | "quick" = "modal") {
+    const text = source === "quick" ? quickCapture : rawTaskText;
+    if (!text.trim()) {
       toast.error(t.ai.parser.emptyInputToast);
       return;
     }
     setParsingTask(true);
     try {
       const parsed = await parseTaskFromText({
-        rawText: rawTaskText,
+        rawText: text,
         courses,
         lang,
       });
       const matchedCourse = parsed.course_id
         ? courses.find((c) => c.id === parsed.course_id)
         : undefined;
-      setForm((prev) => ({
-        ...prev,
-        title: parsed.title || prev.title,
-        course_id: matchedCourse ? matchedCourse.id : prev.course_id,
-        course: matchedCourse ? matchedCourse.name : prev.course,
-        source: parsed.source,
-        priority: parsed.priority,
-        due_date: parsed.due_date || prev.due_date,
-        description: parsed.description || prev.description,
-      }));
+
+      if (source === "quick") {
+        setForm({
+          ...emptyForm,
+          title: parsed.title,
+          course_id: matchedCourse ? matchedCourse.id : null,
+          course: matchedCourse ? matchedCourse.name : "",
+          source: parsed.source,
+          priority: parsed.priority,
+          due_date: parsed.due_date,
+          description: parsed.description,
+        });
+        setQuickCapture("");
+        setModalOpen(true);
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          title: parsed.title || prev.title,
+          course_id: matchedCourse ? matchedCourse.id : prev.course_id,
+          course: matchedCourse ? matchedCourse.name : prev.course,
+          source: parsed.source,
+          priority: parsed.priority,
+          due_date: parsed.due_date || prev.due_date,
+          description: parsed.description || prev.description,
+        }));
+      }
       toast.success(t.ai.parser.parsedSuccessToast);
     } catch (err) {
       if (err instanceof AiServiceError && err.code === "NO_API_KEY") {
@@ -246,6 +267,54 @@ export default function TasksPage() {
       }
     } finally {
       setParsingTask(false);
+    }
+  }
+
+  async function quickAddTask() {
+    const title = quickCapture.trim();
+    if (!title) {
+      toast.error(t.tasks.quickAddEmptyToast);
+      return;
+    }
+    if (!currentSemesterId) {
+      toast.error(t.common.selectActiveSemesterFirst);
+      return;
+    }
+    setQuickAdding(true);
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        toast.error(t.common.sessionExpired);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("tasks")
+        .insert({
+          user_id: user.id,
+          semester_id: currentSemesterId,
+          title,
+          source: "personal",
+          priority: "medium",
+          status: "inbox",
+          submission_state: "not_started",
+          completed_at: null,
+        })
+        .select("*")
+        .single();
+
+      if (error) {
+        toast.error(`${t.tasks.quickAddErr}: ${error.message}`);
+        return;
+      }
+
+      if (data) setTasks((prev) => [...prev, data as Task]);
+      setQuickCapture("");
+      toast.success(t.tasks.quickAddedToast);
+    } finally {
+      setQuickAdding(false);
     }
   }
 
@@ -311,18 +380,27 @@ export default function TasksPage() {
   }
 
   async function quickStatus(id: string, status: TaskStatus) {
+    let snapshot: Task[] = [];
+    const nextCompletedAt = status === "done" ? new Date().toISOString() : null;
+
+    setTasks((prev) => {
+      snapshot = prev;
+      return prev.map((taskItem) =>
+        taskItem.id === id
+          ? { ...taskItem, status, completed_at: nextCompletedAt }
+          : taskItem
+      );
+    });
+
     const { error } = await supabase
       .from("tasks")
-      .update({
-        status,
-        completed_at: status === "done" ? new Date().toISOString() : null,
-      })
+      .update({ status, completed_at: nextCompletedAt })
       .eq("id", id);
+
     if (error) {
+      setTasks(snapshot);
       toast.error(`${t.tasks.toastStatusErr}: ${error.message}`);
-      return;
     }
-    load();
   }
 
   async function quickSubmission(id: string, submission_state: SubmissionState) {
@@ -343,37 +421,96 @@ export default function TasksPage() {
         title={t.tasks.pageTitle}
         description={t.tasks.pageDesc}
         action={
-          <Button onClick={openCreate} className="w-full sm:w-auto">
+          <Button onClick={() => openCreate()} className="w-full sm:w-auto">
             <Plus size={15} /> {t.tasks.newTaskBtn}
           </Button>
         }
       />
 
+      <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-2.5 sm:p-3">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            quickAddTask();
+          }}
+          className="flex flex-col gap-2 sm:flex-row sm:items-center"
+        >
+          <div className="relative min-w-0 flex-1">
+            <Sparkles
+              size={14}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-violet-400"
+            />
+            <Input
+              value={quickCapture}
+              onChange={(e) => setQuickCapture(e.target.value)}
+              placeholder={t.tasks.quickCapturePlaceholder}
+              className="!pl-9 !text-sm"
+              aria-label={t.tasks.quickCapturePlaceholder}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <Button
+              type="submit"
+              disabled={quickAdding}
+              className="min-h-10 !text-xs sm:min-h-0"
+            >
+              {quickAdding ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Plus size={13} />
+              )}
+              {t.tasks.quickAddBtn}
+            </Button>
+
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={parsingTask}
+              onClick={() => handleParseTaskWithAi("quick")}
+              className="min-h-10 !text-xs border-violet-500/40 bg-violet-900/30 text-violet-100 hover:bg-violet-800/50 sm:min-h-0"
+              title={t.ai.parser.sectionDesc}
+            >
+              {parsingTask ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Sparkles size={13} className="text-violet-300" />
+              )}
+              {t.tasks.aiParseBtn}
+            </Button>
+          </div>
+        </form>
+      </div>
+
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         {/* Row 1 (Mobile): Full-width single-line 3-way View Switcher */}
-        <div className="grid grid-cols-3 sm:flex rounded-lg bg-slate-900 border border-slate-800 p-1 text-xs w-full sm:w-auto gap-1">
-          {(
-            [
-              { id: "list", label: t.tasks.views.list, mobileLabel: t.tasks.views.list, icon: List },
-              { id: "kanban", label: t.tasks.views.kanban, mobileLabel: "Kanban", icon: Kanban },
-              { id: "calendar", label: t.tasks.views.calendar, mobileLabel: t.tasks.views.calendar, icon: CalendarDays },
-            ] as const
-          ).map((v) => (
-            <button
-              key={v.id}
-              onClick={() => setView(v.id)}
-              className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 font-medium whitespace-nowrap transition cursor-pointer ${
-                view === v.id
-                  ? "bg-slate-800 text-slate-100 shadow-xs font-semibold"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <v.icon size={14} className="shrink-0" />
-              <span className="sm:hidden">{v.mobileLabel}</span>
-              <span className="hidden sm:inline">{v.label}</span>
-            </button>
-          ))}
-        </div>
+        <SegmentedTabs
+          value={view}
+          onChange={setView}
+          variant="subtle"
+          size="sm"
+          className="grid grid-cols-3 sm:flex w-full sm:w-auto gap-1"
+          options={[
+            {
+              id: "list",
+              label: t.tasks.views.list,
+              mobileLabel: t.tasks.views.list,
+              icon: <List size={14} />,
+            },
+            {
+              id: "kanban",
+              label: t.tasks.views.kanban,
+              mobileLabel: "Kanban",
+              icon: <Kanban size={14} />,
+            },
+            {
+              id: "calendar",
+              label: t.tasks.views.calendar,
+              mobileLabel: t.tasks.views.calendar,
+              icon: <CalendarDays size={14} />,
+            },
+          ]}
+        />
 
         {/* Row 2 (Mobile): All Statuses & All Courses 50%:50% */}
         <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
@@ -417,37 +554,44 @@ export default function TasksPage() {
 
       {loading ? (
         <p className="text-sm text-slate-400 py-6">{t.tasks.loadingTasks}</p>
-      ) : view === "list" ? (
-        <ListView
-          tasks={filtered}
-          projects={projects}
-          courses={courses}
-          lang={lang}
-          t={t}
-          onEdit={openEdit}
-          onDelete={(id) => setConfirmDeleteId(id)}
-          onStatus={quickStatus}
-          onSubmission={quickSubmission}
-        />
-      ) : view === "kanban" ? (
-        <KanbanView
-          tasks={filtered}
-          projects={projects}
-          courses={courses}
-          lang={lang}
-          t={t}
-          onEdit={openEdit}
-          onStatus={quickStatus}
-          onSubmission={quickSubmission}
-        />
       ) : (
-        <CalendarView
-          tasks={calendarTasks}
-          month={month}
-          setMonth={setMonth}
-          t={t}
-          onEdit={openEdit}
-        />
+        <div key={view} className="kh-tab-enter">
+          {view === "list" ? (
+            <ListView
+              tasks={filtered}
+              projects={projects}
+              courses={courses}
+              lang={lang}
+              t={t}
+              onEdit={openEdit}
+              onDelete={(id) => setConfirmDeleteId(id)}
+              onStatus={quickStatus}
+              onSubmission={quickSubmission}
+            />
+          ) : view === "kanban" ? (
+            <KanbanView
+              tasks={filtered}
+              projects={projects}
+              courses={courses}
+              lang={lang}
+              t={t}
+              onEdit={openEdit}
+              onStatus={quickStatus}
+              onSubmission={quickSubmission}
+            />
+          ) : (
+            <CalendarView
+              tasks={calendarTasks}
+              month={month}
+              setMonth={setMonth}
+              t={t}
+              onEdit={openEdit}
+              onAddOnDate={(dateKey) =>
+                openCreate({ due_date: `${dateKey}T23:59` })
+              }
+            />
+          )}
+        </div>
       )}
 
       <Modal
@@ -480,7 +624,7 @@ export default function TasksPage() {
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={handleParseTaskWithAi}
+                  onClick={() => handleParseTaskWithAi("modal")}
                   disabled={parsingTask}
                   className="!text-xs !py-1 !px-2.5 border-violet-500/40 bg-violet-900/30 text-violet-100 hover:bg-violet-800/50"
                 >
@@ -767,7 +911,7 @@ function ListView({
                     href={safeElearningUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] text-blue-400 hover:underline"
                   >
                     <ExternalLink size={11} /> {t.tasks.lmsMoodle}
                   </a>
@@ -777,7 +921,7 @@ function ListView({
                     href={safeTaskLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] text-slate-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:underline"
                   >
                     <UploadCloud size={11} /> {t.tasks.taskLink}
                   </a>
@@ -785,7 +929,7 @@ function ListView({
               </div>
 
               {taskItem.project_id && (
-                <p className="mt-0.5 text-xs text-blue-600 font-medium">
+                <p className="mt-0.5 text-xs text-blue-400 font-medium">
                   {t.tasks.projectPrefix}:{" "}
                   {projects.find((p) => p.id === taskItem.project_id)?.name ??
                     t.tasks.associatedProject}
@@ -793,7 +937,7 @@ function ListView({
               )}
 
               {taskItem.description && (
-                <p className="mt-1 text-xs text-slate-500 line-clamp-2">
+                <p className="mt-1 text-xs text-slate-400 line-clamp-2">
                   {taskItem.description}
                 </p>
               )}
@@ -873,11 +1017,26 @@ function KanbanView({
   onStatus: (id: string, s: TaskStatus) => void;
   onSubmission: (id: string, s: SubmissionState) => void;
 }) {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
+
+  function handleDrop(colId: TaskStatus) {
+    if (draggingId) {
+      const dragged = tasks.find((taskItem) => taskItem.id === draggingId);
+      if (dragged && dragged.status !== colId) onStatus(draggingId, colId);
+    }
+    setDraggingId(null);
+    setDragOverCol(null);
+  }
+
   return (
     <div className="space-y-2.5">
-      <div className="flex sm:hidden items-center justify-between px-3 py-1.5 rounded-lg bg-blue-950/50 border border-blue-500/20 text-[11px] text-blue-300">
-        <span className="flex items-center gap-1.5 font-medium">
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-blue-950/50 border border-blue-500/20 text-[11px] text-blue-300">
+        <span className="sm:hidden flex items-center gap-1.5 font-medium">
           {t.tasks.kanbanSwipeGuide}
+        </span>
+        <span className="hidden sm:inline flex items-center gap-1.5 font-medium">
+          {t.tasks.kanbanDndHint}
         </span>
         <span className="font-mono text-[10px] text-blue-400 font-bold shrink-0">
           {t.tasks.kanbanColumnsCount}
@@ -887,13 +1046,34 @@ function KanbanView({
       <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-3 -mx-3.5 px-3.5 no-scrollbar sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-5">
         {STATUS_IDS.map((colId) => {
           const items = tasks.filter((taskItem) => taskItem.status === colId);
+          const isDragTarget = dragOverCol === colId;
           return (
-            <div key={colId} className="min-w-[82vw] sm:min-w-0 shrink-0 snap-center">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <div
+              key={colId}
+              className={`min-w-[82vw] sm:min-w-0 shrink-0 snap-center rounded-xl transition ${
+                isDragTarget
+                  ? "bg-blue-950/30 ring-2 ring-blue-500/50"
+                  : "ring-0"
+              }`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (dragOverCol !== colId) setDragOverCol(colId);
+              }}
+              onDragLeave={(e) => {
+                if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                setDragOverCol((prev) => (prev === colId ? null : prev));
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleDrop(colId);
+              }}
+            >
+              <p className="mb-2 px-1 pt-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 {t.taskStatuses[colId]}{" "}
-                <span className="text-slate-500 font-mono tabular-nums">({items.length})</span>
+                <span className="text-slate-400 font-mono tabular-nums">({items.length})</span>
               </p>
-              <div className="space-y-2">
+              <div className="space-y-2 min-h-20 px-1 pb-1">
                 {items.map((taskItem) => {
                   const courseObj = resolveTaskCourse(taskItem, courses);
                   const courseName = courseObj?.name ?? taskItem.course;
@@ -902,8 +1082,27 @@ function KanbanView({
                   const subColor = SUBMISSION_COLOR[subState];
 
                   return (
-                    <Card key={taskItem.id} className="cursor-pointer !p-3 hover:border-slate-700 transition">
-                      <div onClick={() => onEdit(taskItem)}>
+                    <Card
+                      key={taskItem.id}
+                      interactive
+                      className={`cursor-pointer !p-3 hover:border-slate-700 transition ${
+                        draggingId === taskItem.id ? "opacity-50" : ""
+                      }`}
+                    >
+                      <div
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", taskItem.id);
+                          setDraggingId(taskItem.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggingId(null);
+                          setDragOverCol(null);
+                        }}
+                        onClick={() => onEdit(taskItem)}
+                        className="active:cursor-grabbing"
+                      >
                         <div className="flex items-start justify-between gap-1">
                           <p className="text-sm font-semibold text-slate-100 leading-snug break-words">
                             {taskItem.title}
@@ -972,7 +1171,7 @@ function KanbanView({
                   );
                 })}
                 {items.length === 0 && (
-                  <p className="rounded-lg border border-dashed border-slate-800 py-4 text-center text-xs text-slate-500">
+                  <p className="rounded-lg border border-dashed border-slate-800 py-4 text-center text-xs text-slate-400">
                     {t.tasks.emptyColumn}
                   </p>
                 )}
@@ -985,18 +1184,21 @@ function KanbanView({
   );
 }
 
+
 function CalendarView({
   tasks,
   month,
   setMonth,
   t,
   onEdit,
+  onAddOnDate,
 }: {
   tasks: Task[];
   month: Date;
   setMonth: (d: Date) => void;
   t: I18nDictionary;
   onEdit: (taskItem: Task) => void;
+  onAddOnDate: (dateKey: string) => void;
 }) {
   const year = month.getFullYear();
   const m = month.getMonth();
@@ -1007,6 +1209,21 @@ function CalendarView({
     ...Array(startOffset).fill(null),
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
+
+  const [selectedDate, setSelectedDate] = useState<string | null>(() => {
+    const todayKey = getWibDateKey();
+    const monthKey = `${year}-${String(m + 1).padStart(2, "0")}`;
+    return todayKey.slice(0, 7) === monthKey ? todayKey : null;
+  });
+
+  function dateKey(day: number) {
+    return `${year}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+
+  function changeMonth(delta: number) {
+    setSelectedDate(null);
+    setMonth(new Date(year, m + delta, 1));
+  }
 
   const byDay: Record<number, Task[]> = {};
   tasks.forEach((taskItem) => {
@@ -1023,11 +1240,15 @@ function CalendarView({
     }
   });
 
+  const selectedDayTasks = selectedDate
+    ? byDay[Number(selectedDate.slice(8, 10))] ?? []
+    : [];
+
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
         <button
-          onClick={() => setMonth(new Date(year, m - 1, 1))}
+          onClick={() => changeMonth(-1)}
           className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
           aria-label={t.tasks.prevMonthAria}
         >
@@ -1035,7 +1256,7 @@ function CalendarView({
         </button>
         <p className="text-sm font-semibold text-slate-100">{formatMonthLabel(month)}</p>
         <button
-          onClick={() => setMonth(new Date(year, m + 1, 1))}
+          onClick={() => changeMonth(1)}
           className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
           aria-label={t.tasks.nextMonthAria}
         >
@@ -1044,48 +1265,122 @@ function CalendarView({
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
         {t.weekdaysShort.map((d) => (
-          <div key={d}>{d}</div>
+          <div key={d} className="min-w-0 truncate">{d}</div>
         ))}
       </div>
       <div className="mt-1 grid grid-cols-7 gap-1">
-        {cells.map((day, i) => (
-          <div
-            key={i}
-            className={`min-h-16 rounded-lg border p-1 text-xs transition ${
-              day ? "border-slate-800 bg-[#0B1120]" : "border-transparent"
-            }`}
+        {cells.map((day, i) => {
+          if (!day) {
+            return <div key={i} className="min-h-16 rounded-lg border border-transparent" />;
+          }
+          const key = dateKey(day);
+          const isSelected = selectedDate === key;
+          return (
+            <div
+              key={i}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
+              aria-label={key}
+              onClick={() => setSelectedDate(key)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedDate(key);
+                }
+              }}
+              className={`min-h-16 min-w-0 overflow-hidden cursor-pointer rounded-lg border p-1 text-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${
+                isSelected
+                  ? "border-blue-500 bg-blue-950/40 ring-1 ring-blue-500/50"
+                  : "border-slate-800 bg-[#0B1120] hover:border-slate-700"
+              }`}
+            >
+              <p
+                className={`mb-0.5 font-bold font-mono tabular-nums ${
+                  isSelected ? "text-blue-300" : "text-slate-400"
+                }`}
+              >
+                {day}
+              </p>
+              <div className="space-y-0.5">
+                {(byDay[day] ?? []).slice(0, 3).map((taskItem) => (
+                  <button
+                    key={taskItem.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(taskItem);
+                    }}
+                    className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] transition cursor-pointer ${
+                      taskItem.status === "done"
+                        ? "bg-slate-800/70 text-slate-400 line-through"
+                        : "bg-blue-950/70 text-blue-300 border border-blue-500/20 font-medium hover:bg-blue-900/60"
+                    }`}
+                  >
+                    {taskItem.status === "done" && (
+                      <Check size={10} className="inline mr-0.5 shrink-0" />
+                    )}
+                    {taskItem.title}
+                  </button>
+                ))}
+                {(byDay[day]?.length ?? 0) > 3 && (
+                  <p className="text-[10px] text-slate-400 font-mono tabular-nums">
+                    {t.tasks.moreTasks((byDay[day]?.length ?? 0) - 3)}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 rounded-xl border border-slate-800 bg-[#0F172A] p-3">
+        <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs font-semibold text-slate-200">
+            {t.tasks.selectedAgendaTitle}
+            {selectedDate ? (
+              <span className="ml-1.5 font-mono text-[11px] text-blue-300">{selectedDate}</span>
+            ) : null}
+          </p>
+          <Button
+            variant="secondary"
+            disabled={!selectedDate}
+            onClick={() => {
+              if (selectedDate) onAddOnDate(selectedDate);
+            }}
+            className="min-h-10 w-full !text-xs sm:min-h-0 sm:w-auto"
           >
-            {day && (
-              <>
-                <p className="mb-0.5 font-bold text-slate-400 font-mono tabular-nums">{day}</p>
-                <div className="space-y-0.5">
-                  {(byDay[day] ?? []).slice(0, 3).map((taskItem) => (
-                    <button
-                      key={taskItem.id}
-                      onClick={() => onEdit(taskItem)}
-                      className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] transition cursor-pointer ${
-                        taskItem.status === "done"
-                          ? "bg-slate-800/70 text-slate-500 line-through"
-                          : "bg-blue-950/70 text-blue-300 border border-blue-500/20 font-medium hover:bg-blue-900/60"
-                      }`}
-                    >
-                      {taskItem.status === "done" && (
-                        <Check size={10} className="inline mr-0.5 shrink-0" />
-                      )}
-                      {taskItem.title}
-                    </button>
-                  ))}
-                  {(byDay[day]?.length ?? 0) > 3 && (
-                    <p className="text-[10px] text-slate-400 font-mono tabular-nums">
-                      {t.tasks.moreTasks((byDay[day]?.length ?? 0) - 3)}
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
+            <Plus size={13} /> {t.tasks.addTaskOnDateBtn}
+          </Button>
+        </div>
+
+        {selectedDayTasks.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-800 px-3 py-3 text-center text-xs text-slate-400">
+            {t.tasks.selectedAgendaEmpty}
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            {selectedDayTasks.map((taskItem) => (
+              <button
+                key={taskItem.id}
+                onClick={() => onEdit(taskItem)}
+                className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition cursor-pointer ${
+                  taskItem.status === "done"
+                    ? "border-slate-800 bg-slate-900/50 text-slate-400"
+                    : "border-slate-800 bg-slate-900/70 text-slate-200 hover:border-slate-700"
+                }`}
+              >
+                <span className={`min-w-0 truncate text-xs ${taskItem.status === "done" ? "line-through" : ""}`}>
+                  {taskItem.title}
+                </span>
+                <Badge color={taskItem.status === "done" ? "emerald" : "zinc"}>
+                  {t.taskStatuses[taskItem.status]}
+                </Badge>
+              </button>
+            ))}
           </div>
-        ))}
+        )}
       </div>
     </div>
   );
 }
+

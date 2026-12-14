@@ -7,7 +7,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/project-status.test.ts tests/periodic.test.ts"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./tests/resolve-ts.mjs --test tests/project-status.test.ts tests/periodic.test.ts tests/copilot.test.ts tests/simulator.test.ts tests/timetable.test.ts tests/focus-timer.test.ts tests/review-telemetry.test.ts tests/user-prefs.test.ts tests/compass-layout.test.ts tests/tactile.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

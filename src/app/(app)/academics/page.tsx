@@ -16,6 +16,7 @@ import {
   Input,
   Modal,
   PageHeader,
+  SegmentedTabs,
   Select,
   useToast,
 } from "@/components/ui";
@@ -23,15 +24,19 @@ import type { Course, CourseStudySession } from "@/lib/types";
 import { GRADE_POINTS } from "@/lib/gpa";
 import { getCourseColor, COURSE_COLORS } from "@/lib/course-colors";
 import { evaluateUadAttendance } from "@/lib/heuristic";
+import { detectScheduleConflicts, groupCoursesByDay } from "@/lib/timetable";
 import { getWibMondayKey, getWibSundayKey } from "@/lib/date";
 import { sanitizeUrl } from "@/lib/utils";
 import {
+  AlertTriangle,
   BookOpen,
   BookOpenCheck,
   Calendar,
+  CalendarDays,
   Clock,
   ExternalLink,
   GraduationCap,
+  LayoutGrid,
   MapPin,
   MessageCircle,
   Pencil,
@@ -81,6 +86,7 @@ function AcademicsContent() {
   const { currentSemesterId } = useSemesters();
   const { lang, t } = useLanguage();
   const [tab, setTab] = useState<"courses" | "attendance" | "notes">(initialTab);
+  const [courseView, setCourseView] = useState<"cards" | "matrix">("cards");
   const [courses, setCourses] = useState<Course[]>([]);
   const [studyMinutesByCourse, setStudyMinutesByCourse] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -148,6 +154,14 @@ function AcademicsContent() {
     () => courses.reduce((acc, c) => acc + (c.credits || 0), 0),
     [courses]
   );
+
+  const groupedByDay = useMemo(() => groupCoursesByDay(courses), [courses]);
+  const conflictIds = useMemo(() => detectScheduleConflicts(courses), [courses]);
+  const timetableDays = useMemo(() => {
+    const days = [1, 2, 3, 4, 5, 6];
+    if (groupedByDay[7]?.length > 0) days.push(7);
+    return days;
+  }, [groupedByDay]);
 
   function openCreateCourse() {
     setForm(emptyCourseForm);
@@ -246,10 +260,16 @@ function AcademicsContent() {
     loadCourses();
   }
 
-  async function changeAbsent(course: Course, delta: number) {
+  async function setAbsentCount(course: Course, nextCountRaw: number) {
     const total = Math.max(1, course.total_meetings || 14);
-    const nextCount = Math.max(0, Math.min(total, (course.absent_count || 0) + delta));
-    if (nextCount === course.absent_count) return;
+    const prevCount = course.absent_count || 0;
+    const nextCount = Math.max(0, Math.min(total, nextCountRaw));
+    if (nextCount === prevCount) return;
+
+    // Optimistic update with rollback on Supabase failure.
+    setCourses((prev) =>
+      prev.map((c) => (c.id === course.id ? { ...c, absent_count: nextCount } : c))
+    );
 
     const { error } = await supabase
       .from("courses")
@@ -257,13 +277,12 @@ function AcademicsContent() {
       .eq("id", course.id);
 
     if (error) {
+      setCourses((prev) =>
+        prev.map((c) => (c.id === course.id ? { ...c, absent_count: prevCount } : c))
+      );
       toast.error(`${t.academics.toastAbsentErr}: ${error.message}`);
       return;
     }
-
-    setCourses((prev) =>
-      prev.map((c) => (c.id === course.id ? { ...c, absent_count: nextCount } : c))
-    );
 
     const status = evaluateUadAttendance(nextCount, total, lang);
     if (status.tier === "cekal") {
@@ -271,6 +290,10 @@ function AcademicsContent() {
     } else if (status.tier === "limit") {
       toast.info(t.academics.toastLimitAlert(course.name));
     }
+  }
+
+  function changeAbsent(course: Course, delta: number) {
+    return setAbsentCount(course, (course.absent_count || 0) + delta);
   }
 
   return (
@@ -298,41 +321,59 @@ function AcademicsContent() {
       </div>
 
       {/* Tab Switcher */}
-      <div className="grid grid-cols-3 sm:flex sm:w-fit rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
-        <button
-          onClick={() => setTab("courses")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate cursor-pointer ${
-            tab === "courses" ? "bg-blue-600 text-white font-semibold shadow-xs" : "text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <span className="sm:hidden">{t.academics.tabCoursesShort}</span>
-          <span className="hidden sm:inline">{t.academics.tabCoursesFull}</span>
-        </button>
-        <button
-          onClick={() => setTab("attendance")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate cursor-pointer ${
-            tab === "attendance" ? "bg-blue-600 text-white font-semibold shadow-xs" : "text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <ShieldAlert size={13} className={tab === "attendance" ? "text-amber-300 shrink-0" : "text-amber-400 shrink-0"} />
-          <span className="sm:hidden">{t.academics.tabAttendanceShort}</span>
-          <span className="hidden sm:inline">{t.academics.tabAttendanceFull}</span>
-        </button>
-        <button
-          onClick={() => setTab("notes")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate cursor-pointer ${
-            tab === "notes" ? "bg-blue-600 text-white font-semibold shadow-xs" : "text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <BookOpen size={13} className="shrink-0" />
-          <span className="sm:hidden">{t.academics.tabNotesShort}</span>
-          <span className="hidden sm:inline">{t.academics.tabNotesFull}</span>
-        </button>
-      </div>
+      <SegmentedTabs
+        value={tab}
+        onChange={setTab}
+        className="grid grid-cols-3 sm:flex sm:w-fit gap-1"
+        options={[
+          {
+            id: "courses",
+            label: t.academics.tabCoursesFull,
+            mobileLabel: t.academics.tabCoursesShort,
+          },
+          {
+            id: "attendance",
+            label: t.academics.tabAttendanceFull,
+            mobileLabel: t.academics.tabAttendanceShort,
+            icon: (
+              <ShieldAlert
+                size={13}
+                className={tab === "attendance" ? "text-amber-300" : "text-amber-400"}
+              />
+            ),
+          },
+          {
+            id: "notes",
+            label: t.academics.tabNotesFull,
+            mobileLabel: t.academics.tabNotesShort,
+            icon: <BookOpen size={13} />,
+          },
+        ]}
+      />
 
       {/* TAB 1: TACTICAL COURSE DECK */}
       {tab === "courses" && (
-        <div className="space-y-4">
+        <div key="academics-courses" className="kh-tab-enter space-y-4">
+          {!loading && courses.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SegmentedTabs
+                value={courseView}
+                onChange={setCourseView}
+                size="sm"
+                className="inline-flex gap-1"
+                options={[
+                  { id: "cards", label: t.academics.viewCardDeck, icon: <LayoutGrid size={13} /> },
+                  { id: "matrix", label: t.academics.viewTimetable, icon: <CalendarDays size={13} /> },
+                ]}
+              />
+              {conflictIds.size > 0 && (
+                <Badge color="red">
+                  <AlertTriangle size={11} className="mr-1" />
+                  {t.academics.conflictCountBadge(conflictIds.size)}
+                </Badge>
+              )}
+            </div>
+          )}
           {loading ? (
             <p className="text-sm text-slate-400 py-8 text-center">{t.academics.loadingDeck}</p>
           ) : courses.length === 0 ? (
@@ -346,6 +387,136 @@ function AcademicsContent() {
                 </Button>
               }
             />
+          ) : courseView === "matrix" ? (
+            <div className="space-y-3">
+              {conflictIds.size > 0 && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-950/25 p-3 text-xs text-rose-100">
+                  <AlertTriangle size={16} className="text-rose-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="font-bold text-rose-300">{t.academics.conflictBannerTitle}</p>
+                    <p className="mt-0.5 leading-relaxed text-rose-200/80">
+                      {t.academics.conflictBannerDesc(conflictIds.size)}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex w-full min-w-0 gap-3 overflow-x-auto pb-2 snap-x [scrollbar-width:thin] lg:overflow-x-visible">
+                {timetableDays.map((day) => {
+                  const dayCourses = groupedByDay[day] ?? [];
+                  return (
+                    <div
+                      key={day}
+                      className="snap-start shrink-0 w-[82vw] sm:w-64 lg:w-auto lg:flex-1 lg:min-w-0 min-w-0 rounded-xl border border-slate-800 bg-[#0B1120] p-2.5"
+                    >
+                      <div className="mb-2 flex items-center justify-between border-b border-slate-800 pb-1.5">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                          {t.days[day]}
+                        </h4>
+                        <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                          {dayCourses.length}
+                        </span>
+                      </div>
+
+                      {dayCourses.length === 0 ? (
+                        <p className="py-4 text-center text-[11px] text-slate-400">
+                          {t.academics.timetableEmptyDay}
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {dayCourses.map((course) => {
+                            const conflict = conflictIds.has(course.id);
+                            const color = getCourseColor(course.color);
+                            const safeElearning = sanitizeUrl(course.elearning_url);
+                            const safeWa = sanitizeUrl(course.whatsapp_group_url);
+                            return (
+                              <div
+                                key={course.id}
+                                className={`rounded-lg border p-2 ${
+                                  conflict
+                                    ? "border-rose-500/60 bg-rose-950/30"
+                                    : `border-slate-800 border-l-4 ${color.topAccent} bg-[#0F172A]`
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-1">
+                                  <p className="text-[11px] font-bold leading-snug text-slate-100 break-words">
+                                    {course.name}
+                                  </p>
+                                  <span
+                                    className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold font-mono tabular-nums ${color.badgeBg} ${color.badgeText} ${color.badgeBorder}`}
+                                  >
+                                    {course.credits} {t.common.sks}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 flex items-center gap-1 text-[10px] font-mono tabular-nums text-slate-300">
+                                  <Clock size={10} className="text-blue-400 shrink-0" />
+                                  {course.start_time?.slice(0, 5) ?? "?"}–
+                                  {course.end_time?.slice(0, 5) ?? "?"}
+                                </p>
+                                {course.room && (
+                                  <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
+                                    <MapPin size={10} className="shrink-0" />
+                                    <span className="truncate">{course.room}</span>
+                                  </p>
+                                )}
+                                {conflict && (
+                                  <span className="mt-1 inline-block rounded bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                                    {t.academics.conflictBadge}
+                                  </span>
+                                )}
+                                <div className="mt-1.5 flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditCourse(course)}
+                                    aria-label={t.academics.editCourseTitle}
+                                    title={t.academics.editCourseTitle}
+                                    className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer"
+                                  >
+                                    <Pencil size={12} />
+                                  </button>
+                                  {safeElearning && (
+                                    <a
+                                      href={safeElearning}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      aria-label={t.academics.elearningBtn}
+                                      title={t.academics.elearningBtn}
+                                      className="rounded p-1 text-blue-400 hover:bg-blue-950/60 transition"
+                                    >
+                                      <ExternalLink size={12} />
+                                    </a>
+                                  )}
+                                  {safeWa && (
+                                    <a
+                                      href={safeWa}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      aria-label={t.academics.waTitle}
+                                      title={t.academics.waTitle}
+                                      className="rounded p-1 text-emerald-400 hover:bg-emerald-950/60 transition"
+                                    >
+                                      <MessageCircle size={12} />
+                                    </a>
+                                  )}
+                                  <Link
+                                    href="/learning"
+                                    aria-label={t.academics.logStudyTitle}
+                                    title={t.academics.logStudyTitle}
+                                    className="rounded p-1 text-slate-300 hover:bg-slate-800 transition"
+                                  >
+                                    <BookOpenCheck size={12} />
+                                  </Link>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {courses.map((course) => {
@@ -366,6 +537,7 @@ function AcademicsContent() {
                 return (
                   <Card
                     key={course.id}
+                    interactive
                     className={`min-w-0 max-w-full overflow-hidden flex flex-col justify-between border-t-4 ${color.topAccent} ${color.glowRing} transition`}
                   >
                     <div className="min-w-0">
@@ -468,7 +640,7 @@ function AcademicsContent() {
                           </div>
                           <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                             <div
-                              className={`h-full rounded-full transition-all ${
+                              className={`h-full rounded-full transition-all duration-500 ease-out ${
                                 studyPct >= 100
                                   ? "bg-emerald-500"
                                   : "bg-gradient-to-r from-blue-600 to-cyan-400"
@@ -523,7 +695,7 @@ function AcademicsContent() {
 
       {/* TAB 2: ATTENDANCE 75% RADAR */}
       {tab === "attendance" && (
-        <div className="space-y-4">
+        <div key="academics-attendance" className="kh-tab-enter space-y-4">
           <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4">
             <div className="flex items-start gap-3">
               <ShieldAlert className="text-amber-400 shrink-0 mt-0.5" size={20} />
@@ -551,6 +723,7 @@ function AcademicsContent() {
               return (
                 <Card
                   key={c.id}
+                  interactive
                   className={`min-w-0 max-w-full overflow-hidden space-y-3 ${
                     att.tier === "cekal" ? "border-rose-500/50 bg-rose-950/15" : ""
                   }`}
@@ -579,7 +752,7 @@ function AcademicsContent() {
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
                       <div
-                        className={`h-full transition-all ${
+                        className={`h-full rounded-full transition-all duration-500 ease-out ${
                           att.tier === "cekal"
                             ? "bg-rose-500"
                             : att.tier === "limit" || att.tier === "warning"
@@ -590,6 +763,41 @@ function AcademicsContent() {
                           width: `${att.quotaUsedPercent}%`,
                         }}
                       />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-300">
+                        {t.academics.meetingDotsLabel}
+                      </span>
+                      <span className="text-[10px] text-slate-400">{t.academics.meetingDotsHint}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {Array.from({ length: att.totalMeetings }, (_, i) => i + 1).map((dot) => {
+                        const isAbsent = dot <= att.absentCount;
+                        const isLimitMarker = dot === att.maxAllowedAbsent;
+                        return (
+                          <button
+                            key={dot}
+                            type="button"
+                            onClick={() => setAbsentCount(c, dot === att.absentCount ? dot - 1 : dot)}
+                            aria-label={`${t.academics.meetingDotsLabel} ${dot}`}
+                            title={`${dot}`}
+                            className={`h-5 w-5 rounded-full border text-[9px] font-mono tabular-nums transition-transform cursor-pointer hover:scale-125 active:scale-90 ${
+                              isAbsent
+                                ? "border-rose-500/60 bg-rose-600/85 text-white"
+                                : "border-slate-700 bg-slate-800/70 text-slate-400 hover:bg-slate-700"
+                            } ${
+                              isLimitMarker
+                                ? "ring-2 ring-amber-400/80 ring-offset-1 ring-offset-[#0F172A]"
+                                : ""
+                            }`}
+                          >
+                            {dot}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -623,7 +831,11 @@ function AcademicsContent() {
       )}
 
       {/* TAB 3: NOTES INTEGRATION */}
-      {tab === "notes" && <AcademicNotesTab courses={courses} />}
+      {tab === "notes" && (
+        <div key="academics-notes" className="kh-tab-enter">
+          <AcademicNotesTab courses={courses} />
+        </div>
+      )}
 
       {/* MODAL ADD / EDIT COURSE */}
       <Modal

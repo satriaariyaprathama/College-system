@@ -1,8 +1,18 @@
 "use client";
 
-import { createContext, ReactNode, useCallback, useContext, useState } from "react";
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { splitTactileClasses } from "@/lib/tactile";
 
 export function Button({
   children,
@@ -103,12 +113,257 @@ export function Badge({
   );
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+/**
+ * Lightweight GPU-only pointer tracking for the tactile surface: writes
+ * `--rx`/`--ry` (max ±3°) and `--mx`/`--my` spotlight coordinates through
+ * requestAnimationFrame. CSS gates the effect to fine pointers + no-reduced-motion.
+ *
+ * Exported so bespoke tactile shells (e.g. `RoadmapSimulator` semester buttons)
+ * can reuse the same handler set on their own wrapper element.
+ */
+export function useTactilePointer() {
+  const frame = useRef<number | null>(null);
+
+  // Vars are written to the outer wrapper (this el) so both the spotlight
+  // ::after (on the wrapper) and the inner tilt layer (via inheritance) read them.
+  const onPointerMove = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    const el = event.currentTarget;
+    if (!el) return;
+    const { clientX, clientY } = event;
+    if (frame.current !== null) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const nx = px / rect.width - 0.5;
+      const ny = py / rect.height - 0.5;
+      el.style.setProperty("--mx", `${px.toFixed(1)}px`);
+      el.style.setProperty("--my", `${py.toFixed(1)}px`);
+      el.style.setProperty("--ry", `${(nx * 6).toFixed(2)}deg`);
+      el.style.setProperty("--rx", `${(-ny * 6).toFixed(2)}deg`);
+      el.style.setProperty("--ty", "-1px");
+    });
+  }, []);
+
+  const onPointerLeave = useCallback((event: React.PointerEvent<HTMLElement>) => {
+    const el = event.currentTarget;
+    if (!el) return;
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+    el.style.setProperty("--rx", "0deg");
+    el.style.setProperty("--ry", "0deg");
+    el.style.setProperty("--ty", "0px");
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    []
+  );
+
+  return { handlers: { onPointerMove, onPointerLeave } };
+}
+
+/**
+ * Tactile 3D surface wrapper for non-Card containers (KPI tiles, roadmap cards,
+ * kanban cards...). Pure CSS transform + spotlight; no layout properties animate.
+ */
+export function TactileSurface({
+  children,
+  className = "",
+  ...rest
+}: React.HTMLAttributes<HTMLDivElement>) {
+  const { handlers } = useTactilePointer();
+  const { outerClassName, innerClassName } = splitTactileClasses(className);
   return (
     <div
-      className={`min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#0F172A] p-4 text-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.04)] ${className}`}
+      {...handlers}
+      {...rest}
+      className={`kh-tactile kh-spotlight kh-tactile-ready relative ${outerClassName}`}
     >
-      {children}
+      <div className={`kh-tactile-layer h-full w-full min-w-0 ${innerClassName}`}>{children}</div>
+    </div>
+  );
+}
+
+export function Card({
+  children,
+  className = "",
+  interactive = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Enables 3D tilt + cursor spotlight (desktop hover pointers only, GPU-composited). */
+  interactive?: boolean;
+}) {
+  const { handlers } = useTactilePointer();
+
+  if (!interactive) {
+    return (
+      <div
+        className={`min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#0F172A] p-4 text-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.04)] ${className}`}
+      >
+        {children}
+      </div>
+    );
+  }
+
+  const { outerClassName, innerClassName } = splitTactileClasses(className);
+
+  return (
+    <div
+      {...handlers}
+      className={`kh-tactile kh-spotlight kh-tactile-ready relative min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#0F172A] p-4 text-slate-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.04)] ${outerClassName}`}
+    >
+      <div className={`kh-tactile-layer h-full w-full min-w-0 ${innerClassName}`}>{children}</div>
+    </div>
+  );
+}
+
+export interface SegmentedTabOption<T extends string> {
+  id: T;
+  label: string;
+  mobileLabel?: string;
+  icon?: ReactNode;
+}
+
+/**
+ * Interactive segmented control with a GPU-animated sliding pill that glides
+ * horizontally and across mobile multi-row grids (`offsetLeft/Top/Width/Height`)
+ * via direct DOM styles (zero re-render churn, zero layout thrash).
+ */
+export function SegmentedTabs<T extends string>({
+  options,
+  value,
+  onChange,
+  variant = "primary",
+  size = "md",
+  className = "",
+  buttonClassName = "",
+  ariaLabel,
+}: {
+  options: readonly SegmentedTabOption<T>[];
+  value: T;
+  onChange: (next: T) => void;
+  variant?: "primary" | "subtle";
+  size?: "sm" | "md";
+  className?: string;
+  buttonClassName?: string;
+  ariaLabel?: string;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const pillRef = useRef<HTMLSpanElement | null>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasMeasuredRef = useRef(false);
+
+  const syncPill = useCallback(
+    (animate: boolean) => {
+      const pill = pillRef.current;
+      const activeBtn = btnRefs.current[value];
+      if (!pill || !activeBtn) return;
+      const shouldAnimate = animate && hasMeasuredRef.current;
+      pill.style.transition = shouldAnimate
+        ? "transform 240ms cubic-bezier(0.16, 1, 0.3, 1), width 240ms cubic-bezier(0.16, 1, 0.3, 1), height 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease"
+        : "none";
+      pill.style.width = `${activeBtn.offsetWidth}px`;
+      pill.style.height = `${activeBtn.offsetHeight}px`;
+      pill.style.transform = `translate3d(${activeBtn.offsetLeft}px, ${activeBtn.offsetTop}px, 0)`;
+      pill.style.opacity = "1";
+      hasMeasuredRef.current = true;
+    },
+    [value]
+  );
+
+  useLayoutEffect(() => {
+    syncPill(true);
+  }, [syncPill, options.length]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(() => syncPill(false));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [syncPill]);
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    const currentIndex = options.findIndex((o) => o.id === value);
+    if (currentIndex < 0) return;
+    event.preventDefault();
+    const step = event.key === "ArrowRight" ? 1 : -1;
+    const nextIndex = (currentIndex + step + options.length) % options.length;
+    const nextOption = options[nextIndex];
+    onChange(nextOption.id);
+    btnRefs.current[nextOption.id]?.focus();
+  }
+
+  const pillTone =
+    variant === "primary"
+      ? "bg-blue-600 border border-blue-400/40 shadow-[0_2px_14px_-2px_rgba(37,99,235,0.65)]"
+      : "bg-slate-800 border border-slate-700/80 shadow-xs";
+
+  const paddingClass = size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-2.5 sm:px-3.5 py-2 sm:py-1.5 text-xs sm:text-sm";
+
+  return (
+    <div
+      ref={containerRef}
+      role="tablist"
+      aria-label={ariaLabel}
+      onKeyDown={handleKeyDown}
+      className={`relative rounded-xl border border-slate-800 bg-slate-900/90 p-1 font-medium ${className}`}
+    >
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className={`kh-pill-slider pointer-events-none absolute left-0 top-0 rounded-lg opacity-0 ${pillTone}`}
+      />
+      {options.map((opt) => {
+        const active = opt.id === value;
+        return (
+          <button
+            key={opt.id}
+            ref={(el) => {
+              btnRefs.current[opt.id] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(opt.id)}
+            className={`group relative z-10 flex items-center justify-center gap-1.5 rounded-lg truncate transition-[color,transform] duration-150 active:scale-[0.97] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${paddingClass} ${
+              active
+                ? "text-white font-semibold"
+                : "text-slate-400 hover:text-slate-100"
+            } ${buttonClassName}`}
+          >
+            {opt.icon ? (
+              <span
+                className={`shrink-0 transition-transform duration-200 ${
+                  active
+                    ? "scale-105"
+                    : "group-hover:scale-110 group-hover:-rotate-6"
+                }`}
+              >
+                {opt.icon}
+              </span>
+            ) : null}
+            {opt.mobileLabel ? (
+              <>
+                <span className="sm:hidden truncate">{opt.mobileLabel}</span>
+                <span className="hidden sm:inline truncate">{opt.label}</span>
+              </>
+            ) : (
+              <span className="truncate">{opt.label}</span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -148,11 +403,11 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4 kh-backdrop-in"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border-t sm:border border-slate-800 bg-[#0F172A] p-4 sm:p-5 pb-6 sm:pb-5 text-slate-100 shadow-2xl max-h-[90dvh] flex flex-col"
+        className="kh-modal-in w-full max-w-lg rounded-t-2xl sm:rounded-2xl border-t sm:border border-slate-800 bg-[#0F172A] p-4 sm:p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-5 text-slate-100 shadow-2xl max-h-[90dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-700 sm:hidden" />
@@ -167,6 +422,69 @@ export function Modal({
           </button>
         </div>
         <div className="overflow-y-auto pr-0.5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Right-side tactical drawer. Full-height panel, full-width on mobile,
+ * `max-w-lg` on larger screens, closes on backdrop click and Escape.
+ */
+export function SlideOver({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const { t } = useLanguage();
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-slate-950/75 backdrop-blur-xs kh-backdrop-in"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="kh-drawer-in flex h-dvh w-full max-w-full flex-col border-l border-slate-800 bg-[#0F172A] text-slate-100 shadow-2xl sm:max-w-lg"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-800/80 px-4 py-3.5 sm:px-5">
+          <h2 className="min-w-0 break-words text-sm font-bold text-slate-100 sm:text-base">
+            {title}
+          </h2>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500/60"
+            aria-label={t.common.close}
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        {footer ? (
+          <div className="shrink-0 border-t border-slate-800/80 px-4 py-3 sm:px-5">{footer}</div>
+        ) : null}
       </div>
     </div>
   );
@@ -305,7 +623,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {toasts.map((toastItem) => (
             <div
               key={toastItem.id}
-              className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur ${
+              className={`kh-toast-in flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs shadow-2xl backdrop-blur ${
                 toastItem.tone === "error"
                   ? "border-rose-500/40 bg-rose-950/90 text-rose-100"
                   : toastItem.tone === "success"

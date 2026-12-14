@@ -15,7 +15,9 @@ import {
   Input,
   Modal,
   PageHeader,
+  SegmentedTabs,
   Select,
+  SlideOver,
   Textarea,
   useToast,
 } from "@/components/ui";
@@ -24,12 +26,13 @@ import type {
   ProjectStatus,
   PortfolioStatus,
   Task,
+  TaskStatus,
   ProjectUpdate,
   Course,
 } from "@/lib/types";
 import { sanitizeUrl } from "@/lib/utils";
 import { getWibDateKey, WIB_TIMEZONE } from "@/lib/date";
-import { Plus, Pencil, Trash2, Link as LinkIcon, X, FolderKanban, Star } from "lucide-react";
+import { Plus, Pencil, Trash2, Link as LinkIcon, X, FolderKanban, Star, CheckSquare, Square, Loader2 } from "lucide-react";
 import PortfolioShowcaseTab from "./components/PortfolioShowcaseTab";
 
 const STATUS_META: {
@@ -99,6 +102,8 @@ function ProjectsContent() {
 
   const [updateDate, setUpdateDate] = useState(() => getWibDateKey());
   const [updateContent, setUpdateContent] = useState("");
+  const [quickTaskTitle, setQuickTaskTitle] = useState("");
+  const [quickTaskBusy, setQuickTaskBusy] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -209,6 +214,7 @@ function ProjectsContent() {
     setSelectedProject(project);
     setUpdates([]);
     setUpdateContent("");
+    setQuickTaskTitle("");
     setUpdateDate(getWibDateKey());
     setDetailOpen(true);
     await loadUpdates(project.id);
@@ -301,6 +307,110 @@ function ProjectsContent() {
     }
   }
 
+  async function updateProjectField(
+    projectId: string,
+    patch: Partial<Pick<Project, "status" | "portfolio_status">>
+  ) {
+    const prevItems = items;
+    const prevSelected = selectedProject;
+
+    setItems((prev) =>
+      prev.map((item) => (item.id === projectId ? { ...item, ...patch } : item))
+    );
+    setSelectedProject((prev) =>
+      prev && prev.id === projectId ? { ...prev, ...patch } : prev
+    );
+
+    const { error } = await supabase
+      .from("projects")
+      .update(patch)
+      .eq("id", projectId);
+
+    if (error) {
+      setItems(prevItems);
+      setSelectedProject(prevSelected);
+      toast.error(`${t.projects.toastUpdateErr}: ${error.message}`);
+      return;
+    }
+
+    toast.success(t.projects.toastUpdated);
+  }
+
+  async function toggleProjectTask(task: Task) {
+    const nextStatus: TaskStatus = task.status === "done" ? "planned" : "done";
+    const nextCompletedAt =
+      nextStatus === "done" ? new Date().toISOString() : null;
+
+    let snapshot: Task[] = [];
+    setTasks((prev) => {
+      snapshot = prev;
+      return prev.map((item) =>
+        item.id === task.id
+          ? { ...item, status: nextStatus, completed_at: nextCompletedAt }
+          : item
+      );
+    });
+
+    const { error } = await supabase
+      .from("tasks")
+      .update({ status: nextStatus, completed_at: nextCompletedAt })
+      .eq("id", task.id);
+
+    if (error) {
+      setTasks(snapshot);
+      toast.error(`${t.projects.taskToggleErr}: ${error.message}`);
+    }
+  }
+
+  async function addQuickTask(e: React.FormEvent) {
+    e.preventDefault();
+    const title = quickTaskTitle.trim();
+    if (!selectedProject || !title) return;
+
+    if (!currentSemesterId) {
+      toast.error(t.common.selectActiveSemesterFirst);
+      return;
+    }
+
+    setQuickTaskBusy(true);
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        toast.error(t.common.sessionExpired);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("tasks")
+        .insert({
+          user_id: user.id,
+          semester_id: currentSemesterId,
+          title,
+          project_id: selectedProject.id,
+          source: "personal",
+          priority: "medium",
+          status: "planned",
+          submission_state: "not_started",
+          completed_at: null,
+        })
+        .select("*")
+        .single();
+
+      if (error) {
+        toast.error(`${t.projects.quickTaskErr}: ${error.message}`);
+        return;
+      }
+
+      if (data) setTasks((prev) => [...prev, data as Task]);
+      setQuickTaskTitle("");
+      toast.success(t.projects.quickTaskAddedToast);
+    } finally {
+      setQuickTaskBusy(false);
+    }
+  }
+
   async function remove(id: string) {
     const { error } = await supabase.from("projects").delete().eq("id", id);
     if (error) {
@@ -335,37 +445,39 @@ function ProjectsContent() {
       </div>
 
       {/* Tab Switcher: 2 Columns on Mobile, Flex on Desktop */}
-      <div className="grid grid-cols-2 sm:flex sm:w-fit rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs sm:text-sm font-medium gap-1">
-        <button
-          onClick={() => setActiveTab("projects")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate cursor-pointer ${
-            activeTab === "projects"
-              ? "bg-blue-600 text-white font-semibold shadow-xs"
-              : "text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <FolderKanban size={14} className="shrink-0" />
-          <span className="sm:hidden">{t.projects.tabProjectsShort}</span>
-          <span className="hidden sm:inline">{t.projects.tabProjectsFull}</span>
-        </button>
-        <button
-          onClick={() => setActiveTab("portfolio")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-2 sm:py-1.5 transition truncate cursor-pointer ${
-            activeTab === "portfolio"
-              ? "bg-blue-600 text-white font-semibold shadow-xs"
-              : "text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <Star size={14} className={activeTab === "portfolio" ? "text-amber-300 shrink-0" : "text-amber-400 shrink-0"} />
-          <span className="sm:hidden">{t.projects.tabPortfolioShort}</span>
-          <span className="hidden sm:inline">{t.projects.tabPortfolioFull}</span>
-        </button>
-      </div>
+      <SegmentedTabs
+        value={activeTab}
+        onChange={setActiveTab}
+        className="grid grid-cols-2 sm:flex sm:w-fit gap-1"
+        options={[
+          {
+            id: "projects",
+            label: t.projects.tabProjectsFull,
+            mobileLabel: t.projects.tabProjectsShort,
+            icon: <FolderKanban size={14} />,
+          },
+          {
+            id: "portfolio",
+            label: t.projects.tabPortfolioFull,
+            mobileLabel: t.projects.tabPortfolioShort,
+            icon: (
+              <Star
+                size={14}
+                className={activeTab === "portfolio" ? "text-amber-300" : "text-amber-400"}
+              />
+            ),
+          },
+        ]}
+      />
 
-      {activeTab === "portfolio" && <PortfolioShowcaseTab />}
+      {activeTab === "portfolio" && (
+        <div key="projects-portfolio" className="kh-tab-enter">
+          <PortfolioShowcaseTab />
+        </div>
+      )}
 
       {activeTab === "projects" && (
-        <>
+        <div key="projects-list" className="kh-tab-enter space-y-6">
           <div className="mb-4">
             <Select
               value={statusFilter}
@@ -394,7 +506,7 @@ function ProjectsContent() {
                 const progress = getProgress(project.id);
 
                 return (
-                  <Card key={project.id} className="min-w-0 max-w-full overflow-hidden">
+                  <Card key={project.id} interactive className="min-w-0 max-w-full overflow-hidden">
                     <div className="flex items-start justify-between gap-2 min-w-0">
                       <div className="min-w-0 flex-1">
                         <button
@@ -500,16 +612,56 @@ function ProjectsContent() {
             </div>
           )}
 
-          {/* Modal Project Details */}
-          <Modal
+          {/* Slide-Over Project Workbench */}
+          <SlideOver
             open={detailOpen}
             onClose={() => setDetailOpen(false)}
             title={selectedProject?.name ?? t.projects.detailFallbackTitle}
           >
             {selectedProject && (
-              <div className="max-h-[75vh] space-y-5 overflow-y-auto pr-1">
-                <div>
-                  <div className="flex items-center gap-2">
+              <div className="space-y-5">
+                <p className="text-[11px] leading-relaxed text-slate-400">
+                  {t.projects.workbenchHint}
+                </p>
+
+                <section className="space-y-3 rounded-xl border border-slate-800 bg-[#0B1120] p-3">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <Field label={t.projects.fieldStatus}>
+                      <Select
+                        value={selectedProject.status}
+                        onChange={(e) =>
+                          updateProjectField(selectedProject.id, {
+                            status: e.target.value as ProjectStatus,
+                          })
+                        }
+                        className="!text-xs"
+                      >
+                        {STATUS_META.map((status) => (
+                          <option key={status.id} value={status.id}>
+                            {t.projects.statuses[status.id]}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+
+                    <Field label={t.projects.fieldPortfolioShowcase}>
+                      <Select
+                        value={selectedProject.portfolio_status}
+                        onChange={(e) =>
+                          updateProjectField(selectedProject.id, {
+                            portfolio_status: e.target.value as PortfolioStatus,
+                          })
+                        }
+                        className="!text-xs"
+                      >
+                        <option value="no">{t.projects.portfolioNo}</option>
+                        <option value="maybe">{t.projects.portfolioMaybe}</option>
+                        <option value="yes">{t.projects.portfolioYes}</option>
+                      </Select>
+                    </Field>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Badge
                       color={
                         STATUS_META.find(
@@ -525,41 +677,63 @@ function ProjectsContent() {
                     )}
 
                     {selectedProject.category && (
-                      <span className="text-xs text-slate-400">
-                        {selectedProject.category}
-                      </span>
+                      <Badge color="zinc">{selectedProject.category}</Badge>
                     )}
                   </div>
 
                   {selectedProject.description && (
-                    <p className="mt-2 text-sm text-slate-300">
+                    <p className="text-xs leading-relaxed text-slate-300">
                       {selectedProject.description}
                     </p>
                   )}
-                </div>
+
+                  {selectedProject.link && sanitizeUrl(selectedProject.link) && (
+                    <a
+                      href={sanitizeUrl(selectedProject.link)!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-blue-400 hover:underline"
+                    >
+                      <LinkIcon size={12} /> {t.projects.linkLabel}
+                    </a>
+                  )}
+                </section>
 
                 <section>
-                  <h3 className="mb-2 text-sm font-semibold text-slate-100">
-                    {t.projects.relatedTasksTitle}
-                  </h3>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-slate-100">
+                      {t.projects.relatedTasksTitle}
+                    </h3>
+                    <span className="font-mono text-xs tabular-nums text-slate-400">
+                      {getProgress(selectedProject.id).done}/
+                      {getProgress(selectedProject.id).total}
+                    </span>
+                  </div>
 
                   {(() => {
                     const related = getProjectTasks(selectedProject.id);
                     const progress = getProgress(selectedProject.id);
 
-                    if (related.length === 0) {
-                      return (
-                        <p className="text-xs text-slate-400">
-                          {t.projects.noRelatedTasks}
-                        </p>
-                      );
-                    }
-
                     return (
-                      <div>
-                        <div className="mb-2 text-xs text-slate-400">
-                          {t.projects.tasksCompletedSummary(progress.done, progress.total, progress.percent)}
-                        </div>
+                      <div className="space-y-2">
+                        {progress.total > 0 && (
+                          <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className="h-full rounded-full bg-blue-500 transition-all"
+                              style={{ width: progress.percent + "%" }}
+                            />
+                          </div>
+                        )}
+
+                        <p className="text-xs text-slate-400">
+                          {related.length === 0
+                            ? t.projects.noRelatedTasks
+                            : t.projects.tasksCompletedSummary(
+                                progress.done,
+                                progress.total,
+                                progress.percent
+                              )}
+                        </p>
 
                         <div className="space-y-1.5">
                           {related.map((task) => (
@@ -567,26 +741,66 @@ function ProjectsContent() {
                               key={task.id}
                               className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2"
                             >
-                              <span
-                                className={
-                                  task.status === "done"
-                                    ? "text-xs text-slate-500 line-through"
-                                    : "text-xs text-slate-200"
-                                }
-                              >
-                                {task.title}
-                              </span>
+                              <div className="flex min-w-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleProjectTask(task)}
+                                  className="shrink-0 text-slate-400 transition hover:text-emerald-400 cursor-pointer"
+                                  title={
+                                    task.status === "done"
+                                      ? t.projects.taskToggleOpenTitle
+                                      : t.projects.taskToggleDoneTitle
+                                  }
+                                  aria-label={
+                                    task.status === "done"
+                                      ? t.projects.taskToggleOpenTitle
+                                      : t.projects.taskToggleDoneTitle
+                                  }
+                                >
+                                  {task.status === "done" ? (
+                                    <CheckSquare size={16} className="text-emerald-400" />
+                                  ) : (
+                                    <Square size={16} />
+                                  )}
+                                </button>
+                                <span
+                                  className={`min-w-0 truncate text-xs ${
+                                    task.status === "done"
+                                      ? "text-slate-400 line-through"
+                                      : "text-slate-200"
+                                  }`}
+                                >
+                                  {task.title}
+                                </span>
+                              </div>
 
-                              <Badge
-                                color={
-                                  task.status === "done" ? "emerald" : "zinc"
-                                }
-                              >
+                              <Badge color={task.status === "done" ? "emerald" : "zinc"}>
                                 {t.taskStatuses[task.status]}
                               </Badge>
                             </div>
                           ))}
                         </div>
+
+                        <form onSubmit={addQuickTask} className="flex items-center gap-2 pt-1">
+                          <Input
+                            value={quickTaskTitle}
+                            onChange={(e) => setQuickTaskTitle(e.target.value)}
+                            placeholder={t.projects.quickTaskPlaceholder}
+                            className="!text-xs"
+                          />
+                          <Button
+                            type="submit"
+                            disabled={quickTaskBusy || !quickTaskTitle.trim()}
+                            className="min-h-10 shrink-0 !text-xs sm:min-h-0"
+                          >
+                            {quickTaskBusy ? (
+                              <Loader2 size={13} className="animate-spin" />
+                            ) : (
+                              <Plus size={13} />
+                            )}
+                            {t.projects.quickTaskAddBtn}
+                          </Button>
+                        </form>
                       </div>
                     );
                   })()}
@@ -598,11 +812,12 @@ function ProjectsContent() {
                   </h3>
 
                   <form onSubmit={addUpdate} className="space-y-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <Input
                         type="date"
                         value={updateDate}
                         onChange={(e) => setUpdateDate(e.target.value)}
+                        className="!text-xs"
                       />
 
                       <div className="sm:col-span-2">
@@ -610,56 +825,61 @@ function ProjectsContent() {
                           value={updateContent}
                           onChange={(e) => setUpdateContent(e.target.value)}
                           placeholder={t.projects.updatePlaceholder}
+                          className="!text-xs"
                         />
                       </div>
                     </div>
 
-                    <Button type="submit">{t.projects.addUpdateBtn}</Button>
+                    <Button type="submit" className="min-h-10 w-full !text-xs sm:min-h-0 sm:w-auto">
+                      <Plus size={13} /> {t.projects.addUpdateBtn}
+                    </Button>
                   </form>
 
-                  <div className="mt-3 space-y-2">
+                  <div className="mt-4">
                     {updates.length === 0 ? (
                       <p className="text-xs text-slate-400">
                         {t.projects.emptyUpdates}
                       </p>
                     ) : (
-                      updates.map((update) => (
-                        <div
-                          key={update.id}
-                          className="flex items-start justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2"
-                        >
-                          <div>
-                            <p className="text-[11px] font-medium text-slate-400">
-                              {new Date(
-                                update.update_date + "T00:00:00+07:00"
-                              ).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
-                                timeZone: WIB_TIMEZONE,
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              })}
-                            </p>
+                      <ol className="relative space-y-2.5 border-l-2 border-slate-800 pl-4">
+                        {updates.map((update) => (
+                          <li key={update.id} className="relative">
+                            <span className="absolute -left-[23px] top-3 h-2.5 w-2.5 rounded-full border-2 border-[#0F172A] bg-blue-500" />
+                            <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2">
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-medium text-slate-400">
+                                  {new Date(
+                                    update.update_date + "T00:00:00+07:00"
+                                  ).toLocaleDateString(lang === "id" ? "id-ID" : "en-US", {
+                                    timeZone: WIB_TIMEZONE,
+                                    day: "2-digit",
+                                    month: "short",
+                                    year: "numeric",
+                                  })}
+                                </p>
 
-                            <p className="mt-0.5 text-xs text-slate-200">
-                              {update.content}
-                            </p>
-                          </div>
+                                <p className="mt-0.5 break-words text-xs text-slate-200">
+                                  {update.content}
+                                </p>
+                              </div>
 
-                          <button
-                            onClick={() => deleteUpdate(update.id)}
-                            className="shrink-0 text-slate-400 hover:text-rose-400 cursor-pointer"
-                            title={t.projects.deleteUpdateTitle}
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                      ))
+                              <button
+                                onClick={() => deleteUpdate(update.id)}
+                                className="shrink-0 text-slate-400 hover:text-rose-400 cursor-pointer"
+                                title={t.projects.deleteUpdateTitle}
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
                     )}
                   </div>
                 </section>
               </div>
             )}
-          </Modal>
+          </SlideOver>
 
           {/* Modal Create/Edit Project */}
           <Modal
@@ -830,7 +1050,7 @@ function ProjectsContent() {
               </div>
             </form>
           </Modal>
-        </>
+        </div>
       )}
 
       <ConfirmModal

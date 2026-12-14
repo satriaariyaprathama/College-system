@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, SegmentedTabs } from "@/components/ui";
 import { useLanguage } from "@/context/LanguageContext";
 import WeeklyReviewTab from "./components/WeeklyReviewTab";
 import MonthlyReviewTab from "./components/MonthlyReviewTab";
@@ -54,57 +54,19 @@ function ReviewContent() {
         description={t.reviewPage.desc}
       />
 
-      <div className="grid grid-cols-2 sm:flex sm:w-fit gap-1.5 rounded-xl bg-slate-900/90 border border-slate-800 p-1.5 text-xs sm:text-sm font-medium">
-        <button
-          onClick={() => setTab("weekly")}
-          className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 transition ${
-            tab === "weekly"
-              ? "bg-blue-600 text-white font-semibold shadow-xs"
-              : "bg-slate-950/40 sm:bg-transparent text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <Clock size={14} className="shrink-0" />
-          <span className="truncate">{t.review.tabWeekly}</span>
-        </button>
+      <SegmentedTabs
+        value={tab}
+        onChange={setTab}
+        className="grid grid-cols-2 sm:flex sm:w-fit gap-1.5"
+        options={[
+          { id: "weekly", label: t.review.tabWeekly, icon: <Clock size={14} /> },
+          { id: "monthly", label: t.review.tabMonthly, icon: <CalendarDays size={14} /> },
+          { id: "semester", label: t.review.tabSemester, icon: <Award size={14} /> },
+          { id: "timeline", label: t.review.tabTimeline, icon: <CalendarCheck2 size={14} /> },
+        ]}
+      />
 
-        <button
-          onClick={() => setTab("monthly")}
-          className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 transition ${
-            tab === "monthly"
-              ? "bg-blue-600 text-white font-semibold shadow-xs"
-              : "bg-slate-950/40 sm:bg-transparent text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <CalendarDays size={14} className="shrink-0" />
-          <span className="truncate">{t.review.tabMonthly}</span>
-        </button>
-
-        <button
-          onClick={() => setTab("semester")}
-          className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 transition ${
-            tab === "semester"
-              ? "bg-blue-600 text-white font-semibold shadow-xs"
-              : "bg-slate-950/40 sm:bg-transparent text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <Award size={14} className="shrink-0" />
-          <span className="truncate">{t.review.tabSemester}</span>
-        </button>
-
-        <button
-          onClick={() => setTab("timeline")}
-          className={`flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 transition ${
-            tab === "timeline"
-              ? "bg-blue-600 text-white font-semibold shadow-xs"
-              : "bg-slate-950/40 sm:bg-transparent text-slate-400 hover:text-slate-100"
-          }`}
-        >
-          <CalendarCheck2 size={14} className="shrink-0" />
-          <span className="truncate">{t.review.tabTimeline}</span>
-        </button>
-      </div>
-
-      <div>
+      <div key={tab} className="kh-tab-enter">
         {tab === "weekly" && <WeeklyReviewTab />}
         {tab === "monthly" && <MonthlyReviewTab />}
         {tab === "semester" && <SemesterReviewTab />}

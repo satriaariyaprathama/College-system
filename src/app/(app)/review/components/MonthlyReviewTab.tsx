@@ -7,6 +7,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { Button, Card, Field, Modal, Textarea, Input, useToast } from "@/components/ui";
 import type { MonthlyPlan, MonthlyReview } from "@/lib/types";
 import { getWibMonthStart } from "@/lib/date";
+import { computePeriodBounds, synthesizeReviewDraft } from "@/lib/review-telemetry";
 import { format } from "date-fns";
 import { enUS, id as idLocale } from "date-fns/locale";
 import {
@@ -18,6 +19,10 @@ import {
   Sparkles,
   Compass,
   Rocket,
+  ChevronLeft,
+  ChevronRight,
+  DownloadCloud,
+  Loader2,
 } from "lucide-react";
 
 const emptyMonthlyPlan: MonthlyPlan = {
@@ -64,6 +69,7 @@ export default function MonthlyReviewTab() {
   const [selectedMonthStart, setSelectedMonthStart] = useState(() =>
     getWibMonthStart()
   );
+  const [telemetryBusy, setTelemetryBusy] = useState(false);
 
   const selectedYear = Number(selectedMonthStart.slice(0, 4));
   const selectedMonth = Number(selectedMonthStart.slice(5, 7));
@@ -153,6 +159,197 @@ export default function MonthlyReviewTab() {
       next_focus: selectedReview?.next_focus ?? "",
     });
     setReviewModalOpen(true);
+  }
+
+  function shiftMonth(delta: number) {
+    const [year, month] = selectedMonthStart.split("-").map(Number);
+    if (!Number.isFinite(year) || !Number.isFinite(month)) return;
+    const shifted = new Date(Date.UTC(year, month - 1 + delta, 1));
+    setSelectedMonthStart(
+      `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-01`
+    );
+  }
+
+  async function pullTelemetry(target: "plan" | "review") {
+    if (!currentSemesterId) {
+      toast.error(t.common.selectActiveSemesterFirst);
+      return;
+    }
+
+    const bounds = computePeriodBounds("month", selectedMonthStart);
+    setTelemetryBusy(true);
+
+    try {
+      const tasksQuery = supabase
+        .from("tasks")
+        .select("title, status, completed_at, due_date, course")
+        .eq("semester_id", currentSemesterId);
+      const notesQuery = supabase
+        .from("lecture_notes")
+        .select("course, topic, unclear_points, note_date")
+        .eq("semester_id", currentSemesterId);
+      const sessionsQuery = supabase
+        .from("course_study_sessions")
+        .select("course_id, study_date, duration_minutes, topic_covered")
+        .gte("study_date", bounds.start)
+        .lte("study_date", bounds.end);
+      const updatesQuery = supabase
+        .from("project_updates")
+        .select("update_date, content, project_id")
+        .gte("update_date", bounds.start)
+        .lte("update_date", bounds.end);
+      const projectsQuery = supabase
+        .from("projects")
+        .select("id, name")
+        .eq("semester_id", currentSemesterId);
+      const coursesQuery = supabase
+        .from("courses")
+        .select("id")
+        .eq("semester_id", currentSemesterId);
+
+      const [tasksRes, notesRes, sessionsRes, updatesRes, projectsRes, coursesRes] =
+        await Promise.all([
+          tasksQuery,
+          notesQuery,
+          sessionsQuery,
+          updatesQuery,
+          projectsQuery,
+          coursesQuery,
+        ]);
+
+      const firstError = [
+        tasksRes.error,
+        notesRes.error,
+        sessionsRes.error,
+        updatesRes.error,
+        projectsRes.error,
+        coursesRes.error,
+      ].find(Boolean);
+      if (firstError) {
+        toast.error(`${t.review.monthly.telemetryPullErr}: ${firstError.message}`);
+        return;
+      }
+
+      const courseIds = new Set(
+        ((coursesRes.data ?? []) as Array<{ id: string }>).map((row) => row.id)
+      );
+      const studySessions = (
+        (sessionsRes.data ?? []) as Array<{
+          course_id: string | null;
+          study_date: string;
+          duration_minutes: number;
+          topic_covered: string;
+        }>
+      )
+        .filter((row) => (row.course_id ? courseIds.has(row.course_id) : false))
+        .map((row) => ({
+          study_date: row.study_date,
+          duration_minutes: row.duration_minutes,
+          topic_covered: row.topic_covered,
+        }));
+
+      const projectsById = new Map(
+        ((projectsRes.data ?? []) as Array<{ id: string; name: string }>).map(
+          (project) => [project.id, project.name]
+        )
+      );
+      const projectUpdates = (
+        (updatesRes.data ?? []) as Array<{
+          update_date: string;
+          content: string;
+          project_id: string | null;
+        }>
+      )
+        .filter((row) => (row.project_id ? projectsById.has(row.project_id) : false))
+        .map((row) => ({
+          update_date: row.update_date,
+          content: row.content,
+          projectName: row.project_id ? projectsById.get(row.project_id) : undefined,
+        }));
+
+      const draft = synthesizeReviewDraft({
+        tasks: (tasksRes.data ?? []) as Array<{
+          title: string;
+          status: string;
+          completed_at: string | null;
+          due_date: string | null;
+          course: string | null;
+        }>,
+        studySessions,
+        projectUpdates,
+        unclearNotes: (notesRes.data ?? []) as Array<{
+          course: string;
+          topic: string | null;
+          unclear_points: string | null;
+          note_date: string | null;
+        }>,
+        periodStart: bounds.start,
+        periodEnd: bounds.end,
+        lang,
+      });
+
+      if (target === "plan") {
+        if (!draft.openTasksSummary) {
+          toast.info(t.review.monthly.telemetryNoData);
+          return;
+        }
+        const planHasContent = Boolean(
+          planForm.priorities?.trim() ||
+            planForm.focus?.trim() ||
+            planForm.academic_goals?.trim() ||
+            planForm.project_goals?.trim()
+        );
+        if (
+          planHasContent &&
+          !window.confirm(t.review.monthly.telemetryOverwriteConfirm)
+        ) {
+          return;
+        }
+        setPlanForm({ ...planForm, priorities: draft.openTasksSummary });
+        toast.success(t.review.monthly.telemetryFilled);
+        return;
+      }
+
+      const reviewHasContent = Boolean(
+        reviewForm.academic_done?.trim() ||
+          reviewForm.learning_summary?.trim() ||
+          reviewForm.project_progress?.trim() ||
+          reviewForm.academic_unclear?.trim() ||
+          reviewForm.problems?.trim() ||
+          reviewForm.improvements?.trim()
+      );
+      const hasDraft = Boolean(
+        draft.doneSummary ||
+          draft.unclearSummary ||
+          draft.projectSummary ||
+          draft.learningSummary
+      );
+      if (!hasDraft) {
+        toast.info(t.review.monthly.telemetryNoData);
+        return;
+      }
+      if (
+        reviewHasContent &&
+        !window.confirm(t.review.monthly.telemetryOverwriteConfirm)
+      ) {
+        return;
+      }
+
+      setReviewForm({
+        ...reviewForm,
+        academic_done: draft.doneSummary || reviewForm.academic_done,
+        academic_unclear: draft.unclearSummary || reviewForm.academic_unclear,
+        project_progress: draft.projectSummary || reviewForm.project_progress,
+        learning_summary: draft.learningSummary || reviewForm.learning_summary,
+      });
+      toast.success(t.review.monthly.telemetryFilled);
+    } catch (err) {
+      toast.error(
+        `${t.review.monthly.telemetryPullErr}: ${err instanceof Error ? err.message : ""}`
+      );
+    } finally {
+      setTelemetryBusy(false);
+    }
   }
 
   async function savePlan(e: React.FormEvent) {
@@ -277,8 +474,19 @@ export default function MonthlyReviewTab() {
             {t.review.monthly.selectMonthLabel}
           </label>
 
-          <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
-            <select
+          <div className="flex w-full items-center gap-1.5 sm:w-auto">
+            <button
+              type="button"
+              onClick={() => shiftMonth(-1)}
+              aria-label={t.review.monthly.prevMonthBtn}
+              title={t.review.monthly.prevMonthBtn}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-700/90 bg-[#0B1120] text-slate-300 transition hover:bg-slate-800 hover:text-white cursor-pointer sm:h-8 sm:w-8"
+            >
+              <ChevronLeft size={16} />
+            </button>
+
+            <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:items-center">
+              <select
               value={selectedMonth}
               onChange={(e) => {
                 const month = Number(e.target.value);
@@ -311,6 +519,17 @@ export default function MonthlyReviewTab() {
                 </option>
               ))}
             </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => shiftMonth(1)}
+              aria-label={t.review.monthly.nextMonthBtn}
+              title={t.review.monthly.nextMonthBtn}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-700/90 bg-[#0B1120] text-slate-300 transition hover:bg-slate-800 hover:text-white cursor-pointer sm:h-8 sm:w-8"
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
         </div>
 
@@ -344,7 +563,7 @@ export default function MonthlyReviewTab() {
           {/* ======================================================== */}
           {/* LEFT PANEL: Monthly Plan (Target Formulation)            */}
           {/* ======================================================== */}
-          <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
+          <Card interactive className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-950/70 border border-blue-500/30 text-blue-400 shrink-0">
@@ -453,7 +672,7 @@ export default function MonthlyReviewTab() {
           {/* ======================================================== */}
           {/* RIGHT PANEL: Monthly Review (Retrospective)              */}
           {/* ======================================================== */}
-          <Card className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
+          <Card interactive className="!p-5 h-full flex flex-col min-w-0 max-w-full overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-3 mb-3.5 min-w-0">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-950/70 border border-emerald-500/30 text-emerald-400 shrink-0">
@@ -578,6 +797,23 @@ export default function MonthlyReviewTab() {
         title={t.review.monthly.modalPlanTitle}
       >
         <form onSubmit={savePlan} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => pullTelemetry("plan")}
+            disabled={telemetryBusy}
+            className="w-full min-h-10 !text-xs sm:min-h-0"
+          >
+            {telemetryBusy ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <DownloadCloud size={14} className="text-blue-300" />
+            )}
+            {telemetryBusy
+              ? t.review.monthly.telemetryBusy
+              : t.review.monthly.pullTelemetryBtn}
+          </Button>
+
           <Field label={t.review.monthly.fieldFocus}>
             <Input
               value={planForm.focus ?? ""}
@@ -646,6 +882,23 @@ export default function MonthlyReviewTab() {
         title={t.review.monthly.modalReviewTitle}
       >
         <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => pullTelemetry("review")}
+            disabled={telemetryBusy}
+            className="w-full min-h-10 !text-xs sm:min-h-0"
+          >
+            {telemetryBusy ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <DownloadCloud size={14} className="text-emerald-300" />
+            )}
+            {telemetryBusy
+              ? t.review.monthly.telemetryBusy
+              : t.review.monthly.pullTelemetryBtn}
+          </Button>
+
           <Field label={t.review.monthly.fieldDone}>
             <Textarea
               rows={3}

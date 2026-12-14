@@ -10,26 +10,26 @@ import {
   type ReactNode,
 } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { sanitizeUrl } from "@/lib/utils";
+import {
+  mergeUserPrefs,
+  normalizePortals,
+  isMissingColumnError,
+  userPrefsStorageKey,
+  sanitizePortalUrl,
+  type CampusPortalLink,
+  type UserPrefs,
+} from "@/lib/user-prefs";
 
-export interface CampusPortalLink {
-  id: string;
-  label: string;
-  url: string;
-}
-
-export interface UserPrefs {
-  fullName: string;
-  university: string;
-  program: string;
-  targetGraduationSks: number;
-  portals: CampusPortalLink[];
-}
+export type { CampusPortalLink, UserPrefs };
 
 interface StoredLocalPrefs {
+  fullName?: string;
+  university?: string;
   program?: string;
   targetGraduationSks?: number;
   portals?: CampusPortalLink[];
+  portalsSynced?: boolean;
+  onboardingCompleted?: boolean;
 }
 
 const DEFAULT_PREFS: UserPrefs = {
@@ -38,6 +38,7 @@ const DEFAULT_PREFS: UserPrefs = {
   program: "",
   targetGraduationSks: 144,
   portals: [],
+  onboardingCompleted: false,
 };
 
 interface UserPrefsContextValue {
@@ -63,14 +64,10 @@ const UserPrefsContext = createContext<UserPrefsContextValue>({
   savePortals: () => {},
 });
 
-function storageKey(userId: string) {
-  return `kh_user_prefs_${userId}`;
-}
-
 function readLocalPrefs(userId: string): StoredLocalPrefs {
   if (typeof window === "undefined") return {};
   try {
-    const raw = window.localStorage.getItem(storageKey(userId));
+    const raw = window.localStorage.getItem(userPrefsStorageKey(userId));
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? parsed : {};
@@ -82,7 +79,7 @@ function readLocalPrefs(userId: string): StoredLocalPrefs {
 function writeLocalPrefs(userId: string, data: StoredLocalPrefs) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(storageKey(userId), JSON.stringify(data));
+    window.localStorage.setItem(userPrefsStorageKey(userId), JSON.stringify(data));
   } catch {
     // Ignore storage quota / restriction errors
   }
@@ -112,38 +109,86 @@ export function UserPrefsProvider({ children }: { children: ReactNode }) {
     setUserEmail(user.email ?? "");
     const local = readLocalPrefs(user.id);
 
-    const { data: profile } = await supabase
+    // Try the full multi-user schema (patch V7); degrade gracefully when the
+    // remote DB has not been patched yet (missing columns / stale schema cache).
+    type ProfileRow = {
+      full_name?: string | null;
+      university?: string | null;
+      program?: string | null;
+      target_graduation_sks?: number | null;
+      campus_portals?: unknown;
+      onboarding_completed?: boolean | null;
+    };
+
+    const fullRes = await supabase
       .from("profiles")
-      .select("full_name, university")
+      .select("full_name, university, program, target_graduation_sks, campus_portals, onboarding_completed")
       .eq("id", user.id)
       .maybeSingle();
 
-    const rawUniversity = (profile?.university ?? "").trim();
-    const rawName =
-      (profile?.full_name ?? (user.user_metadata?.full_name as string | undefined) ?? "").trim();
+    let profile: ProfileRow | null = null;
+    let dbPortalsAuthoritative = false;
 
-    const validPortals: CampusPortalLink[] = Array.isArray(local.portals)
-      ? local.portals.filter(
-          (p): p is CampusPortalLink =>
-            Boolean(p && typeof p.label === "string" && typeof p.url === "string" && sanitizeUrl(p.url))
-        )
-      : [];
+    if (fullRes.error && isMissingColumnError(fullRes.error)) {
+      const { data: minimal } = await supabase
+        .from("profiles")
+        .select("full_name, university")
+        .eq("id", user.id)
+        .maybeSingle();
+      profile = (minimal as ProfileRow | null) ?? null;
+    } else if (fullRes.error) {
+      profile = null;
+    } else {
+      profile = (fullRes.data as ProfileRow | null) ?? null;
+      // The full query succeeded, so the campus_portals column exists and the
+      // server value — even an intentional `[]` — is authoritative.
+      dbPortalsAuthoritative = true;
+    }
 
-    const targetSks =
-      typeof local.targetGraduationSks === "number" &&
-      Number.isFinite(local.targetGraduationSks) &&
-      local.targetGraduationSks >= 20 &&
-      local.targetGraduationSks <= 300
-        ? Math.round(local.targetGraduationSks)
-        : 144;
+    const dbPortals = profile ? normalizePortals(profile.campus_portals) : [];
+    const cachePortals = normalizePortals((local as { portals?: unknown }).portals);
+    const cacheSynced = (local as { portalsSynced?: unknown }).portalsSynced === true;
 
-    setPrefs({
-      fullName: rawName,
-      university: rawUniversity,
-      program: (local.program ?? "").trim(),
-      targetGraduationSks: targetSks,
-      portals: validPortals,
-    });
+    const merged = mergeUserPrefs(
+      profile
+        ? {
+            fullName: profile.full_name ?? "",
+            university: profile.university ?? "",
+            program: profile.program ?? "",
+            targetGraduationSks: profile.target_graduation_sks ?? undefined,
+            portals: dbPortals,
+            onboardingCompleted: profile.onboarding_completed ?? undefined,
+          }
+        : null,
+      local as Partial<UserPrefs>,
+      undefined,
+      { dbPortalsAuthoritative, portalsSynced: cacheSynced }
+    );
+
+    // Reconcile the portals sync marker once the DB column is available:
+    // - non-empty DB list or empty cache -> this device is fully synced;
+    // - legacy pre-migration cache (has portals, never synced, DB still empty)
+    //   is backfilled to the DB exactly once, then marked as synced so it can
+    //   never resurrect deleted portals afterwards.
+    let portalsSynced = cacheSynced;
+    if (dbPortalsAuthoritative) {
+      if (dbPortals.length > 0 || cachePortals.length === 0) {
+        portalsSynced = true;
+      } else if (!portalsSynced) {
+        const { error } = await supabase
+          .from("profiles")
+          .upsert({ id: user.id, campus_portals: merged.portals }, { onConflict: "id" });
+        if (!error) {
+          portalsSynced = true;
+        }
+      }
+    }
+
+    // Cache the merged snapshot so the next device/session starts warm, and the
+    // onboarding flag survives even before the remote schema patch is applied.
+    writeLocalPrefs(user.id, { ...merged, portalsSynced });
+
+    setPrefs(merged);
     setLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -169,30 +214,49 @@ export function UserPrefsProvider({ children }: { children: ReactNode }) {
       const cleanName = next.fullName.trim();
       const cleanUniversity = next.university.trim();
       const cleanProgram = next.program.trim();
-      const clampedSks = Math.max(
-        20,
-        Math.min(300, Math.round(Number(next.targetGraduationSks) || 144))
-      );
+      const clampedSks = Math.max(20, Math.min(300, Math.round(Number(next.targetGraduationSks) || 144)));
 
-      const { error } = await supabase.from("profiles").upsert(
-        {
-          id: user.id,
-          full_name: cleanName || null,
-          university: cleanUniversity || null,
-        },
-        { onConflict: "id" }
-      );
+      const fullPayload = {
+        id: user.id,
+        full_name: cleanName || null,
+        university: cleanUniversity || null,
+        program: cleanProgram || null,
+        target_graduation_sks: clampedSks,
+      };
+
+      let error: unknown = null;
+      const fullRes = await supabase.from("profiles").upsert(fullPayload, { onConflict: "id" });
+      if (fullRes.error && isMissingColumnError(fullRes.error)) {
+        const fallbackRes = await supabase
+          .from("profiles")
+          .upsert(
+            {
+              id: user.id,
+              full_name: cleanName || null,
+              university: cleanUniversity || null,
+            },
+            { onConflict: "id" }
+          );
+        error = fallbackRes.error;
+      } else {
+        error = fullRes.error;
+      }
 
       if (error) {
-        return { ok: false, error: error.message };
+        return { ok: false, error: (error as { message?: string }).message ?? "Failed to save profile" };
       }
 
       const existing = readLocalPrefs(user.id);
-      writeLocalPrefs(user.id, {
-        ...existing,
-        program: cleanProgram,
-        targetGraduationSks: clampedSks,
-      });
+      const merged = mergeUserPrefs(
+        {
+          fullName: cleanName,
+          university: cleanUniversity,
+          program: cleanProgram,
+          targetGraduationSks: clampedSks,
+        },
+        existing as Partial<UserPrefs>
+      );
+      writeLocalPrefs(user.id, merged);
 
       setPrefs((prev) => ({
         ...prev,
@@ -209,24 +273,42 @@ export function UserPrefsProvider({ children }: { children: ReactNode }) {
 
   const savePortals = useCallback(
     (portals: CampusPortalLink[]) => {
-      const sanitized = portals
-        .map((p) => ({
-          id: p.id,
-          label: p.label.trim(),
-          url: sanitizeUrl(p.url) || "",
-        }))
-        .filter((p) => p.label.length > 0 && p.url.length > 0);
+      const sanitized = normalizePortals(portals);
 
       if (userId) {
         const existing = readLocalPrefs(userId);
-        writeLocalPrefs(userId, {
-          ...existing,
-          portals: sanitized,
-        });
+        writeLocalPrefs(userId, { ...existing, portals: sanitized });
       }
+      // Optimistic local update first — portals keep working even when the
+      // remote campus_portals column is missing.
       setPrefs((prev) => ({ ...prev, portals: sanitized }));
+
+      // Best-effort cross-device sync to public.profiles.
+      void (async () => {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const payload = { id: user.id, campus_portals: sanitized };
+        const res = await supabase.from("profiles").upsert(payload, { onConflict: "id" });
+        if (res.error && isMissingColumnError(res.error)) {
+          // Patch not applied yet: keep the cache un-synced so a later backfill
+          // can still reach the DB once the column exists.
+          if (userId) {
+            writeLocalPrefs(userId, { ...readLocalPrefs(userId), portalsSynced: false });
+          }
+          return;
+        }
+        if (!res.error && userId) {
+          // Sync confirmed: mark the cache so future empty-DB snapshots (e.g.
+          // portals deleted on another device) are treated as authoritative.
+          writeLocalPrefs(userId, { ...readLocalPrefs(userId), portalsSynced: true });
+        }
+        // Other errors are left unhandled intentionally: local state already reflects the change.
+      })();
     },
-    [userId]
+    [supabase, userId]
   );
 
   const value = useMemo<UserPrefsContextValue>(
@@ -251,3 +333,6 @@ export function UserPrefsProvider({ children }: { children: ReactNode }) {
 export function useUserPrefs(): UserPrefsContextValue {
   return useContext(UserPrefsContext);
 }
+
+// Backwards-compatible alias: the shared sanitizer now lives in the pure module.
+export { sanitizePortalUrl as sanitizeUrl };
