@@ -470,7 +470,7 @@ export default function WeeklyReviewTab() {
                     getWibMondayKey(new Date(`${e.target.value}T12:00:00+07:00`))
                   );
                 }}
-                className="min-w-0 flex-1 sm:flex-none rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none"
+                className="min-w-0 flex-1 sm:flex-none rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-center text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none [&::-webkit-date-and-time-value]:text-center [&::-webkit-datetime-edit]:text-center"
               />
 
               <button

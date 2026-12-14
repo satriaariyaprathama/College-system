@@ -1045,8 +1045,8 @@ export function CompassCanvas({
     <div className="space-y-3">
       {/* Toolbar */}
       <div className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-[#0B1120] p-2.5 md:flex-row md:flex-wrap md:items-center">
-        <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
-          {/* Mobile mode switcher: Touch Canvas vs Comfortable Card Stack */}
+        {/* Mobile row 1: Mode switcher (left) + Save status badge (right); on md+ badge sits before buttons */}
+        <div className="flex items-center justify-between gap-2 md:order-2 md:ml-auto md:w-auto md:justify-end">
           <div className="md:hidden">
             <SegmentedTabs
               value={mobileMode}
@@ -1060,55 +1060,6 @@ export function CompassCanvas({
             />
           </div>
 
-          <div
-            className={`items-center gap-1 ${
-              mobileMode === "touch" ? "flex" : "hidden md:flex"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => stepZoom(-1)}
-              aria-label={copy.canvasZoomOut}
-              className="rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
-            >
-              <ZoomOut size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={resetToHundred}
-              title={copy.canvasResetZoomHint ?? copy.canvasResetLayout}
-              className="min-w-10 rounded-lg border border-transparent px-1 py-0.5 text-center font-mono text-[11px] tabular-nums text-slate-400 transition hover:border-slate-700 hover:text-white cursor-pointer"
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <button
-              type="button"
-              onClick={() => stepZoom(1)}
-              aria-label={copy.canvasZoomIn}
-              className="rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
-            >
-              <ZoomIn size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={fitToViewport}
-              aria-label={copy.canvasFitView}
-              className="ml-0.5 inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
-            >
-              <Maximize2 size={13} /> <span className="hidden sm:inline">{copy.canvasFitView}</span>
-            </button>
-            <button
-              type="button"
-              onClick={resetLayout}
-              aria-label={copy.canvasResetLayout}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
-            >
-              <RefreshCw size={13} /> <span className="hidden sm:inline">{copy.canvasResetLayout}</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 md:ml-auto md:justify-end">
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
               dirty
@@ -1118,27 +1069,82 @@ export function CompassCanvas({
           >
             {dirty ? copy.canvasUnsavedBadge : copy.canvasSavedBadge}
           </span>
-          <div className="flex items-center gap-1.5">
+        </div>
+
+        {/* Mobile row 2: Zoom controls (left) + Stacked AI/Save buttons (right); unwrapped on md+ */}
+        <div className="flex items-center justify-between gap-2 md:contents">
+          <div
+            className={`items-center gap-1 md:order-1 ${
+              mobileMode === "touch" ? "flex" : "hidden md:flex"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => stepZoom(-1)}
+              aria-label={copy.canvasZoomOut}
+              className="rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
+            >
+              <ZoomOut size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={resetToHundred}
+              title={copy.canvasResetZoomHint ?? copy.canvasResetLayout}
+              className="min-w-9 rounded-lg border border-transparent px-0.5 py-0.5 text-center font-mono text-[11px] tabular-nums text-slate-400 transition hover:border-slate-700 hover:text-white cursor-pointer"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() => stepZoom(1)}
+              aria-label={copy.canvasZoomIn}
+              className="rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
+            >
+              <ZoomIn size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={fitToViewport}
+              aria-label={copy.canvasFitView}
+              className="ml-0.5 inline-flex items-center gap-1 rounded-lg border border-slate-800 px-1.5 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer sm:px-2"
+            >
+              <Maximize2 size={13} /> <span className="hidden sm:inline">{copy.canvasFitView}</span>
+            </button>
+            <button
+              type="button"
+              onClick={resetLayout}
+              aria-label={copy.canvasResetLayout}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 px-1.5 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer sm:px-2"
+            >
+              <RefreshCw size={13} /> <span className="hidden sm:inline">{copy.canvasResetLayout}</span>
+            </button>
+          </div>
+
+          <div className="ml-auto flex w-[148px] shrink-0 flex-col gap-1.5 md:order-3 md:ml-0 md:w-auto md:flex-row md:items-center">
             <Button
               variant="secondary"
               onClick={handleDraftWithAi}
               disabled={drafting || !semesterId}
-              className="!text-xs !py-1.5"
+              className="w-full justify-center !px-2.5 !py-1.5 !text-[11px] md:w-auto md:!px-3 md:!text-xs"
             >
               {drafting ? (
-                <Loader2 size={13} className="animate-spin" />
+                <Loader2 size={13} className="animate-spin shrink-0" />
               ) : (
-                <Sparkles size={13} className="text-violet-400" />
+                <Sparkles size={13} className="text-violet-400 shrink-0" />
               )}
-              {drafting ? copy.canvasDraftingBtn : copy.canvasDraftAiBtn}
+              <span className="truncate">{drafting ? copy.canvasDraftingBtn : copy.canvasDraftAiBtn}</span>
             </Button>
             <Button
               onClick={handleSave}
               disabled={saving || !semesterId}
-              className="!text-xs !py-1.5"
+              className="w-full justify-center !px-2.5 !py-1.5 !text-[11px] md:w-auto md:!px-3 md:!text-xs"
             >
-              {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-              {copy.canvasSaveBtn}
+              {saving ? (
+                <Loader2 size={13} className="animate-spin shrink-0" />
+              ) : (
+                <Save size={13} className="shrink-0" />
+              )}
+              <span className="truncate">{copy.canvasSaveBtn}</span>
             </Button>
           </div>
         </div>

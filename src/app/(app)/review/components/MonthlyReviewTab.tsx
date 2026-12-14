@@ -495,7 +495,7 @@ export default function MonthlyReviewTab() {
                   `${selectedYear}-${String(month).padStart(2, "0")}-01`
                 );
               }}
-              className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
+              className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-2.5 py-1.5 text-center [text-align-last:center] text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
             >
               {monthOptions.map((month) => (
                 <option key={month.value} value={month.value}>
@@ -512,7 +512,7 @@ export default function MonthlyReviewTab() {
                   `${year}-${String(selectedMonth).padStart(2, "0")}-01`
                 );
               }}
-              className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-1.5 text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
+              className="w-full sm:w-auto rounded-lg border border-slate-700/90 bg-[#0B1120] px-2.5 py-1.5 text-center [text-align-last:center] text-sm font-medium text-slate-100 shadow-2xs focus:border-blue-500 focus:outline-none cursor-pointer"
             >
               {yearOptions.map((year) => (
                 <option key={year} value={year}>

@@ -212,26 +212,28 @@ export function RoadmapSimulator({
   return (
     <div className="space-y-4">
       {/* Header metrics */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-300">
-          {copy.simProjectedIpk(projectedIpk)}
-        </span>
-        <span className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-300">
-          {copy.targetSksLabel(totalPlannedSks, targetGraduationSks)}
-        </span>
-        <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-            dirty
-              ? "border border-amber-500/40 bg-amber-950/40 text-amber-300"
-              : "border border-emerald-500/40 bg-emerald-950/40 text-emerald-300"
-          }`}
-        >
-          {dirty ? copy.simUnsavedBadge : copy.simSavedBadge}
-        </span>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-300">
+            {copy.simProjectedIpk(projectedIpk)}
+          </span>
+          <span className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-300">
+            {copy.targetSksLabel(totalPlannedSks, targetGraduationSks)}
+          </span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+              dirty
+                ? "border border-amber-500/40 bg-amber-950/40 text-amber-300"
+                : "border border-emerald-500/40 bg-emerald-950/40 text-emerald-300"
+            }`}
+          >
+            {dirty ? copy.simUnsavedBadge : copy.simSavedBadge}
+          </span>
+        </div>
         <Button
           onClick={handleSave}
           disabled={saving || !dirty}
-          className="ml-auto !text-xs !py-1.5"
+          className="w-full sm:w-auto sm:ml-auto !text-xs !py-2 sm:!py-1.5"
         >
           {saving ? <Loader2 size={13} className="animate-spin" /> : <CloudUpload size={13} />}
           {saving ? copy.simSavingBtn : copy.simSaveBtn}
