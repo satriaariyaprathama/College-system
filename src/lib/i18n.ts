@@ -40,12 +40,14 @@ export interface I18nDictionary {
     tasks: string;
     projects: string;
     review: string;
+    aiHub: string;
     mobileHome: string;
     mobileCourses: string;
     mobileStudy: string;
     mobileTasks: string;
     mobileProjects: string;
     mobileReview: string;
+    mobileAi: string;
   };
   submissionStates: {
     not_started: string;
@@ -921,6 +923,11 @@ export interface I18nDictionary {
       canvasToggleSizeAria: string;
       canvasResizeHandleAria: string;
       canvasDragHint: string;
+      canvasMobileModeTouch: string;
+      canvasMobileModeStack: string;
+      canvasTouchHint: string;
+      canvasQuickJumpCore: string;
+      canvasCollapseAria: string;
       canvasSaveBtn: string;
       canvasSavedBadge: string;
       canvasUnsavedBadge: string;
@@ -1078,6 +1085,35 @@ export interface I18nDictionary {
       drawerTitle: string;
       drawerSubtitle: string;
       openDrawerBtn: string;
+      openFullPageBtn: string;
+      hubTitle: string;
+      hubSubtitle: string;
+      launchpadTitle: string;
+      telemetryTitle: string;
+      sessionsTitle: string;
+      newSessionBtn: string;
+      newSessionTitle: string;
+      renameSessionAria: string;
+      renamePlaceholder: string;
+      saveRenameAria: string;
+      cancelRenameAria: string;
+      deleteSessionAria: string;
+      sessionAlreadyEmptyToast: string;
+      sessionRenamedToast: string;
+      sessionDeletedToast: string;
+      conversationPickerAria: string;
+      modelPickerAria: string;
+      providerLabel: string;
+      modelListLabel: string;
+      detectModelsBtn: string;
+      keyReadyBadge: string;
+      keyMissingBadge: string;
+      customModelPlaceholder: string;
+      modelSwitchedToast: (provider: string, model: string) => string;
+      detectModelsErr: string;
+      sessionMsgCount: (count: number) => string;
+      floatingCopilotAria: string;
+      refreshContextBtn: string;
       shortcutHint: string;
       closeDrawerAria: string;
       clearChatBtn: string;
@@ -1085,6 +1121,14 @@ export interface I18nDictionary {
       starterTaskChip: string;
       starterPrioritiesChip: string;
       starterClarifyChip: string;
+      starterReviewChip: string;
+      starterStudyPlanChip: string;
+      askInAiHubBtn: string;
+      continueInAiHubBtn: string;
+      aiEvaluateWeekBtn: string;
+      aiEvaluateWeekPrompt: string;
+      aiEvaluateMonthPrompt: string;
+      byokMissingBanner: string;
       inputPlaceholder: string;
       sendBtn: string;
       thinkingText: string;
@@ -1183,12 +1227,14 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       tasks: "Tugas Kuliah",
       projects: "Proyek & Portofolio",
       review: "Rencana & Evaluasi",
+      aiHub: "Flight AI Hub",
       mobileHome: "Beranda",
       mobileCourses: "Akademik",
       mobileStudy: "Belajar",
       mobileTasks: "Tugas",
       mobileProjects: "Proyek",
       mobileReview: "Evaluasi",
+      mobileAi: "AI",
     },
     submissionStates: {
       not_started: "Belum Dimulai",
@@ -2127,6 +2173,11 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         canvasToggleSizeAria: "Perbesar atau perkecil kartu",
         canvasResizeHandleAria: "Ubah ukuran kartu",
         canvasDragHint: "Geser kartu pilar untuk mengatur tata letak, seret latar untuk menggeser kanvas.",
+        canvasMobileModeTouch: "Kanvas",
+        canvasMobileModeStack: "Kartu",
+        canvasTouchHint: "Geser 1 jari untuk menggeser kanvas, cubit 2 jari atau tombol +/- untuk zoom, ketuk chip di bawah untuk fokus.",
+        canvasQuickJumpCore: "Fokus Inti",
+        canvasCollapseAria: "Buka atau lipat kartu",
         canvasSaveBtn: "Simpan Kompas",
         canvasSavedBadge: "Kompas tersimpan",
         canvasUnsavedBadge: "Perubahan belum disimpan",
@@ -2296,6 +2347,35 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         drawerTitle: "Flight Copilot",
         drawerSubtitle: "Asisten akademik kontekstual: tugas, jadwal, presensi, & sprint belajar.",
         openDrawerBtn: "Flight Copilot",
+        openFullPageBtn: "Halaman Penuh",
+        hubTitle: "Flight AI Hub",
+        hubSubtitle: "Pusat asisten AI kontekstual berbasis telemetri jadwal, tugas, presensi, & belajar.",
+        launchpadTitle: "Aksi Cepat AI",
+        telemetryTitle: "Telemetri Terbaca AI",
+        sessionsTitle: "Riwayat Sesi",
+        newSessionBtn: "Sesi Baru",
+        newSessionTitle: "Percakapan Baru",
+        renameSessionAria: "Ubah nama sesi",
+        renamePlaceholder: "Judul percakapan...",
+        saveRenameAria: "Simpan nama",
+        cancelRenameAria: "Batal ubah nama",
+        deleteSessionAria: "Hapus sesi ini",
+        sessionAlreadyEmptyToast: "Sesi baru siap — langsung ketik pesan Anda.",
+        sessionRenamedToast: "Nama sesi diperbarui.",
+        sessionDeletedToast: "Sesi dihapus.",
+        conversationPickerAria: "Pilih percakapan",
+        modelPickerAria: "Pilih provider & model AI",
+        providerLabel: "Provider AI",
+        modelListLabel: "Pilih Model",
+        detectModelsBtn: "Deteksi",
+        keyReadyBadge: "Key Siap",
+        keyMissingBadge: "Belum Ada Key",
+        customModelPlaceholder: "ID model kustom (Enter)...",
+        modelSwitchedToast: (provider, model) => `Model aktif: ${provider} · ${model}`,
+        detectModelsErr: "Gagal memuat daftar model",
+        sessionMsgCount: (count) => `${count} pesan`,
+        floatingCopilotAria: "Buka Asisten AI Kuliah Hub (Ctrl/⌘ + K)",
+        refreshContextBtn: "Segarkan Telemetri",
         shortcutHint: "Ctrl/⌘ + K",
         closeDrawerAria: "Tutup Flight Copilot",
         clearChatBtn: "Bersihkan Obrolan",
@@ -2303,6 +2383,14 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         starterTaskChip: "Buat tugas dari teks WA/Moodle",
         starterPrioritiesChip: "Prioritas belajar minggu ini",
         starterClarifyChip: "Bantu jelaskan konsep yang belum paham",
+        starterReviewChip: "Analisis progres & hambatan minggu ini",
+        starterStudyPlanChip: "Susun sprint belajar mandiri 2 jam",
+        askInAiHubBtn: "Tanya di Flight AI",
+        continueInAiHubBtn: "Bahas lebih lanjut di Flight AI",
+        aiEvaluateWeekBtn: "Analisis AI",
+        aiEvaluateWeekPrompt: "Analisis target, tugas terbuka, sesi belajar, dan hambatan saya minggu ini lalu beri langkah praktis berikutnya.",
+        aiEvaluateMonthPrompt: "Evaluasi fokus bulanan, progres proyek, dan target SKS/IPK saya bulan ini secara objektif.",
+        byokMissingBanner: "API Key AI (Gemini / OpenAI / Groq) belum terhubung. Tambahkan key BYOK di Pengaturan untuk mulai mengobrol.",
         inputPlaceholder: "Tanya Copilot soal jadwal, tugas, atau strategi belajar...",
         sendBtn: "Kirim",
         thinkingText: "Copilot sedang membaca telemetri semester...",
@@ -2399,12 +2487,14 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
       tasks: "Tasks & Assignments",
       projects: "Projects & Portfolio",
       review: "Plan & Review",
+      aiHub: "Flight AI Hub",
       mobileHome: "Home",
       mobileCourses: "Academics",
       mobileStudy: "Study",
       mobileTasks: "Tasks",
       mobileProjects: "Projects",
       mobileReview: "Review",
+      mobileAi: "AI",
     },
     submissionStates: {
       not_started: "Not Started",
@@ -3341,6 +3431,11 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         canvasToggleSizeAria: "Expand or compact card",
         canvasResizeHandleAria: "Resize card",
         canvasDragHint: "Drag pillar cards to arrange the layout, drag the background to pan the canvas.",
+        canvasMobileModeTouch: "Canvas",
+        canvasMobileModeStack: "Cards",
+        canvasTouchHint: "Drag with 1 finger to pan, pinch with 2 fingers or +/- to zoom, tap chips below to jump.",
+        canvasQuickJumpCore: "Core Focus",
+        canvasCollapseAria: "Collapse or expand card",
         canvasSaveBtn: "Save Compass",
         canvasSavedBadge: "Compass saved",
         canvasUnsavedBadge: "Unsaved changes",
@@ -3510,6 +3605,35 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         drawerTitle: "Flight Copilot",
         drawerSubtitle: "Contextual academic assistant for tasks, schedules, attendance, and study sprints.",
         openDrawerBtn: "Flight Copilot",
+        openFullPageBtn: "Full Workspace",
+        hubTitle: "Flight AI Hub",
+        hubSubtitle: "Unified contextual AI command center reading your schedules, tasks, attendance, and study telemetry.",
+        launchpadTitle: "Quick AI Launchpad",
+        telemetryTitle: "Live Telemetry Snapshot",
+        sessionsTitle: "Conversation History",
+        newSessionBtn: "New Chat",
+        newSessionTitle: "New Conversation",
+        renameSessionAria: "Rename session",
+        renamePlaceholder: "Conversation title...",
+        saveRenameAria: "Save title",
+        cancelRenameAria: "Cancel rename",
+        deleteSessionAria: "Delete session",
+        sessionAlreadyEmptyToast: "Fresh session is ready — type your message below.",
+        sessionRenamedToast: "Session renamed.",
+        sessionDeletedToast: "Session deleted.",
+        conversationPickerAria: "Select conversation",
+        modelPickerAria: "Select AI provider & model",
+        providerLabel: "AI Provider",
+        modelListLabel: "Choose Model",
+        detectModelsBtn: "Detect",
+        keyReadyBadge: "Key Ready",
+        keyMissingBadge: "No Key",
+        customModelPlaceholder: "Custom model ID (Enter)...",
+        modelSwitchedToast: (provider, model) => `Active model: ${provider} · ${model}`,
+        detectModelsErr: "Failed to load model list",
+        sessionMsgCount: (count) => `${count} msgs`,
+        floatingCopilotAria: "Open Kuliah Hub AI Assistant (Ctrl/⌘ + K)",
+        refreshContextBtn: "Refresh Telemetry",
         shortcutHint: "Ctrl/⌘ + K",
         closeDrawerAria: "Close Flight Copilot",
         clearChatBtn: "Clear Chat",
@@ -3517,6 +3641,14 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         starterTaskChip: "Create a task from WA/Moodle text",
         starterPrioritiesChip: "This week's study priorities",
         starterClarifyChip: "Explain a concept I still struggle with",
+        starterReviewChip: "Analyze this week's progress & blockers",
+        starterStudyPlanChip: "Plan a 2-hour self-study sprint",
+        askInAiHubBtn: "Ask Flight AI",
+        continueInAiHubBtn: "Discuss further in Flight AI",
+        aiEvaluateWeekBtn: "AI Insight",
+        aiEvaluateWeekPrompt: "Analyze my targets, open tasks, study sessions, and blockers this week and recommend practical next steps.",
+        aiEvaluateMonthPrompt: "Evaluate my monthly focus, project progress, and GPA/SKS trajectory this month objectively.",
+        byokMissingBanner: "No AI API Key connected yet. Add your BYOK Gemini / OpenAI / Groq key in Settings to start chatting.",
         inputPlaceholder: "Ask Copilot about schedules, tasks, or study strategy...",
         sendBtn: "Send",
         thinkingText: "Copilot is reading your semester telemetry...",

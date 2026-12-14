@@ -23,7 +23,12 @@ import {
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getAiConfig, setAiActiveUserId } from "@/lib/aiService";
+import { AcademicAiLogo } from "@/components/AcademicAiLogo";
 import { FlightCopilotDrawer } from "@/components/FlightCopilotDrawer";
+import {
+  AI_CHAT_STORAGE_PREFIX,
+  AI_SESSIONS_STORAGE_PREFIX,
+} from "@/components/FlightAiWorkspace";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useUserPrefs } from "@/context/UserPrefsContext";
@@ -178,7 +183,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // 6 Core Navigation Pillars
+  // 7 Core Navigation Pillars (including Dedicated Flight AI Hub)
   const mainNav = [
     { href: "/dashboard", label: t.nav.dashboard, icon: LayoutDashboard },
     { href: "/academics", label: t.nav.academics, icon: GraduationCap },
@@ -186,6 +191,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/tasks", label: t.nav.tasks, icon: CheckSquare },
     { href: "/projects", label: t.nav.projects, icon: FolderKanban },
     { href: "/review", label: t.nav.review, icon: ClipboardList },
+    { href: "/ai", label: t.nav.aiHub, icon: Sparkles },
   ];
 
   // 6 Direct Tabs for Mobile Bottom Bar Dock
@@ -208,6 +214,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       } = await supabase.auth.getUser();
       if (user) {
         window.localStorage.removeItem(`kh_focus_timer_${user.id}`);
+        window.localStorage.removeItem(`${AI_CHAT_STORAGE_PREFIX}${user.id}`);
+        window.localStorage.removeItem(`${AI_SESSIONS_STORAGE_PREFIX}${user.id}`);
         window.localStorage.removeItem(currentSemesterStorageKey(user.id));
       }
       window.localStorage.removeItem(LEGACY_CURRENT_SEMESTER_KEY);
@@ -304,26 +312,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-
-          <button
-            type="button"
-            onClick={() => setCopilotOpen(true)}
-            data-testid="flight-copilot-trigger"
-            className={`group kh-shimmer relative mt-2 flex w-full items-center gap-2.5 overflow-hidden rounded-lg border bg-blue-950/30 px-2.5 py-2 text-[13px] font-semibold text-blue-200 transition hover:border-blue-500/50 hover:bg-blue-900/40 hover:text-white outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer ${
-              copilotPing ? "kh-save-pulse border-blue-400/60" : "border-blue-500/25"
-            }`}
-          >
-            <Sparkles
-              size={16}
-              className="shrink-0 text-blue-400 transition-transform duration-200 group-hover:rotate-12 group-hover:scale-110"
-            />
-            <span className="truncate">{t.ai.copilot.openDrawerBtn}</span>
-            <kbd className="ml-auto shrink-0 rounded border border-slate-700 bg-[#070B14] px-1 py-0.5 font-mono text-[9px] font-medium text-slate-400 transition-transform group-active:translate-y-px">
-              {t.ai.copilot.shortcutHint}
-            </kbd>
-            <span className="absolute left-1.5 top-1/2 -mt-0.5 hidden h-1.5 w-1.5 -translate-y-3 rounded-full bg-cyan-400 shadow-[0_0_6px_rgba(56,189,248,0.9)] md:block" />
-            <span className="kh-beacon absolute right-2 top-2 h-1 w-1 rounded-full bg-cyan-400" />
-          </button>
         </div>
 
         {/* Campus Portals (Optional — rendered only when user configured portals in Settings) */}
@@ -407,7 +395,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <select
             value={currentSemesterId ?? ""}
             onChange={(e) => setCurrentSemesterId(e.target.value || null)}
-            className="max-w-[145px] truncate rounded-lg border border-slate-800 bg-slate-900/90 px-2 py-1 text-[11px] font-medium text-slate-200 outline-none focus:outline-none focus:border-blue-500 cursor-pointer"
+            className="max-w-[145px] sm:max-w-[175px] truncate rounded-lg border border-slate-800 bg-slate-900/90 px-2 py-1 text-[11px] font-medium text-slate-200 outline-none focus:outline-none focus:border-blue-500 cursor-pointer"
             aria-label="Active Semester"
           >
             <option value="">{t.common.allSemesters}</option>
@@ -417,18 +405,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            onClick={() => setCopilotOpen(true)}
-            aria-label={t.ai.copilot.openDrawerBtn}
-            className={`relative flex min-h-10 min-w-10 items-center justify-center rounded-lg border bg-blue-950/40 text-blue-300 transition hover:bg-blue-900/50 hover:text-white outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50 cursor-pointer ${
-              copilotPing ? "kh-save-pulse border-blue-400/60" : "border-blue-500/25"
-            }`}
-          >
-            <Sparkles size={17} className="transition-transform duration-200 active:rotate-12 active:scale-110" />
-            <span className="kh-beacon absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-cyan-400" />
-          </button>
 
           <button
             onClick={() => setMobileMenuOpen((v) => !v)}
@@ -613,6 +589,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </nav>
+
+      {/* Global Floating Interactive AI Assistant Logo (every page except /ai full workspace) */}
+      {!copilotOpen && pathname !== "/ai" && !pathname.startsWith("/ai/") && (
+        <button
+          type="button"
+          onClick={() => setCopilotOpen(true)}
+          data-testid="flight-copilot-trigger"
+          aria-label={t.ai.copilot.floatingCopilotAria}
+          className={`group fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-40 flex h-14 w-14 items-center justify-center rounded-2xl border bg-[#0B1120]/90 backdrop-blur-md shadow-[0_12px_32px_-8px_rgba(37,99,235,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-cyan-400/60 hover:shadow-[0_16px_38px_-6px_rgba(56,189,248,0.5)] active:scale-95 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 cursor-pointer ${
+            copilotPing
+              ? "kh-save-pulse border-cyan-400/80"
+              : "border-blue-500/40"
+          }`}
+        >
+          <AcademicAiLogo size={42} interactive floating />
+          <span className="kh-beacon absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+          <span className="pointer-events-none absolute right-full mr-3 hidden items-center gap-2 whitespace-nowrap rounded-xl border border-slate-700/90 bg-[#0B1120]/95 px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 opacity-0 shadow-xl backdrop-blur transition-all duration-150 translate-x-1 group-hover:translate-x-0 group-hover:opacity-100 md:inline-flex">
+            <span>{t.ai.copilot.openDrawerBtn}</span>
+            <kbd className="rounded border border-slate-700 bg-[#070B14] px-1 py-0.5 font-mono text-[9px] text-slate-400">
+              {t.ai.copilot.shortcutHint}
+            </kbd>
+          </span>
+        </button>
+      )}
 
       <FlightCopilotDrawer open={copilotOpen} onClose={() => setCopilotOpen(false)} />
     </div>

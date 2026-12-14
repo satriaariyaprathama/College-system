@@ -20,6 +20,7 @@ import {
   computeCenterOnNode,
   computeCenteredStepZoom,
   computeFitView,
+  computePinchZoom,
   computeWheelZoom,
   nodeCenter,
   readLayoutSnapshot,
@@ -210,4 +211,30 @@ test("bezierPath + nodeCenter derive connectors from live card centers", () => {
   const layout: CompassLayoutV2 = readLayoutSnapshot(null);
   const center = nodeCenter(layout.pillars.learning_goals);
   assert.equal(center.x, DEFAULT_LAYOUT.pillars.learning_goals.x + PILLAR_SIZE.w / 2);
+});
+
+test("computePinchZoom scales zoom around midpoint and ignores invalid distances", () => {
+  const pinched = computePinchZoom({
+    currentZoom: 0.8,
+    currentPan: { x: 20, y: 10 },
+    prevDistance: 100,
+    nextDistance: 150,
+    midX: 180,
+    midY: 200,
+  });
+  assert.equal(pinched.zoom, 1.2);
+  const before = screenToCanvas(180, 200, 0.8, { x: 20, y: 10 });
+  const after = screenToCanvas(180, 200, pinched.zoom, pinched.pan);
+  assert.ok(Math.abs(before.x - after.x) < 1e-6);
+  assert.ok(Math.abs(before.y - after.y) < 1e-6);
+
+  const ignored = computePinchZoom({
+    currentZoom: 0.8,
+    currentPan: { x: 20, y: 10 },
+    prevDistance: 0,
+    nextDistance: 150,
+    midX: 180,
+    midY: 200,
+  });
+  assert.equal(ignored.zoom, 0.8);
 });

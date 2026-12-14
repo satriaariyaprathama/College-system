@@ -897,6 +897,17 @@ export default function DashboardPage() {
                           {strategistResult.studyFocus}
                         </div>
                       )}
+                      <div className="flex justify-end pt-0.5">
+                        <Link
+                          href={`/ai?prompt=${encodeURIComponent(
+                            `${strategistResult.headline || ""}\n${strategistResult.studyFocus || ""}`.trim()
+                          )}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-950/35 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-900/45 hover:text-white active:scale-[0.97]"
+                        >
+                          <Sparkles size={12} className="text-cyan-400 shrink-0" />
+                          {t.ai.copilot.continueInAiHubBtn}
+                        </Link>
+                      </div>
                     </div>
                   )}
 

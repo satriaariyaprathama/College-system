@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -533,7 +534,7 @@ export default function MonthlyReviewTab() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex">
+        <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
           <Button
             variant="secondary"
             onClick={openPlanModal}
@@ -548,6 +549,14 @@ export default function MonthlyReviewTab() {
           >
             <ClipboardList size={14} className="shrink-0" /> {t.review.monthly.logReviewBtn}
           </Button>
+
+          <Link
+            href={`/ai?prompt=${encodeURIComponent(t.ai.copilot.aiEvaluateMonthPrompt)}&autorun=1`}
+            className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-950/35 px-3 py-2 sm:py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-900/45 hover:text-white active:scale-[0.97] whitespace-nowrap"
+          >
+            <Sparkles size={13} className="text-cyan-400 shrink-0" />
+            {t.ai.copilot.aiEvaluateWeekBtn}
+          </Link>
         </div>
       </div>
 

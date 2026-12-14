@@ -239,7 +239,7 @@ export function RoadmapSimulator({
       </div>
 
       {/* 8-semester trajectory strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
+      <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-2 -mx-1 px-1 no-scrollbar sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-4 xl:grid-cols-8">
         {SIM_SEMESTER_NUMBERS.map((num) => {
           const isActive = num === activeSemesterNumber;
           const isPast = num < activeSemesterNumber;
@@ -253,7 +253,7 @@ export function RoadmapSimulator({
               key={num}
               onClick={() => setSelected(num)}
               {...tactileHandlers}
-              className={`kh-tactile kh-spotlight kh-tactile-ready relative overflow-hidden min-w-0 rounded-xl border p-2.5 text-left transition cursor-pointer ${
+              className={`kh-tactile kh-spotlight kh-tactile-ready relative overflow-hidden min-w-[44vw] shrink-0 snap-start sm:min-w-0 rounded-xl border p-2.5 text-left transition cursor-pointer ${
                 isSelected
                   ? "border-blue-400 bg-blue-950/40 ring-1 ring-blue-400/40"
                   : isActive

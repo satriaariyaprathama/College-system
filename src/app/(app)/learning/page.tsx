@@ -836,13 +836,13 @@ export default function StudyFlightDeckPage() {
               </Field>
             </div>
 
-            <div className="sm:col-span-2 flex flex-wrap items-center justify-end gap-2">
+            <div className="sm:col-span-2 grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end gap-2">
               {timerRunning ? (
                 <Button
                   type="button"
                   variant="secondary"
                   onClick={pauseTimer}
-                  className="!text-xs"
+                  className="!text-xs min-h-11 sm:min-h-0"
                 >
                   <Pause size={13} /> {t.learning.timerPauseBtn}
                 </Button>
@@ -851,7 +851,7 @@ export default function StudyFlightDeckPage() {
                   type="button"
                   onClick={startTimer}
                   disabled={courses.length === 0}
-                  className="!text-xs"
+                  className="!text-xs min-h-11 sm:min-h-0"
                 >
                   <Play size={13} />{" "}
                   {timerAccumulatedSeconds > 0
@@ -864,7 +864,7 @@ export default function StudyFlightDeckPage() {
                 variant="secondary"
                 onClick={resetTimer}
                 disabled={!timerRunning && timerAccumulatedSeconds === 0}
-                className="!text-xs"
+                className="!text-xs min-h-11 sm:min-h-0"
               >
                 <RotateCcw size={13} /> {t.learning.timerResetBtn}
               </Button>
@@ -873,7 +873,7 @@ export default function StudyFlightDeckPage() {
                 variant="primary"
                 onClick={logTimerSession}
                 disabled={timerSaving || timerElapsedSeconds < 30}
-                className="!text-xs"
+                className="!text-xs col-span-2 sm:col-span-1 min-h-11 sm:min-h-0"
               >
                 {timerSaving ? (
                   <Loader2 size={13} className="animate-spin" />

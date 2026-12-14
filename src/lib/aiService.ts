@@ -76,16 +76,34 @@ function aiStorageKey(userId: string | null): string {
   return userId ? `${AI_STORAGE_KEY}_${userId}` : AI_STORAGE_KEY;
 }
 
+export const AI_PROVIDER_LIST: ReadonlyArray<{ id: AiProvider; label: string }> = [
+  { id: "gemini", label: "Google Gemini" },
+  { id: "openrouter", label: "OpenRouter" },
+  { id: "groq", label: "Groq" },
+];
+
 export const DEFAULT_PROVIDER_MODELS: Record<AiProvider, string> = {
   gemini: "gemini-2.5-flash-lite",
   openrouter: "google/gemini-2.0-flash-001",
   groq: "llama-3.3-70b-versatile",
 };
 
-const PROVIDER_FALLBACK_MODELS: Record<AiProvider, string[]> = {
-  gemini: ["gemini-2.5-flash-lite", "gemini-2.0-flash"],
-  openrouter: ["google/gemini-2.0-flash-001", "meta-llama/llama-3.3-70b-instruct:free"],
-  groq: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+export const PROVIDER_FALLBACK_MODELS: Record<AiProvider, string[]> = {
+  gemini: [
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-2.0-flash",
+  ],
+  openrouter: [
+    "google/gemini-2.0-flash-001",
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "deepseek/deepseek-chat-v3-0324:free",
+  ],
+  groq: [
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+  ],
 };
 
 export interface DiscoveredAiModel {

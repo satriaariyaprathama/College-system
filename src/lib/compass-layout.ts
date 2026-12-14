@@ -232,6 +232,31 @@ export function computeWheelZoom(input: WheelZoomInput): {
 }
 
 /**
+ * Two-finger pinch zoom anchored to the pinch midpoint on touch devices.
+ */
+export function computePinchZoom(input: {
+  currentZoom: number;
+  currentPan: PanPos;
+  prevDistance: number;
+  nextDistance: number;
+  midX: number;
+  midY: number;
+}): { zoom: number; pan: PanPos } {
+  if (input.prevDistance <= 0 || input.nextDistance <= 0) {
+    return { zoom: input.currentZoom, pan: input.currentPan };
+  }
+  const zoom = clampZoom(input.currentZoom * (input.nextDistance / input.prevDistance));
+  const scale = zoom / input.currentZoom;
+  return {
+    zoom,
+    pan: {
+      x: input.midX - scale * (input.midX - input.currentPan.x),
+      y: input.midY - scale * (input.midY - input.currentPan.y),
+    },
+  };
+}
+
+/**
  * Step zoom centered on the visible viewport center (for toolbar +/- buttons).
  */
 export function computeCenteredStepZoom(input: {

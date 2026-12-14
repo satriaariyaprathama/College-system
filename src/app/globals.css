@@ -113,6 +113,17 @@ html, body {
   }
 }
 
+@media (hover: none) {
+  .kh-tactile-ready {
+    transition: transform 130ms var(--kh-ease-out), border-color 150ms var(--kh-ease-out), box-shadow 150ms var(--kh-ease-out);
+  }
+  .kh-tactile-ready:active {
+    transform: scale(0.985);
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 8px 20px -10px rgba(37, 99, 235, 0.45);
+  }
+}
+
 @media (hover: none), (prefers-reduced-motion: reduce) {
   .kh-tactile-layer {
     transform: none;
@@ -302,7 +313,10 @@ html, body {
   .kh-flow-dash,
   .kh-conduit-glow,
   .kh-beacon,
-  .kh-save-pulse {
+  .kh-save-pulse,
+  .kh-ai-orbit,
+  .kh-ai-float,
+  .kh-ai-blink {
     animation: none !important;
   }
   .kh-flow-dash {
@@ -362,4 +376,49 @@ html, body {
 
 .kh-pill-slider {
   will-change: transform, width, height;
+}
+
+/* --- Stage 9: Interactive Academic AI Assistant Logo --- */
+@keyframes kh-ai-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.kh-ai-orbit {
+  transform-origin: center;
+  animation: kh-ai-orbit 20s linear infinite;
+}
+
+@keyframes kh-ai-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+.kh-ai-float {
+  animation: kh-ai-float 3.4s ease-in-out infinite;
+}
+
+@keyframes kh-ai-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  94% {
+    transform: scaleY(0.15);
+    opacity: 0.7;
+  }
+}
+.kh-ai-blink {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: kh-ai-blink 5.5s ease-in-out infinite;
 }

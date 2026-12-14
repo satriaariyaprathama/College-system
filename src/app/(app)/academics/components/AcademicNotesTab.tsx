@@ -463,10 +463,18 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
                                   </ul>
                                 </div>
                               )}
-                              <div className="flex justify-end pt-0.5">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5 pt-0.5">
+                                <Link
+                                  href={`/ai?prompt=${encodeURIComponent(
+                                    `${n.topic ?? ""}: ${n.unclear_points ?? ""}`.trim()
+                                  )}`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-950/35 px-2 py-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-900/45 transition active:scale-[0.97]"
+                                >
+                                  <Sparkles size={11} className="text-cyan-400" /> {t.ai.copilot.askInAiHubBtn}
+                                </Link>
                                 <Link
                                   href="/learning"
-                                  className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-blue-500 transition"
+                                  className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-blue-500 transition active:scale-[0.97]"
                                 >
                                   <Sparkles size={11} /> {t.academics.notes.clarifyContinueBtn}
                                 </Link>

@@ -4,10 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
+  ChevronDown,
   GripHorizontal,
+  Layers,
   Loader2,
   Maximize2,
   Minimize2,
+  Move,
   Plus,
   RefreshCw,
   Rocket,
@@ -22,7 +25,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/context/LanguageContext";
 import { useUserPrefs } from "@/context/UserPrefsContext";
-import { Button, useToast } from "@/components/ui";
+import { Button, SegmentedTabs, useToast } from "@/components/ui";
 import { getWibMondayKey } from "@/lib/date";
 import {
   AiServiceError,
@@ -42,6 +45,7 @@ import {
   computeCenterOnNode,
   computeCenteredStepZoom,
   computeFitView,
+  computePinchZoom,
   computeWheelZoom,
   nodeCenter,
   readLayoutSnapshot,
@@ -199,6 +203,13 @@ export function CompassCanvas({
   const [resizingKey, setResizingKey] = useState<NodeKey | null>(null);
   const [focusedNode, setFocusedNode] = useState<NodeKey | null>(null);
   const [activePillar, setActivePillar] = useState<PillarKey | null>(null);
+  const [mobileMode, setMobileMode] = useState<"touch" | "stack">("touch");
+  const [collapsedPillars, setCollapsedPillars] = useState<Record<PillarKey, boolean>>({
+    academic_goals: false,
+    learning_goals: false,
+    project_goals: false,
+    priorities: false,
+  });
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [drafting, setDrafting] = useState(false);
@@ -218,6 +229,7 @@ export function CompassCanvas({
   const smoothTimerRef = useRef<number | null>(null);
   const moveRafRef = useRef<number | null>(null);
   const panRafRef = useRef<number | null>(null);
+  const pinchRef = useRef<{ prevDistance: number } | null>(null);
 
   const draggingRef = useRef<{
     key: NodeKey;
@@ -592,6 +604,50 @@ export function CompassCanvas({
     setInteracting(false);
   }
 
+  function handleCanvasTouchStart(event: React.TouchEvent<HTMLDivElement>) {
+    if (event.touches.length === 2) {
+      panningRef.current = null;
+      setIsPanning(false);
+      const t1 = event.touches[0];
+      const t2 = event.touches[1];
+      pinchRef.current = {
+        prevDistance: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY),
+      };
+      setSmoothView(false);
+      setInteracting(true);
+    }
+  }
+
+  function handleCanvasTouchMove(event: React.TouchEvent<HTMLDivElement>) {
+    if (event.touches.length !== 2 || !pinchRef.current || !containerRef.current) return;
+    const t1 = event.touches[0];
+    const t2 = event.touches[1];
+    const nextDistance = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const rect = containerRef.current.getBoundingClientRect();
+    const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+    const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+    const { zoom: currentZoom, pan: currentPan } = viewRef.current;
+    const next = computePinchZoom({
+      currentZoom,
+      currentPan,
+      prevDistance: pinchRef.current.prevDistance,
+      nextDistance,
+      midX,
+      midY,
+    });
+    pinchRef.current.prevDistance = nextDistance;
+    viewRef.current = next;
+    setZoom(next.zoom);
+    setPan(next.pan);
+  }
+
+  function handleCanvasTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    if (event.touches.length < 2 && pinchRef.current) {
+      pinchRef.current = null;
+      setInteracting(false);
+    }
+  }
+
   function fitToViewport() {
     const el = containerRef.current;
     const vw = el && el.clientWidth > 0 ? el.clientWidth : viewportSize.w;
@@ -823,9 +879,9 @@ export function CompassCanvas({
       <textarea
         value={focus}
         onChange={(event) => setFocus(event.target.value)}
-        rows={2}
+        rows={mobile ? 3 : 2}
         placeholder={copy.canvasCoreFocusPlaceholder}
-        className="mt-1 min-h-0 w-full flex-1 resize-none rounded-lg border border-slate-800 bg-[#0B1120]/80 px-2.5 py-1.5 text-sm font-semibold text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
+        className="mt-1 min-h-[78px] md:min-h-0 w-full flex-1 resize-none rounded-lg border border-slate-800 bg-[#0B1120]/80 px-2.5 py-2 text-xs sm:text-sm font-semibold leading-relaxed text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
       />
       {semesterLabel && (
         <p className="mt-1 text-[11px] text-slate-400 truncate">{semesterLabel}</p>
@@ -838,6 +894,7 @@ export function CompassCanvas({
     const badge = liveBadgeFor(pillar.key);
     const highlighted = activePillar === pillar.key;
     const rect = layout.pillars[pillar.key];
+    const isCollapsed = mobile && collapsedPillars[pillar.key];
     return (
       <div
         className={`flex h-full min-h-0 flex-col rounded-xl border bg-[#0B1120] p-3 shadow-xs transition-[border-color,box-shadow] duration-200 ${pillar.accent.border} ${
@@ -855,7 +912,22 @@ export function CompassCanvas({
           <span className={`min-w-0 flex-1 truncate text-xs font-bold ${pillar.accent.text}`}>
             {copy[pillar.titleKey]}
           </span>
-          {!mobile && (
+          {mobile ? (
+            <button
+              type="button"
+              onClick={() =>
+                setCollapsedPillars((prev) => ({ ...prev, [pillar.key]: !prev[pillar.key] }))
+              }
+              aria-label={copy.canvasCollapseAria}
+              aria-expanded={!isCollapsed}
+              className="shrink-0 rounded-md border border-slate-700/70 bg-[#070B14]/70 p-1 text-slate-400 transition hover:text-slate-200 cursor-pointer"
+            >
+              <ChevronDown
+                size={13}
+                className={`transition-transform duration-200 ${isCollapsed ? "-rotate-90" : ""}`}
+              />
+            </button>
+          ) : (
             <div className="flex shrink-0 items-center gap-1">
               {resizingKey === pillar.key && (
                 <span className="rounded bg-blue-950/90 px-1.5 py-0.5 font-mono text-[9px] tabular-nums text-blue-300 border border-blue-500/40">
@@ -890,34 +962,46 @@ export function CompassCanvas({
           </Link>
         )}
 
-        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
-          {goals[pillar.key].map((item, index) => (
-            <div key={`${pillar.key}-${index}`} className="flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${pillar.accent.dot}`} />
-              <input
-                value={item}
-                onChange={(event) => updateGoalItem(pillar.key, index, event.target.value)}
-                placeholder={copy.canvasItemPlaceholder}
-                className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-slate-200 placeholder:text-slate-500 hover:border-slate-700 focus:border-slate-600 focus:bg-[#070B14] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => removeGoalItem(pillar.key, index)}
-                aria-label={copy.canvasRemoveItemAria}
-                className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-rose-950/50 hover:text-rose-400 cursor-pointer"
-              >
-                <Trash2 size={11} />
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() => addGoalItem(pillar.key)}
-            className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-semibold text-slate-400 hover:text-blue-300 cursor-pointer"
-          >
-            <Plus size={11} /> {copy.canvasAddItem}
-          </button>
-        </div>
+        {!isCollapsed && (
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+            {goals[pillar.key].map((item, index) => (
+              <div key={`${pillar.key}-${index}`} className="flex items-start gap-1.5">
+                <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${pillar.accent.dot}`} />
+                {mobile ? (
+                  <textarea
+                    rows={Math.max(1, Math.ceil((item.length || 1) / 34))}
+                    value={item}
+                    onChange={(event) => updateGoalItem(pillar.key, index, event.target.value)}
+                    placeholder={copy.canvasItemPlaceholder}
+                    className="min-w-0 flex-1 resize-none rounded border border-transparent bg-transparent px-1 py-0.5 text-xs leading-snug text-slate-200 placeholder:text-slate-500 hover:border-slate-700 focus:border-slate-600 focus:bg-[#070B14] focus:outline-none"
+                  />
+                ) : (
+                  <input
+                    value={item}
+                    onChange={(event) => updateGoalItem(pillar.key, index, event.target.value)}
+                    placeholder={copy.canvasItemPlaceholder}
+                    className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-slate-200 placeholder:text-slate-500 hover:border-slate-700 focus:border-slate-600 focus:bg-[#070B14] focus:outline-none"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeGoalItem(pillar.key, index)}
+                  aria-label={copy.canvasRemoveItemAria}
+                  className="mt-0.5 shrink-0 rounded p-0.5 text-slate-400 hover:bg-rose-950/50 hover:text-rose-400 cursor-pointer"
+                >
+                  <Trash2 size={11} />
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => addGoalItem(pillar.key)}
+              className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] font-semibold text-slate-400 hover:text-blue-300 cursor-pointer"
+            >
+              <Plus size={11} /> {copy.canvasAddItem}
+            </button>
+          </div>
+        )}
       </div>
     );
   };
@@ -960,49 +1044,71 @@ export function CompassCanvas({
   return (
     <div className="space-y-3">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-[#0B1120] p-2">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => stepZoom(-1)}
-            aria-label={copy.canvasZoomOut}
-            className="rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
+      <div className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-[#0B1120] p-2.5 md:flex-row md:flex-wrap md:items-center">
+        <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
+          {/* Mobile mode switcher: Touch Canvas vs Comfortable Card Stack */}
+          <div className="md:hidden">
+            <SegmentedTabs
+              value={mobileMode}
+              onChange={setMobileMode}
+              size="sm"
+              className="inline-flex gap-1"
+              options={[
+                { id: "touch", label: copy.canvasMobileModeTouch, icon: <Move size={12} /> },
+                { id: "stack", label: copy.canvasMobileModeStack, icon: <Layers size={12} /> },
+              ]}
+            />
+          </div>
+
+          <div
+            className={`items-center gap-1 ${
+              mobileMode === "touch" ? "flex" : "hidden md:flex"
+            }`}
           >
-            <ZoomOut size={15} />
-          </button>
-          <button
-            type="button"
-            onClick={resetToHundred}
-            title={copy.canvasResetZoomHint ?? copy.canvasResetLayout}
-            className="min-w-11 rounded-lg border border-transparent px-1 py-0.5 text-center font-mono text-[11px] tabular-nums text-slate-400 transition hover:border-slate-700 hover:text-white cursor-pointer"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            onClick={() => stepZoom(1)}
-            aria-label={copy.canvasZoomIn}
-            className="rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
-          >
-            <ZoomIn size={15} />
-          </button>
-          <button
-            type="button"
-            onClick={fitToViewport}
-            className="ml-1 inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
-          >
-            <Maximize2 size={13} /> <span className="hidden sm:inline">{copy.canvasFitView}</span>
-          </button>
-          <button
-            type="button"
-            onClick={resetLayout}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
-          >
-            <RefreshCw size={13} /> <span className="hidden sm:inline">{copy.canvasResetLayout}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => stepZoom(-1)}
+              aria-label={copy.canvasZoomOut}
+              className="rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
+            >
+              <ZoomOut size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={resetToHundred}
+              title={copy.canvasResetZoomHint ?? copy.canvasResetLayout}
+              className="min-w-10 rounded-lg border border-transparent px-1 py-0.5 text-center font-mono text-[11px] tabular-nums text-slate-400 transition hover:border-slate-700 hover:text-white cursor-pointer"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() => stepZoom(1)}
+              aria-label={copy.canvasZoomIn}
+              className="rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
+            >
+              <ZoomIn size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={fitToViewport}
+              aria-label={copy.canvasFitView}
+              className="ml-0.5 inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
+            >
+              <Maximize2 size={13} /> <span className="hidden sm:inline">{copy.canvasFitView}</span>
+            </button>
+            <button
+              type="button"
+              onClick={resetLayout}
+              aria-label={copy.canvasResetLayout}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:text-white cursor-pointer"
+            >
+              <RefreshCw size={13} /> <span className="hidden sm:inline">{copy.canvasResetLayout}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 md:ml-auto md:justify-end">
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
               dirty
@@ -1012,27 +1118,29 @@ export function CompassCanvas({
           >
             {dirty ? copy.canvasUnsavedBadge : copy.canvasSavedBadge}
           </span>
-          <Button
-            variant="secondary"
-            onClick={handleDraftWithAi}
-            disabled={drafting || !semesterId}
-            className="!text-xs !py-1.5"
-          >
-            {drafting ? (
-              <Loader2 size={13} className="animate-spin" />
-            ) : (
-              <Sparkles size={13} className="text-violet-400" />
-            )}
-            {drafting ? copy.canvasDraftingBtn : copy.canvasDraftAiBtn}
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={saving || !semesterId}
-            className="!text-xs !py-1.5"
-          >
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-            {copy.canvasSaveBtn}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="secondary"
+              onClick={handleDraftWithAi}
+              disabled={drafting || !semesterId}
+              className="!text-xs !py-1.5"
+            >
+              {drafting ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Sparkles size={13} className="text-violet-400" />
+              )}
+              {drafting ? copy.canvasDraftingBtn : copy.canvasDraftAiBtn}
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={saving || !semesterId}
+              className="!text-xs !py-1.5"
+            >
+              {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+              {copy.canvasSaveBtn}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -1051,7 +1159,7 @@ export function CompassCanvas({
         </p>
       ) : (
         <>
-          {/* Desktop: GPU-accelerated spatial canvas */}
+          {/* Interactive spatial canvas (Desktop always; Mobile when Touch Canvas active) */}
           <div
             ref={containerRef}
             onDoubleClick={(event) => {
@@ -1059,9 +1167,13 @@ export function CompassCanvas({
               if (target.closest("[data-canvas-node='true'], [data-canvas-hud='true']")) return;
               fitToViewport();
             }}
-            className={`relative hidden h-[520px] overflow-hidden rounded-2xl border border-slate-800 bg-[#070B14] select-none md:block ${
-              isPanning ? "cursor-grabbing" : "cursor-grab"
-            }`}
+            onTouchStart={handleCanvasTouchStart}
+            onTouchMove={handleCanvasTouchMove}
+            onTouchEnd={handleCanvasTouchEnd}
+            onTouchCancel={handleCanvasTouchEnd}
+            className={`relative h-[390px] touch-none overflow-hidden rounded-2xl border border-slate-800 bg-[#070B14] select-none md:h-[520px] ${
+              mobileMode === "touch" ? "block" : "hidden md:block"
+            } ${isPanning ? "cursor-grabbing" : "cursor-grab"}`}
             style={{
               backgroundImage:
                 "radial-gradient(circle, rgba(148,163,184,0.16) 1px, transparent 1px)",
@@ -1269,26 +1381,64 @@ export function CompassCanvas({
               </svg>
             </div>
 
-            <p className="pointer-events-none absolute bottom-2.5 left-3 right-40 truncate text-[10px] text-slate-400">
-              {copy.canvasDragHint}
+            <p className="pointer-events-none absolute bottom-2.5 left-3 right-36 truncate text-[10px] text-slate-400">
+              <span className="md:hidden">{copy.canvasTouchHint}</span>
+              <span className="hidden md:inline">{copy.canvasDragHint}</span>
             </p>
           </div>
 
-          {/* Mobile: linked focus tree (no pan/zoom so vertical page scroll stays intact) */}
-          <div className="space-y-3 md:hidden">
-            {renderCoreCard("", true)}
-            <div className="relative space-y-3 pl-4 before:absolute before:left-1 before:top-1 before:bottom-1 before:w-0.5 before:bg-blue-500/25">
-              {PILLARS.map((pillar) => (
-                <div key={pillar.key} className="relative">
-                  <span
-                    className={`absolute -left-[13px] top-5 h-2.5 w-2.5 rounded-full border-2 border-[#070B14] ${pillar.accent.dot}`}
-                  />
-                  <div className="h-[190px]">{renderPillarCard(pillar, true)}</div>
-                </div>
-              ))}
+          {/* Mobile Touch Canvas Quick-Jump Node Chips */}
+          {mobileMode === "touch" && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar md:hidden">
+              <button
+                type="button"
+                onClick={() => focusNodeInView("core")}
+                className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 cursor-pointer ${
+                  focusedNode === "core"
+                    ? "border-blue-400 bg-blue-950/60 text-white"
+                    : "border-slate-800 bg-[#0B1120] text-slate-300"
+                }`}
+              >
+                <Sparkles size={11} className="text-indigo-400" />
+                {copy.canvasQuickJumpCore}
+              </button>
+              {PILLARS.map((pillar) => {
+                const active = focusedNode === pillar.key || activePillar === pillar.key;
+                return (
+                  <button
+                    key={`jump-${pillar.key}`}
+                    type="button"
+                    onClick={() => focusNodeInView(pillar.key)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 cursor-pointer ${
+                      active
+                        ? "border-blue-400 bg-blue-950/60 text-white"
+                        : "border-slate-800 bg-[#0B1120] text-slate-300"
+                    }`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${pillar.accent.dot}`} />
+                    {copy[pillar.titleKey]}
+                  </button>
+                );
+              })}
             </div>
-            <p className="text-[10px] text-slate-400">{copy.canvasEditHint}</p>
-          </div>
+          )}
+
+          {/* Mobile Stack View (auto-expanding wrapping cards when user toggles "Kartu") */}
+          {mobileMode === "stack" && (
+            <div className="space-y-3 md:hidden">
+              {renderCoreCard("", true)}
+              <div className="relative space-y-3 pl-4 before:absolute before:left-1 before:top-1 before:bottom-1 before:w-0.5 before:bg-blue-500/25">
+                {PILLARS.map((pillar) => (
+                  <div key={pillar.key} className="relative">
+                    <span
+                      className={`absolute -left-[13px] top-5 h-2.5 w-2.5 rounded-full border-2 border-[#070B14] ${pillar.accent.dot}`}
+                    />
+                    <div className="min-h-[72px]">{renderPillarCard(pillar, true)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
 
