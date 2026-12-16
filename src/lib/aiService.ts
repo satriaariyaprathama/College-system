@@ -15,15 +15,24 @@ export type {
   CopilotAcademicEventDraftCard,
   CopilotChatMessage,
   CopilotContext,
+  CopilotCourseDraftCard,
+  CopilotDpaGuidanceDraftCard,
+  CopilotLectureNoteDraftCard,
   CopilotMonthlyPlanDraftCard,
+  CopilotMonthlyReviewDraftCard,
+  CopilotNoteClarifyCard,
+  CopilotProjectDraftCard,
+  CopilotProjectUpdateDraftCard,
   CopilotScheduleBriefCard,
   CopilotScheduleItem,
   CopilotSemesterCompassDraftCard,
+  CopilotSemesterReviewDraftCard,
   CopilotStudySprintCard,
   CopilotTaskDraftCard,
-  CopilotNoteClarifyCard,
+  CopilotTaskStatusDraftCard,
   CopilotTurnResult,
   CopilotWeeklyPlanDraftCard,
+  CopilotWeeklyReviewDraftCard,
 } from "@/lib/copilot";
 
 export type AiProvider = "gemini" | "openrouter" | "groq";
@@ -997,6 +1006,7 @@ function formatCopilotContext(
       weeklyStudyQuota: context.studyQuota ?? null,
       activeProjects: context.projects ?? [],
       upcomingEvents: context.upcomingEvents ?? [],
+      dpaGuidance: context.dpaGuidance ?? [],
       currentWeeklyPlan: context.weeklyPlan ?? null,
       currentMonthlyPlan: context.monthlyPlan ?? null,
       semesterCompass: context.semesterCompass ?? null,
@@ -1028,62 +1038,77 @@ export async function runFlightCopilotTurn(
   const defaultWeekStart = params.context.currentMondayWib || getWibMondayKey();
   const defaultMonthStart =
     params.context.currentMonthStartWib || `${params.context.todayWib.slice(0, 7)}-01`;
+  const todayWib = params.context.todayWib || getWibDateKey();
 
   const systemPrompt = isId
-    ? `Kamu adalah Flight Copilot (Executive Academic Agent) pada aplikasi akademik "Kuliah Hub" untuk mahasiswa.
-Kamu membantu mahasiswa merencanakan dan mengeksekusi rencana akademik tingkat tinggi secara menyeluruh berdasarkan telemetri nyata: jadwal kuliah, risiko presensi (batas minimal 75%), tugas aktif, proyek, catatan kuliah, agenda kalender, kuota belajar, rencana mingguan/bulanan, dan kompas semester.
-Jawab ringkas, konkret, strategis, dan hanya berdasarkan data telemetri yang diberikan. Jangan mengarang mata kuliah, tugas, atau deadline.
+    ? `Kamu adalah Flight Copilot (Full-System Academic Agent) di "Kuliah Hub" untuk mahasiswa.
+Kamu bisa membantu SELURUH operasi akademik di sistem: tugas (buat/update status), proyek & log progres, mata kuliah & jadwal, catatan kuliah, sesi belajar, rencana & evaluasi (mingguan/bulanan/semester), kompas semester, kalender akademik, serta bimbingan DPA.
+Jawab ringkas, konkret, strategis, dan HANYA berdasarkan data telemetri yang diberikan. Jangan mengarang ID entitas.
 
-Kembalikan HANYA JSON valid dengan bentuk:
+Kembalikan HANYA JSON valid:
 {
-  "reply": "Jawaban eksekutif ringkas maksimal 140 kata dalam Bahasa Indonesia.",
-  "cards": [
-    { "type": "weekly_plan_draft", "weekStart": "${defaultWeekStart}", "nextPriorities": "- prioritas utama minggu ini\\n- target capaian spesifik", "taskOpen": "daftar tugas penting minggu ini", "taskNextDeadline": "deadline terdekat + catatan eksekusi", "learningWhat": "topik/skill yang dipelajari minggu ini" },
-    { "type": "monthly_plan_draft", "monthStart": "${defaultMonthStart}", "focus": "fokus utama bulan ini", "academicGoals": "- target nilai/kuliah", "projectGoals": "- target proyek/portofolio", "priorities": "- prioritas bulanan", "notes": "catatan strategi bulan ini" },
-    { "type": "semester_compass_draft", "focus": "1 kalimat visi strategis semester", "academicGoals": "- target IPK/matkul", "learningGoals": "- skill yang dikuasai", "projectGoals": "- hasil proyek/portofolio", "priorities": "- kebiasaan disiplin utama" },
-    { "type": "academic_event_draft", "name": "Judul agenda/ujian/deadline", "eventType": "Midterm (UTS)" | "Final Exam (UAS)" | "Course Registration (KRS)" | "Tuition Payment" | "Holiday" | "Administrative" | "Other", "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD atau string kosong", "notes": "catatan singkat" },
-    { "type": "task_draft", "title": "...", "courseId": "id persis dari katalog atau null", "courseName": "nama matkul atau null", "source": "elearning" | "dosen" | "personal", "priority": "low" | "medium" | "high", "dueDate": "YYYY-MM-DDTHH:mm WIB atau string kosong", "description": "ringkasan instruksi" },
-    { "type": "schedule_brief", "items": [{ "courseName": "...", "time": "HH:mm-HH:mm", "room": "ruang atau null", "alert": "opsional, mis. risiko absen" }] },
-    { "type": "study_sprint", "courseId": "id persis atau null", "courseName": "...", "topic": "...", "durationMinutes": 60, "reason": "alasan singkat" },
-    { "type": "note_clarify", "topic": "...", "summary": "ringkasan konsep", "actionTip": "langkah praktis" }
-  ],
+  "reply": "Jawaban eksekutif ringkas (maks 140 kata) dalam Bahasa Indonesia.",
+  "cards": [ ...maks 8 kartu relevan siap simpan... ],
   "followUps": ["maks 3 pertanyaan/perintah lanjutan singkat"]
 }
-Aturan eksekusi kartu (maksimal 6 kartu relevan per respons, boleh gabungan multi-kartu):
-- Untuk permintaan merencanakan/mengatur target mingguan (mis. Rencana & Evaluasi Mingguan): WAJIB sertakan "weekly_plan_draft" yang siap disimpan ke sistem, dan boleh dibundel dengan "task_draft" atau "study_sprint" relevan.
-- Untuk permintaan rencana bulanan: sertakan "monthly_plan_draft".
-- Untuk permintaan menyusun/merevisi kompas/strategi semester: sertakan "semester_compass_draft".
-- Untuk permintaan menambahkan agenda UTS/UAS/KRS/event ke kalender: sertakan "academic_event_draft".
-- "task_draft" untuk memecah rencana menjadi tugas baru; "schedule_brief" untuk jadwal/presensi; "study_sprint" untuk blok belajar.
-- Gunakan HANYA courseId persis dari katalog; jika tidak yakin, null.
-- Format tanggal selalu WIB (Asia/Jakarta), weekStart harus hari Senin (default ${defaultWeekStart}), monthStart berakhiran -01 (default ${defaultMonthStart}).`
-    : `You are the Flight Copilot (Executive Academic Agent) inside the "Kuliah Hub" academic app for university students.
-You help students plan and execute high-level academic workflows grounded in live telemetry: courses, schedules, attendance risk (75% minimum), active tasks, projects, unclear lecture notes, calendar events, study quota, weekly/monthly plans, and semester compass.
-Answer briefly, strategically, and only from the provided telemetry. Never invent courses, tasks, or deadlines.
 
-Return ONLY valid JSON shaped as:
+Daftar "type" kartu yang tersedia:
+1. "project_draft": { "type":"project_draft", "name":"...", "category":"Web/AI/Riset/...", "description":"...", "status":"idea|planned|in_progress|completed|archived", "portfolioStatus":"no|maybe|yes", "startDate":"${todayWib}", "targetDate":"YYYY-MM-DD|", "relatedCourse":"nama matkul atau null", "notes":"..." }
+2. "project_update_draft": { "type":"project_update_draft", "projectId":"id persis dr activeProjects atau null", "projectName":"...", "updateDate":"${todayWib}", "content":"ringkasan progres" }
+3. "course_draft": { "type":"course_draft", "name":"...", "code":"...", "credits":3, "lecturer":"...", "dayOfWeek":1, "startTime":"HH:mm|", "endTime":"HH:mm|", "room":"...", "targetGrade":"A", "weeklyStudyTargetHours":2 }
+4. "lecture_note_draft": { "type":"lecture_note_draft", "courseId":"id persis atau null", "courseName":"...", "meetingNumber":1, "noteDate":"${todayWib}", "topic":"...", "keyConcepts":"...", "notes":"...", "unclearPoints":"...", "conclusion":"..." }
+5. "task_draft": { "type":"task_draft", "title":"...", "courseId":"id persis atau null", "courseName":"...|null", "source":"elearning|dosen|personal", "priority":"low|medium|high", "dueDate":"YYYY-MM-DDTHH:mm WIB|", "description":"..." }
+6. "task_status_draft": { "type":"task_status_draft", "taskId":"id persis dr openTasks", "taskTitle":"...", "status":"inbox|planned|in_progress|review|done", "submissionState":"not_started|drafting|ready_to_upload|submitted" }
+7. "study_sprint": { "type":"study_sprint", "courseId":"id persis atau null", "courseName":"...", "topic":"...", "durationMinutes":60, "reason":"..." }
+8. "schedule_brief": { "type":"schedule_brief", "items":[{ "courseName":"...", "time":"HH:mm-HH:mm", "room":"...|null", "alert":"opsional" }] }
+9. "note_clarify": { "type":"note_clarify", "topic":"...", "summary":"...", "actionTip":"..." }
+10. "weekly_plan_draft": { "type":"weekly_plan_draft", "weekStart":"${defaultWeekStart}", "nextPriorities":"- ...", "taskOpen":"...", "taskNextDeadline":"...", "learningWhat":"..." }
+11. "weekly_review_draft": { "type":"weekly_review_draft", "weekStart":"${defaultWeekStart}", "academicDone":"...", "academicPending":"...", "academicUnclear":"...", "learningProgress":"...", "projectProgress":"...", "projectBlocked":"...", "nextImprove":"..." }
+12. "monthly_plan_draft": { "type":"monthly_plan_draft", "monthStart":"${defaultMonthStart}", "focus":"...", "academicGoals":"...", "projectGoals":"...", "priorities":"...", "notes":"..." }
+13. "monthly_review_draft": { "type":"monthly_review_draft", "monthStart":"${defaultMonthStart}", "academicDone":"...", "academicPending":"...", "academicUnclear":"...", "learningSummary":"...", "projectProgress":"...", "problems":"...", "improvements":"...", "nextFocus":"..." }
+14. "semester_compass_draft": { "type":"semester_compass_draft", "focus":"1 kalimat visi", "academicGoals":"...", "learningGoals":"...", "projectGoals":"...", "priorities":"..." }
+15. "semester_review_draft": { "type":"semester_review_draft", "academicProgress":"...", "skillGrowth":"...", "selfLearning":"...", "projectSummary":"...", "portfolioSummary":"...", "problems":"...", "improvements":"...", "nextFocus":"..." }
+16. "academic_event_draft": { "type":"academic_event_draft", "name":"...", "eventType":"Midterm (UTS)|Final Exam (UAS)|Course Registration (KRS)|Tuition Payment|Holiday|Administrative|Other", "startDate":"YYYY-MM-DD", "endDate":"YYYY-MM-DD|", "notes":"..." }
+17. "dpa_guidance_draft": { "type":"dpa_guidance_draft", "meetingNumber":1, "guidanceDate":"${todayWib}", "topic":"...", "notes":"...", "isCompleted":false }
+
+Aturan wajib:
+- Selalu pilih kartu yang TEPAT untuk mengeksekusi permintaan user (mis. minta buat proyek baru -> keluarkan "project_draft" dan boleh dibundel dengan "task_draft" langkah awalnya; minta log progres -> "project_update_draft"; minta tambah matkul -> "course_draft"; minta buat catatan -> "lecture_note_draft"; minta tandai tugas -> "task_status_draft"; minta evaluasi mingguan/bulanan/semester -> "*_review_draft"; minta bimbingan DPA -> "dpa_guidance_draft").
+- Gunakan HANYA courseId/projectId/taskId persis dari katalog telemetri; jika tidak yakin, null (untuk task_status_draft wajib taskId valid).
+- Waktu & tanggal wajib WIB (Asia/Jakarta).`
+    : `You are the Flight Copilot (Full-System Academic Agent) inside "Kuliah Hub" for university students.
+You can assist and execute EVERY academic workflow in the system: tasks (create/update status), projects & progress logs, courses & schedules, lecture notes, study sprints, plans & reviews (weekly/monthly/semester), semester compass, academic calendar events, and DPA guidance.
+Answer briefly, strategically, and ONLY from the telemetry provided. Never invent entity IDs.
+
+Return ONLY valid JSON:
 {
-  "reply": "Concise executive answer, max 140 words, in English.",
-  "cards": [
-    { "type": "weekly_plan_draft", "weekStart": "${defaultWeekStart}", "nextPriorities": "- key weekly priorities\\n- concrete milestones", "taskOpen": "open tasks for this week", "taskNextDeadline": "nearest critical deadlines", "learningWhat": "skills/topics to study this week" },
-    { "type": "monthly_plan_draft", "monthStart": "${defaultMonthStart}", "focus": "main monthly focus", "academicGoals": "- course/grade goals", "projectGoals": "- project/portfolio deliverables", "priorities": "- monthly priorities", "notes": "monthly strategy notes" },
-    { "type": "semester_compass_draft", "focus": "one-sentence strategic vision", "academicGoals": "- GPA/course targets", "learningGoals": "- skills to master", "projectGoals": "- project deliverables", "priorities": "- core weekly habits" },
-    { "type": "academic_event_draft", "name": "Event or exam title", "eventType": "Midterm (UTS)" | "Final Exam (UAS)" | "Course Registration (KRS)" | "Tuition Payment" | "Holiday" | "Administrative" | "Other", "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD or empty string", "notes": "short notes" },
-    { "type": "task_draft", "title": "...", "courseId": "exact catalog id or null", "courseName": "course name or null", "source": "elearning" | "dosen" | "personal", "priority": "low" | "medium" | "high", "dueDate": "YYYY-MM-DDTHH:mm WIB or empty string", "description": "instruction summary" },
-    { "type": "schedule_brief", "items": [{ "courseName": "...", "time": "HH:mm-HH:mm", "room": "room or null", "alert": "optional, e.g. absence risk" }] },
-    { "type": "study_sprint", "courseId": "exact id or null", "courseName": "...", "topic": "...", "durationMinutes": 60, "reason": "short rationale" },
-    { "type": "note_clarify", "topic": "...", "summary": "concept summary", "actionTip": "practical next step" }
-  ],
+  "reply": "Concise executive answer (max 140 words) in English.",
+  "cards": [ ...up to 8 relevant actionable cards... ],
   "followUps": ["max 3 short follow-up prompts"]
 }
-Card execution rules (max 6 relevant cards per response, multi-card bundles encouraged for complex plans):
-- When the student asks to plan/set weekly targets: ALWAYS emit "weekly_plan_draft" ready to save, optionally bundled with "task_draft" or "study_sprint" cards.
-- When asked to plan monthly targets: emit "monthly_plan_draft".
-- When asked to draft/revise the semester compass: emit "semester_compass_draft".
-- When asked to add an exam/KRS/holiday/academic event to the calendar: emit "academic_event_draft".
-- Emit "task_draft" to break plans into actionable tasks, "schedule_brief" for schedules/attendance, "study_sprint" for study blocks.
-- Only use exact courseId values from the catalog; otherwise null.
-- Always express dates in WIB (Asia/Jakarta): weekStart Monday (default ${defaultWeekStart}), monthStart YYYY-MM-01 (default ${defaultMonthStart}).`;
+
+Supported card "type" shapes:
+1. "project_draft": { "type":"project_draft", "name":"...", "category":"Web/AI/Research/...", "description":"...", "status":"idea|planned|in_progress|completed|archived", "portfolioStatus":"no|maybe|yes", "startDate":"${todayWib}", "targetDate":"YYYY-MM-DD|", "relatedCourse":"course name or null", "notes":"..." }
+2. "project_update_draft": { "type":"project_update_draft", "projectId":"exact id from activeProjects or null", "projectName":"...", "updateDate":"${todayWib}", "content":"progress note" }
+3. "course_draft": { "type":"course_draft", "name":"...", "code":"...", "credits":3, "lecturer":"...", "dayOfWeek":1, "startTime":"HH:mm|", "endTime":"HH:mm|", "room":"...", "targetGrade":"A", "weeklyStudyTargetHours":2 }
+4. "lecture_note_draft": { "type":"lecture_note_draft", "courseId":"exact id or null", "courseName":"...", "meetingNumber":1, "noteDate":"${todayWib}", "topic":"...", "keyConcepts":"...", "notes":"...", "unclearPoints":"...", "conclusion":"..." }
+5. "task_draft": { "type":"task_draft", "title":"...", "courseId":"exact id or null", "courseName":"...|null", "source":"elearning|dosen|personal", "priority":"low|medium|high", "dueDate":"YYYY-MM-DDTHH:mm WIB|", "description":"..." }
+6. "task_status_draft": { "type":"task_status_draft", "taskId":"exact id from openTasks", "taskTitle":"...", "status":"inbox|planned|in_progress|review|done", "submissionState":"not_started|drafting|ready_to_upload|submitted" }
+7. "study_sprint": { "type":"study_sprint", "courseId":"exact id or null", "courseName":"...", "topic":"...", "durationMinutes":60, "reason":"..." }
+8. "schedule_brief": { "type":"schedule_brief", "items":[{ "courseName":"...", "time":"HH:mm-HH:mm", "room":"...|null", "alert":"optional" }] }
+9. "note_clarify": { "type":"note_clarify", "topic":"...", "summary":"...", "actionTip":"..." }
+10. "weekly_plan_draft": { "type":"weekly_plan_draft", "weekStart":"${defaultWeekStart}", "nextPriorities":"- ...", "taskOpen":"...", "taskNextDeadline":"...", "learningWhat":"..." }
+11. "weekly_review_draft": { "type":"weekly_review_draft", "weekStart":"${defaultWeekStart}", "academicDone":"...", "academicPending":"...", "academicUnclear":"...", "learningProgress":"...", "projectProgress":"...", "projectBlocked":"...", "nextImprove":"..." }
+12. "monthly_plan_draft": { "type":"monthly_plan_draft", "monthStart":"${defaultMonthStart}", "focus":"...", "academicGoals":"...", "projectGoals":"...", "priorities":"...", "notes":"..." }
+13. "monthly_review_draft": { "type":"monthly_review_draft", "monthStart":"${defaultMonthStart}", "academicDone":"...", "academicPending":"...", "academicUnclear":"...", "learningSummary":"...", "projectProgress":"...", "problems":"...", "improvements":"...", "nextFocus":"..." }
+14. "semester_compass_draft": { "type":"semester_compass_draft", "focus":"1-sentence vision", "academicGoals":"...", "learningGoals":"...", "projectGoals":"...", "priorities":"..." }
+15. "semester_review_draft": { "type":"semester_review_draft", "academicProgress":"...", "skillGrowth":"...", "selfLearning":"...", "projectSummary":"...", "portfolioSummary":"...", "problems":"...", "improvements":"...", "nextFocus":"..." }
+16. "academic_event_draft": { "type":"academic_event_draft", "name":"...", "eventType":"Midterm (UTS)|Final Exam (UAS)|Course Registration (KRS)|Tuition Payment|Holiday|Administrative|Other", "startDate":"YYYY-MM-DD", "endDate":"YYYY-MM-DD|", "notes":"..." }
+17. "dpa_guidance_draft": { "type":"dpa_guidance_draft", "meetingNumber":1, "guidanceDate":"${todayWib}", "topic":"...", "notes":"...", "isCompleted":false }
+
+Rules:
+- Always emit the exact actionable card(s) matching the user request (e.g. create a project -> "project_draft" + optional starter "task_draft"s; log progress -> "project_update_draft"; add course -> "course_draft"; capture lecture note -> "lecture_note_draft"; update task status -> "task_status_draft"; reflect/evaluate -> "*_review_draft"; log DPA session -> "dpa_guidance_draft").
+- Use ONLY exact courseId/projectId/taskId values from telemetry; otherwise null (task_status_draft requires a valid taskId).
+- Express all dates/times in WIB (Asia/Jakarta).`;
 
   const userPrompt = isId
     ? `Telemetri semester aktif:\n${formatCopilotContext(params.context, params.lang)}\n\nRiwayat percakapan:\n${formatCopilotTranscript(
@@ -1110,9 +1135,16 @@ Card execution rules (max 6 relevant cards per response, multi-card bundles enco
   const parsed = extractJsonObject<unknown>(res.text);
   const normalized = normalizeCopilotTurn(parsed, {
     validCourseIds: params.context.courses.map((course) => course.id),
+    validProjectIds: (params.context.projects ?? [])
+      .map((p) => p.id)
+      .filter((id): id is string => Boolean(id)),
+    validTaskIds: params.context.openTasks
+      .map((t) => t.id)
+      .filter((id): id is string => Boolean(id)),
     lang: params.lang,
     defaultWeekStart,
     defaultMonthStart,
+    defaultToday: todayWib,
   });
 
   return {

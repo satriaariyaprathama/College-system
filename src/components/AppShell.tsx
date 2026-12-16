@@ -20,7 +20,10 @@ import {
   Sparkles,
   ChevronRight,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+
+const emptySubscribe = () => () => {};
 import { createClient } from "@/lib/supabase/client";
 import { getAiConfig, setAiActiveUserId } from "@/lib/aiService";
 import { AcademicAiLogo } from "@/components/AcademicAiLogo";
@@ -138,6 +141,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { semesters, currentSemesterId, setCurrentSemesterId, loading: semestersLoading } = useSemesters();
   const { t } = useLanguage();
   const { prefs, loaded: prefsLoaded } = useUserPrefs();
+  const drawerMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   // Non-trapping onboarding guard: only brand-new accounts (zero semesters AND
   // no onboarding flag) are pushed to /onboarding. Legacy users with semesters
@@ -417,15 +434,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        >
+      {mobileMenuOpen &&
+        drawerMounted &&
+        createPortal(
           <div
-            className="absolute right-0 top-0 h-full w-72 border-l border-slate-800 bg-[#0B1120] p-4 pt-5 text-slate-100 shadow-2xl flex flex-col justify-between"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-xs overscroll-contain md:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+            role="presentation"
           >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              className="absolute right-0 top-0 h-dvh w-72 max-w-[85vw] border-l border-slate-800 bg-[#0B1120] p-4 pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] text-slate-100 shadow-2xl flex flex-col justify-between overscroll-contain"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="space-y-4 overflow-y-auto pr-0.5">
               <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
                 <div className="flex items-center gap-2.5">
@@ -549,7 +572,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Main content */}

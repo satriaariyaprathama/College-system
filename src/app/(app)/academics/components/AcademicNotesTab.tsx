@@ -514,7 +514,19 @@ export default function AcademicNotesTab({ courses }: { courses: Course[] }) {
         onClose={() => setModalOpen(false)}
         title={form.id ? t.academics.notes.modalEditTitle : t.academics.notes.modalCreateTitle}
       >
-        <form onSubmit={save} className="max-h-[75vh] space-y-3.5 overflow-y-auto pr-1">
+        <form onSubmit={save} className="space-y-3.5">
+          {!form.id && (
+            <Link
+              href={`/ai?prompt=${encodeURIComponent(
+                t.ai.copilot.aiDraftNotePrompt(form.topic)
+              )}&autorun=1`}
+              onClick={() => setModalOpen(false)}
+              className="inline-flex min-h-10 sm:min-h-0 w-full items-center justify-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-950/35 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-900/45 hover:text-white active:scale-[0.97]"
+            >
+              <Sparkles size={13} className="text-cyan-400 shrink-0" />
+              {t.ai.copilot.aiDraftNoteBtn}
+            </Link>
+          )}
           {courses.length === 0 && (
             <div className="rounded-lg border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200 flex items-start gap-2">
               <AlertTriangle size={16} className="text-amber-400 shrink-0 mt-0.5" />

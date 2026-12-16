@@ -56,7 +56,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
+      className={`w-full min-w-0 max-w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
         props.className ?? ""
       }`}
     />
@@ -67,7 +67,7 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
   return (
     <textarea
       {...props}
-      className={`w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
+      className={`w-full min-w-0 max-w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
         props.className ?? ""
       }`}
     />
@@ -78,7 +78,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       {...props}
-      className={`w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
+      className={`w-full min-w-0 max-w-full rounded-lg border border-slate-700/90 bg-[#0B1120] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500/40 ${
         props.className ?? ""
       }`}
     />
@@ -427,7 +427,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4 kh-backdrop-in"
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4 kh-backdrop-in overscroll-contain"
       onClick={onClose}
       role="presentation"
     >
@@ -435,7 +435,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="kh-modal-in w-full max-w-lg rounded-t-2xl sm:rounded-2xl border-t sm:border border-slate-800 bg-[#0F172A] p-4 sm:p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-5 text-slate-100 shadow-2xl max-h-[90dvh] flex flex-col"
+        className="kh-modal-in w-full max-w-lg rounded-t-2xl sm:rounded-2xl border-t sm:border border-slate-800 bg-[#0F172A] p-4 sm:p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-5 text-slate-100 shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-700 sm:hidden" />
@@ -450,7 +450,7 @@ export function Modal({
             <X size={16} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pr-0.5">{children}</div>
       </div>
     </div>,
     document.body
@@ -490,7 +490,7 @@ export function SlideOver({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[75] flex justify-end bg-slate-950/75 backdrop-blur-xs kh-backdrop-in"
+      className="fixed inset-0 z-[75] flex justify-end bg-slate-950/75 backdrop-blur-xs kh-backdrop-in overscroll-contain"
       onClick={onClose}
       role="presentation"
     >
@@ -514,9 +514,9 @@ export function SlideOver({
             <X size={16} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 sm:px-5">{children}</div>
         {footer ? (
-          <div className="shrink-0 border-t border-slate-800/80 px-4 py-3 sm:px-5">{footer}</div>
+          <div className="shrink-0 border-t border-slate-800/80 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">{footer}</div>
         ) : null}
       </div>
     </div>,

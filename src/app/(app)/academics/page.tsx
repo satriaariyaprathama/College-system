@@ -843,7 +843,7 @@ function AcademicsContent() {
         onClose={() => setModalOpen(false)}
         title={form.id ? t.academics.modalEditTitle : t.academics.modalCreateTitle}
       >
-        <form onSubmit={saveCourse} className="max-h-[75vh] space-y-3.5 overflow-y-auto pr-1">
+        <form onSubmit={saveCourse} className="space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <Field label={t.academics.fieldCourseName}>

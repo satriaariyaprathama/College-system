@@ -33,7 +33,7 @@ export function FlightCopilotDrawer({ open, onClose }: FlightCopilotDrawerProps)
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex justify-end bg-slate-950/70 backdrop-blur-xs kh-backdrop-in"
+      className="fixed inset-0 z-[80] flex justify-end bg-slate-950/70 backdrop-blur-xs kh-backdrop-in overscroll-contain"
       onClick={onClose}
       role="presentation"
     >
@@ -41,7 +41,7 @@ export function FlightCopilotDrawer({ open, onClose }: FlightCopilotDrawerProps)
         role="dialog"
         aria-modal="true"
         aria-label={t.ai.copilot.drawerTitle}
-        className="kh-drawer-in flex h-dvh w-full max-w-full flex-col border-l border-slate-800 bg-[#0B1120] text-slate-100 shadow-2xl sm:max-w-md"
+        className="kh-drawer-in flex h-dvh w-full max-w-full flex-col border-l border-slate-800 bg-[#0B1120] text-slate-100 shadow-2xl sm:max-w-md overscroll-contain"
         onClick={(event) => event.stopPropagation()}
       >
         <FlightAiWorkspace variant="drawer" active={open} onClose={onClose} />

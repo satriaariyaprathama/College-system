@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -486,7 +487,17 @@ export default function SemesterReviewTab() {
         onClose={() => setReviewModalOpen(false)}
         title={t.review.semester.modalRetroTitle(activeSmtNumber)}
       >
-        <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+        <form onSubmit={saveReview} className="space-y-4">
+          <Link
+            href={`/ai?prompt=${encodeURIComponent(
+              t.ai.copilot.aiReviewSemesterPrompt(activeSmtNumber)
+            )}&autorun=1`}
+            onClick={() => setReviewModalOpen(false)}
+            className="inline-flex min-h-10 sm:min-h-0 w-full items-center justify-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-950/35 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-900/45 hover:text-white active:scale-[0.97]"
+          >
+            <Sparkles size={13} className="text-cyan-400 shrink-0" />
+            {t.ai.copilot.aiReviewSemesterBtn}
+          </Link>
           <Field label={t.review.semester.fieldRetroAcademic}>
             <Textarea
               rows={3}

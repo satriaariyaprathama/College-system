@@ -1,5 +1,12 @@
 import type { Lang } from "./i18n";
-import type { Priority, TaskSource } from "./types";
+import type {
+  PortfolioStatus,
+  Priority,
+  ProjectStatus,
+  SubmissionState,
+  TaskSource,
+  TaskStatus,
+} from "./types";
 
 /**
  * Shared, dependency-free contracts for the Global Flight Copilot.
@@ -97,15 +104,126 @@ export interface CopilotAcademicEventDraftCard {
   notes: string;
 }
 
+export interface CopilotProjectDraftCard {
+  type: "project_draft";
+  name: string;
+  category: string;
+  description: string;
+  status: ProjectStatus;
+  portfolioStatus: PortfolioStatus;
+  startDate: string;
+  targetDate: string;
+  relatedCourse: string | null;
+  notes: string;
+}
+
+export interface CopilotProjectUpdateDraftCard {
+  type: "project_update_draft";
+  projectId: string | null;
+  projectName: string;
+  updateDate: string;
+  content: string;
+}
+
+export interface CopilotCourseDraftCard {
+  type: "course_draft";
+  name: string;
+  code: string;
+  credits: number;
+  lecturer: string;
+  dayOfWeek: number; // 1..7
+  startTime: string; // HH:mm or ""
+  endTime: string; // HH:mm or ""
+  room: string;
+  targetGrade: string;
+  weeklyStudyTargetHours: number;
+}
+
+export interface CopilotLectureNoteDraftCard {
+  type: "lecture_note_draft";
+  courseId: string | null;
+  courseName: string;
+  meetingNumber: number | null;
+  noteDate: string;
+  topic: string;
+  keyConcepts: string;
+  notes: string;
+  unclearPoints: string;
+  conclusion: string;
+}
+
+export interface CopilotTaskStatusDraftCard {
+  type: "task_status_draft";
+  taskId: string;
+  taskTitle: string;
+  status: TaskStatus;
+  submissionState: SubmissionState;
+}
+
+export interface CopilotWeeklyReviewDraftCard {
+  type: "weekly_review_draft";
+  weekStart: string;
+  academicDone: string;
+  academicPending: string;
+  academicUnclear: string;
+  learningProgress: string;
+  projectProgress: string;
+  projectBlocked: string;
+  nextImprove: string;
+}
+
+export interface CopilotMonthlyReviewDraftCard {
+  type: "monthly_review_draft";
+  monthStart: string;
+  academicDone: string;
+  academicPending: string;
+  academicUnclear: string;
+  learningSummary: string;
+  projectProgress: string;
+  problems: string;
+  improvements: string;
+  nextFocus: string;
+}
+
+export interface CopilotSemesterReviewDraftCard {
+  type: "semester_review_draft";
+  academicProgress: string;
+  skillGrowth: string;
+  selfLearning: string;
+  projectSummary: string;
+  portfolioSummary: string;
+  problems: string;
+  improvements: string;
+  nextFocus: string;
+}
+
+export interface CopilotDpaGuidanceDraftCard {
+  type: "dpa_guidance_draft";
+  meetingNumber: 1 | 2 | 3;
+  guidanceDate: string;
+  topic: string;
+  notes: string;
+  isCompleted: boolean;
+}
+
 export type CopilotActionCard =
   | CopilotTaskDraftCard
+  | CopilotTaskStatusDraftCard
   | CopilotScheduleBriefCard
   | CopilotStudySprintCard
   | CopilotNoteClarifyCard
+  | CopilotProjectDraftCard
+  | CopilotProjectUpdateDraftCard
+  | CopilotCourseDraftCard
+  | CopilotLectureNoteDraftCard
   | CopilotWeeklyPlanDraftCard
+  | CopilotWeeklyReviewDraftCard
   | CopilotMonthlyPlanDraftCard
+  | CopilotMonthlyReviewDraftCard
   | CopilotSemesterCompassDraftCard
-  | CopilotAcademicEventDraftCard;
+  | CopilotSemesterReviewDraftCard
+  | CopilotAcademicEventDraftCard
+  | CopilotDpaGuidanceDraftCard;
 
 export interface CopilotContextCourse {
   id: string;
@@ -125,23 +243,34 @@ export interface CopilotContext {
   university?: string | null;
   courses: CopilotContextCourse[];
   openTasks: Array<{
+    id?: string;
     title: string;
     courseName: string | null;
     dueDate: string | null;
     priority: Priority;
+    status?: TaskStatus;
+    submissionState?: SubmissionState;
   }>;
   unclearPoints: Array<{ courseName: string; topic: string | null; text: string }>;
   studyQuota?: { loggedHours: number; targetHours: number };
   projects?: Array<{
+    id?: string;
     name: string;
     status: string;
     targetDate: string | null;
+    relatedCourse?: string | null;
   }>;
   upcomingEvents?: Array<{
     name: string;
     type: string;
     startDate: string;
     endDate: string | null;
+  }>;
+  dpaGuidance?: Array<{
+    meetingNumber: number;
+    guidanceDate: string | null;
+    topic: string | null;
+    isCompleted: boolean;
   }>;
   weeklyPlan?: {
     weekStart: string;
@@ -177,10 +306,25 @@ export interface CopilotTurnResult {
 export const COPILOT_HISTORY_LIMIT = 10;
 
 /** Maximum Generative UI action cards returned per Copilot turn. */
-export const COPILOT_MAX_CARDS = 6;
+export const COPILOT_MAX_CARDS = 8;
 
 const TASK_SOURCES: TaskSource[] = ["elearning", "dosen", "personal"];
 const PRIORITIES: Priority[] = ["low", "medium", "high"];
+const TASK_STATUSES: TaskStatus[] = ["inbox", "planned", "in_progress", "review", "done"];
+const SUBMISSION_STATES: SubmissionState[] = [
+  "not_started",
+  "drafting",
+  "ready_to_upload",
+  "submitted",
+];
+const PROJECT_STATUSES: ProjectStatus[] = [
+  "idea",
+  "planned",
+  "in_progress",
+  "completed",
+  "archived",
+];
+const PORTFOLIO_STATUSES: PortfolioStatus[] = ["no", "maybe", "yes"];
 const ACADEMIC_EVENT_TYPES: AcademicEventDraftType[] = [
   "Midterm (UTS)",
   "Final Exam (UAS)",
@@ -190,6 +334,10 @@ const ACADEMIC_EVENT_TYPES: AcademicEventDraftType[] = [
   "Administrative",
   "Other",
 ];
+
+function isValidTimeHm(value: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
 
 function normalizeEventType(raw: unknown): AcademicEventDraftType {
   const value = asText(raw);
@@ -281,14 +429,25 @@ export function normalizeCopilotTurn(
   raw: unknown,
   opts: {
     validCourseIds: string[];
+    validProjectIds?: string[];
+    validTaskIds?: string[];
     lang: Lang;
     defaultWeekStart?: string;
     defaultMonthStart?: string;
+    defaultToday?: string;
   }
 ): Pick<CopilotTurnResult, "reply" | "cards" | "followUps"> {
   const isId = opts.lang === "id";
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const validIds = new Set(opts.validCourseIds.filter((id) => typeof id === "string" && id));
+  const validProjectIds = new Set(
+    (opts.validProjectIds ?? []).filter((id) => typeof id === "string" && id)
+  );
+  const validTaskIds = new Set(
+    (opts.validTaskIds ?? []).filter((id) => typeof id === "string" && id)
+  );
+  const fallbackToday =
+    opts.defaultToday && isValidDateKey(opts.defaultToday) ? opts.defaultToday : "";
 
   const reply =
     asText(source.reply) ||
@@ -452,6 +611,220 @@ export function normalizeCopilotTurn(
         startDate,
         endDate,
         notes: asText(card.notes).slice(0, 1000),
+      });
+      continue;
+    }
+
+    if (type === "project_draft") {
+      const name = asText(card.name).slice(0, 160);
+      if (!name) continue;
+      const startRaw = asText(card.startDate);
+      const targetRaw = asText(card.targetDate);
+      cards.push({
+        type: "project_draft",
+        name,
+        category: asText(card.category).slice(0, 80),
+        description: asText(card.description).slice(0, 2000),
+        status: PROJECT_STATUSES.includes(card.status as ProjectStatus)
+          ? (card.status as ProjectStatus)
+          : "planned",
+        portfolioStatus: PORTFOLIO_STATUSES.includes(card.portfolioStatus as PortfolioStatus)
+          ? (card.portfolioStatus as PortfolioStatus)
+          : "no",
+        startDate: isValidDateKey(startRaw) ? startRaw : fallbackToday,
+        targetDate: isValidDateKey(targetRaw) ? targetRaw : "",
+        relatedCourse: asText(card.relatedCourse).slice(0, 120) || null,
+        notes: asText(card.notes).slice(0, 2000),
+      });
+      continue;
+    }
+
+    if (type === "project_update_draft") {
+      const content = asText(card.content).slice(0, 2000);
+      if (!content) continue;
+      const rawProjectId = asText(card.projectId);
+      const rawDate = asText(card.updateDate);
+      cards.push({
+        type: "project_update_draft",
+        projectId: rawProjectId && validProjectIds.has(rawProjectId) ? rawProjectId : null,
+        projectName: asText(card.projectName).slice(0, 160),
+        updateDate: isValidDateKey(rawDate) ? rawDate : fallbackToday,
+        content,
+      });
+      continue;
+    }
+
+    if (type === "course_draft") {
+      const name = asText(card.name).slice(0, 160);
+      if (!name) continue;
+      const rawCredits = Math.round(Number(card.credits));
+      const rawDay = Math.round(Number(card.dayOfWeek));
+      const rawStudyHours = Math.round(Number(card.weeklyStudyTargetHours));
+      const startRaw = asText(card.startTime).slice(0, 5);
+      const endRaw = asText(card.endTime).slice(0, 5);
+      cards.push({
+        type: "course_draft",
+        name,
+        code: asText(card.code).slice(0, 30),
+        credits:
+          Number.isFinite(rawCredits) && rawCredits >= 1 && rawCredits <= 6 ? rawCredits : 3,
+        lecturer: asText(card.lecturer).slice(0, 120),
+        dayOfWeek: Number.isFinite(rawDay) && rawDay >= 1 && rawDay <= 7 ? rawDay : 1,
+        startTime: isValidTimeHm(startRaw) ? startRaw : "",
+        endTime: isValidTimeHm(endRaw) ? endRaw : "",
+        room: asText(card.room).slice(0, 60),
+        targetGrade: asText(card.targetGrade).slice(0, 4) || "A",
+        weeklyStudyTargetHours:
+          Number.isFinite(rawStudyHours) && rawStudyHours >= 1 && rawStudyHours <= 20
+            ? rawStudyHours
+            : 2,
+      });
+      continue;
+    }
+
+    if (type === "lecture_note_draft") {
+      const topic = asText(card.topic).slice(0, 200);
+      const keyConcepts = asText(card.keyConcepts).slice(0, 2000);
+      const notes = asText(card.notes).slice(0, 4000);
+      if (!topic && !keyConcepts && !notes) continue;
+      const rawCourseId = asText(card.courseId);
+      const rawMeeting = Math.round(Number(card.meetingNumber));
+      const rawDate = asText(card.noteDate);
+      cards.push({
+        type: "lecture_note_draft",
+        courseId: rawCourseId && validIds.has(rawCourseId) ? rawCourseId : null,
+        courseName: asText(card.courseName).slice(0, 160),
+        meetingNumber:
+          Number.isFinite(rawMeeting) && rawMeeting >= 1 && rawMeeting <= 20
+            ? rawMeeting
+            : null,
+        noteDate: isValidDateKey(rawDate) ? rawDate : fallbackToday,
+        topic,
+        keyConcepts,
+        notes,
+        unclearPoints: asText(card.unclearPoints).slice(0, 2000),
+        conclusion: asText(card.conclusion).slice(0, 2000),
+      });
+      continue;
+    }
+
+    if (type === "task_status_draft") {
+      const taskId = asText(card.taskId);
+      if (!taskId || !validTaskIds.has(taskId)) continue;
+      cards.push({
+        type: "task_status_draft",
+        taskId,
+        taskTitle: asText(card.taskTitle).slice(0, 160),
+        status: TASK_STATUSES.includes(card.status as TaskStatus)
+          ? (card.status as TaskStatus)
+          : "in_progress",
+        submissionState: SUBMISSION_STATES.includes(card.submissionState as SubmissionState)
+          ? (card.submissionState as SubmissionState)
+          : "not_started",
+      });
+      continue;
+    }
+
+    if (type === "weekly_review_draft") {
+      const academicDone = asText(card.academicDone).slice(0, 2000);
+      const academicPending = asText(card.academicPending).slice(0, 2000);
+      const academicUnclear = asText(card.academicUnclear).slice(0, 2000);
+      const learningProgress = asText(card.learningProgress).slice(0, 2000);
+      const projectProgress = asText(card.projectProgress).slice(0, 2000);
+      const projectBlocked = asText(card.projectBlocked).slice(0, 2000);
+      const nextImprove = asText(card.nextImprove).slice(0, 2000);
+      if (
+        !academicDone &&
+        !academicPending &&
+        !learningProgress &&
+        !projectProgress &&
+        !nextImprove
+      ) {
+        continue;
+      }
+      const rawWeek = asText(card.weekStart);
+      const weekStart = isValidDateKey(rawWeek)
+        ? rawWeek
+        : opts.defaultWeekStart && isValidDateKey(opts.defaultWeekStart)
+        ? opts.defaultWeekStart
+        : "";
+      cards.push({
+        type: "weekly_review_draft",
+        weekStart,
+        academicDone,
+        academicPending,
+        academicUnclear,
+        learningProgress,
+        projectProgress,
+        projectBlocked,
+        nextImprove,
+      });
+      continue;
+    }
+
+    if (type === "monthly_review_draft") {
+      const academicDone = asText(card.academicDone).slice(0, 2000);
+      const academicPending = asText(card.academicPending).slice(0, 2000);
+      const academicUnclear = asText(card.academicUnclear).slice(0, 2000);
+      const learningSummary = asText(card.learningSummary).slice(0, 2000);
+      const projectProgress = asText(card.projectProgress).slice(0, 2000);
+      const problems = asText(card.problems).slice(0, 2000);
+      const improvements = asText(card.improvements).slice(0, 2000);
+      const nextFocus = asText(card.nextFocus).slice(0, 2000);
+      if (!academicDone && !learningSummary && !projectProgress && !nextFocus) continue;
+      cards.push({
+        type: "monthly_review_draft",
+        monthStart: normalizeMonthStart(asText(card.monthStart), opts.defaultMonthStart),
+        academicDone,
+        academicPending,
+        academicUnclear,
+        learningSummary,
+        projectProgress,
+        problems,
+        improvements,
+        nextFocus,
+      });
+      continue;
+    }
+
+    if (type === "semester_review_draft") {
+      const academicProgress = asText(card.academicProgress).slice(0, 2000);
+      const skillGrowth = asText(card.skillGrowth).slice(0, 2000);
+      const selfLearning = asText(card.selfLearning).slice(0, 2000);
+      const projectSummary = asText(card.projectSummary).slice(0, 2000);
+      const portfolioSummary = asText(card.portfolioSummary).slice(0, 2000);
+      const problems = asText(card.problems).slice(0, 2000);
+      const improvements = asText(card.improvements).slice(0, 2000);
+      const nextFocus = asText(card.nextFocus).slice(0, 2000);
+      if (!academicProgress && !skillGrowth && !projectSummary && !nextFocus) continue;
+      cards.push({
+        type: "semester_review_draft",
+        academicProgress,
+        skillGrowth,
+        selfLearning,
+        projectSummary,
+        portfolioSummary,
+        problems,
+        improvements,
+        nextFocus,
+      });
+      continue;
+    }
+
+    if (type === "dpa_guidance_draft") {
+      const rawNum = Math.round(Number(card.meetingNumber));
+      const meetingNumber: 1 | 2 | 3 = rawNum === 2 ? 2 : rawNum === 3 ? 3 : 1;
+      const topic = asText(card.topic).slice(0, 200);
+      const notes = asText(card.notes).slice(0, 2000);
+      if (!topic && !notes) continue;
+      const rawDate = asText(card.guidanceDate);
+      cards.push({
+        type: "dpa_guidance_draft",
+        meetingNumber,
+        guidanceDate: isValidDateKey(rawDate) ? rawDate : fallbackToday,
+        topic,
+        notes,
+        isCompleted: Boolean(card.isCompleted),
       });
     }
   }

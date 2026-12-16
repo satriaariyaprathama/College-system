@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSemesters } from "@/components/SemesterContext";
@@ -32,7 +33,7 @@ import type {
 } from "@/lib/types";
 import { sanitizeUrl } from "@/lib/utils";
 import { getWibDateKey, WIB_TIMEZONE } from "@/lib/date";
-import { Plus, Pencil, Trash2, Link as LinkIcon, X, FolderKanban, Star, CheckSquare, Square, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Link as LinkIcon, X, FolderKanban, Star, CheckSquare, Square, Loader2, Sparkles } from "lucide-react";
 import PortfolioShowcaseTab from "./components/PortfolioShowcaseTab";
 
 const STATUS_META: {
@@ -889,8 +890,20 @@ function ProjectsContent() {
           >
             <form
               onSubmit={save}
-              className="max-h-[70vh] space-y-3 overflow-y-auto pr-1"
+              className="space-y-3"
             >
+              {!form.id && (
+                <Link
+                  href={`/ai?prompt=${encodeURIComponent(
+                    t.ai.copilot.aiDraftProjectPrompt(form.name)
+                  )}&autorun=1`}
+                  onClick={() => setModalOpen(false)}
+                  className="inline-flex min-h-10 sm:min-h-0 w-full items-center justify-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-950/35 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-900/45 hover:text-white active:scale-[0.97]"
+                >
+                  <Sparkles size={13} className="text-cyan-400 shrink-0" />
+                  {t.ai.copilot.aiDraftProjectBtn}
+                </Link>
+              )}
               <Field label={t.projects.fieldName}>
                 <Input
                   value={form.name}

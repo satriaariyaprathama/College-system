@@ -805,7 +805,7 @@ export default function MonthlyReviewTab() {
         onClose={() => setPlanModalOpen(false)}
         title={t.review.monthly.modalPlanTitle}
       >
-        <form onSubmit={savePlan} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+        <form onSubmit={savePlan} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Button
               type="button"
@@ -901,23 +901,34 @@ export default function MonthlyReviewTab() {
         onClose={() => setReviewModalOpen(false)}
         title={t.review.monthly.modalReviewTitle}
       >
-        <form onSubmit={saveReview} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => pullTelemetry("review")}
-            disabled={telemetryBusy}
-            className="w-full min-h-10 !text-xs sm:min-h-0"
-          >
-            {telemetryBusy ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <DownloadCloud size={14} className="text-emerald-300" />
-            )}
-            {telemetryBusy
-              ? t.review.monthly.telemetryBusy
-              : t.review.monthly.pullTelemetryBtn}
-          </Button>
+        <form onSubmit={saveReview} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => pullTelemetry("review")}
+              disabled={telemetryBusy}
+              className="w-full min-h-10 !text-xs sm:min-h-0"
+            >
+              {telemetryBusy ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <DownloadCloud size={14} className="text-emerald-300" />
+              )}
+              {telemetryBusy
+                ? t.review.monthly.telemetryBusy
+                : t.review.monthly.pullTelemetryBtn}
+            </Button>
+
+            <Link
+              href={`/ai?prompt=${encodeURIComponent(t.ai.copilot.aiReviewMonthPrompt(selectedMonthStart))}&autorun=1`}
+              onClick={() => setReviewModalOpen(false)}
+              className="inline-flex min-h-10 sm:min-h-0 w-full items-center justify-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-950/35 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-900/45 hover:text-white active:scale-[0.97]"
+            >
+              <Sparkles size={13} className="text-cyan-400 shrink-0" />
+              {t.ai.copilot.aiReviewMonthBtn}
+            </Link>
+          </div>
 
           <Field label={t.review.monthly.fieldDone}>
             <Textarea

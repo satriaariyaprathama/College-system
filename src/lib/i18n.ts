@@ -1125,6 +1125,8 @@ export interface I18nDictionary {
       starterStudyPlanChip: string;
       starterWeeklyPlanChip: string;
       starterMonthlyPlanChip: string;
+      starterProjectChip: string;
+      starterWeeklyReviewChip: string;
       askInAiHubBtn: string;
       continueInAiHubBtn: string;
       aiEvaluateWeekBtn: string;
@@ -1134,6 +1136,16 @@ export interface I18nDictionary {
       aiPlanWeekPrompt: (weekStart: string) => string;
       aiPlanMonthBtn: string;
       aiPlanMonthPrompt: (monthStart: string) => string;
+      aiDraftProjectBtn: string;
+      aiDraftProjectPrompt: (seed?: string) => string;
+      aiDraftNoteBtn: string;
+      aiDraftNotePrompt: (topic?: string) => string;
+      aiReviewWeekBtn: string;
+      aiReviewWeekPrompt: (weekStart: string) => string;
+      aiReviewMonthBtn: string;
+      aiReviewMonthPrompt: (monthStart: string) => string;
+      aiReviewSemesterBtn: string;
+      aiReviewSemesterPrompt: (semesterNumber: number) => string;
       byokMissingBanner: string;
       inputPlaceholder: string;
       sendBtn: string;
@@ -1150,14 +1162,69 @@ export interface I18nDictionary {
       cardSprintTitle: string;
       cardNoteTitle: string;
       cardWeeklyPlanTitle: string;
+      cardWeeklyReviewTitle: string;
       cardMonthlyPlanTitle: string;
+      cardMonthlyReviewTitle: string;
       cardCompassTitle: string;
+      cardSemesterReviewTitle: string;
       cardEventTitle: string;
+      cardDpaTitle: string;
+      cardProjectTitle: string;
+      cardProjectUpdateTitle: string;
+      cardCourseTitle: string;
+      cardLectureNoteTitle: string;
+      cardTaskStatusTitle: string;
       fieldTitle: string;
       fieldCourse: string;
       fieldPriority: string;
       fieldDueDate: string;
       fieldDescription: string;
+      fieldTaskStatus: string;
+      fieldSubmissionState: string;
+      fieldProjectName: string;
+      fieldProjectCategory: string;
+      fieldProjectStatus: string;
+      fieldProjectPortfolio: string;
+      fieldProjectCourse: string;
+      fieldProjectDesc: string;
+      fieldSelectProject: string;
+      fieldUpdateDate: string;
+      fieldUpdateContent: string;
+      fieldCourseName: string;
+      fieldCourseCode: string;
+      fieldCourseCredits: string;
+      fieldCourseLecturer: string;
+      fieldCourseDay: string;
+      fieldCourseStart: string;
+      fieldCourseEnd: string;
+      fieldCourseRoom: string;
+      fieldCourseGrade: string;
+      fieldCourseStudyHours: string;
+      fieldNoteMeeting: string;
+      fieldNoteDate: string;
+      fieldNoteTopic: string;
+      fieldNoteConcepts: string;
+      fieldNoteBody: string;
+      fieldNoteUnclear: string;
+      fieldNoteConclusion: string;
+      fieldReviewDone: string;
+      fieldReviewPending: string;
+      fieldReviewUnclear: string;
+      fieldReviewLearning: string;
+      fieldReviewProject: string;
+      fieldReviewBlocked: string;
+      fieldReviewImprove: string;
+      fieldReviewProblems: string;
+      fieldReviewNextFocus: string;
+      fieldRetroAcademic: string;
+      fieldRetroSkills: string;
+      fieldRetroSelfLearning: string;
+      fieldRetroPortfolio: string;
+      fieldDpaMeeting: string;
+      fieldDpaDate: string;
+      fieldDpaTopic: string;
+      fieldDpaNotes: string;
+      fieldDpaCompleted: string;
       fieldWeekStart: string;
       fieldWeeklyPriorities: string;
       fieldWeeklyOpenTasks: string;
@@ -1201,6 +1268,37 @@ export interface I18nDictionary {
       eventSavedToast: string;
       eventSaveErr: string;
       openReviewBtn: string;
+      saveProjectBtn: string;
+      projectSavedToast: string;
+      projectSaveErr: string;
+      openProjectsBtn: string;
+      saveProjectUpdateBtn: string;
+      projectUpdateSavedToast: string;
+      projectUpdateSaveErr: string;
+      saveCourseBtn: string;
+      courseSavedToast: string;
+      courseSaveErr: string;
+      openAcademicsBtn: string;
+      saveLectureNoteBtn: string;
+      lectureNoteSavedToast: string;
+      lectureNoteSaveErr: string;
+      openNotesBtn: string;
+      saveTaskStatusBtn: string;
+      taskStatusSavedToast: string;
+      taskStatusSaveErr: string;
+      openTasksBtn: string;
+      saveWeeklyReviewBtn: string;
+      weeklyReviewSavedToast: string;
+      weeklyReviewSaveErr: string;
+      saveMonthlyReviewBtn: string;
+      monthlyReviewSavedToast: string;
+      monthlyReviewSaveErr: string;
+      saveSemesterReviewBtn: string;
+      semesterReviewSavedToast: string;
+      semesterReviewSaveErr: string;
+      saveDpaBtn: string;
+      dpaSavedToast: string;
+      dpaSaveErr: string;
       attendanceRiskLabel: string;
       attendanceSafeLabel: string;
       attendanceAlert: (absent: number, max: number) => string;
@@ -2431,6 +2529,8 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         starterStudyPlanChip: "Susun sprint belajar mandiri 2 jam",
         starterWeeklyPlanChip: "Rencanakan target mingguan sekarang",
         starterMonthlyPlanChip: "Susun fokus & target bulanan",
+        starterProjectChip: "Buat proyek baru + rencana tugas",
+        starterWeeklyReviewChip: "Buat refleksi & evaluasi mingguan",
         askInAiHubBtn: "Tanya di Flight AI",
         continueInAiHubBtn: "Bahas lebih lanjut di Flight AI",
         aiEvaluateWeekBtn: "Analisis AI",
@@ -2442,6 +2542,25 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         aiPlanMonthBtn: "Rencanakan Fokus dengan AI",
         aiPlanMonthPrompt: (monthStart) =>
           `Bantu saya merencanakan fokus dan target bulanan untuk bulan ${monthStart} berdasarkan mata kuliah, proyek, dan jadwal terdekat agar siap disimpan ke Rencana Bulanan.`,
+        aiDraftProjectBtn: "Rancang dengan AI",
+        aiDraftProjectPrompt: (seed) =>
+          seed?.trim()
+            ? `Bantu saya merancang proyek baru "${seed.trim()}" lengkap dengan kategori, deskripsi, target tanggal, dan 2-3 tugas awal agar siap disimpan ke menu Proyek.`
+            : "Bantu saya merancang proyek baru (ide/kuliah/portofolio) sesuai mata kuliah dan target semester saya agar siap disimpan ke menu Proyek beserta tugas awalnya.",
+        aiDraftNoteBtn: "Susun Catatan dengan AI",
+        aiDraftNotePrompt: (topic) =>
+          topic?.trim()
+            ? `Bantu saya merapikan catatan kuliah tentang "${topic.trim()}" menjadi topik, konsep kunci, ringkasan, poin belum jelas, dan kesimpulan agar siap disimpan.`
+            : "Bantu saya membuat catatan kuliah terstruktur (mata kuliah, topik, konsep kunci, ringkasan, dan kesimpulan) agar siap disimpan.",
+        aiReviewWeekBtn: "Susun Evaluasi dengan AI",
+        aiReviewWeekPrompt: (weekStart) =>
+          `Susun draf evaluasi & refleksi mingguan untuk minggu mulai ${weekStart} dari progres tugas, sesi belajar, dan proyek saya agar siap disimpan ke Evaluasi Mingguan.`,
+        aiReviewMonthBtn: "Susun Evaluasi dengan AI",
+        aiReviewMonthPrompt: (monthStart) =>
+          `Susun draf evaluasi bulanan untuk bulan ${monthStart} berdasarkan capaian akademik, proyek, belajar mandiri, dan perbaikan ke depan agar siap disimpan.`,
+        aiReviewSemesterBtn: "Susun Retrospektif dengan AI",
+        aiReviewSemesterPrompt: (semesterNumber) =>
+          `Susun draf retrospektif/evaluasi Semester ${semesterNumber} mencakup progres akademik, perkembangan skill, ringkasan proyek, kendala, dan fokus semester berikutnya agar siap disimpan.`,
         byokMissingBanner: "API Key AI (Gemini / OpenAI / Groq) belum terhubung. Tambahkan key BYOK di Pengaturan untuk mulai mengobrol.",
         inputPlaceholder: "Tanya Copilot soal jadwal, tugas, atau strategi belajar...",
         sendBtn: "Kirim",
@@ -2458,14 +2577,69 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         cardSprintTitle: "Sprint Belajar",
         cardNoteTitle: "Klarifikasi Konsep",
         cardWeeklyPlanTitle: "Draf Target Mingguan",
+        cardWeeklyReviewTitle: "Draf Evaluasi Mingguan",
         cardMonthlyPlanTitle: "Draf Rencana Bulanan",
+        cardMonthlyReviewTitle: "Draf Evaluasi Bulanan",
         cardCompassTitle: "Draf Kompas Semester",
+        cardSemesterReviewTitle: "Draf Evaluasi Semester",
         cardEventTitle: "Draf Agenda Kalender",
+        cardDpaTitle: "Draf Bimbingan DPA",
+        cardProjectTitle: "Draf Proyek Baru",
+        cardProjectUpdateTitle: "Log Progres Proyek",
+        cardCourseTitle: "Draf Mata Kuliah Baru",
+        cardLectureNoteTitle: "Draf Catatan Kuliah",
+        cardTaskStatusTitle: "Perbarui Status Tugas",
         fieldTitle: "Judul tugas",
         fieldCourse: "Mata kuliah",
         fieldPriority: "Prioritas",
         fieldDueDate: "Tenggat (WIB)",
         fieldDescription: "Deskripsi",
+        fieldTaskStatus: "Status tugas",
+        fieldSubmissionState: "Status pengumpulan",
+        fieldProjectName: "Nama proyek",
+        fieldProjectCategory: "Kategori (mis. Web / Riset)",
+        fieldProjectStatus: "Status proyek",
+        fieldProjectPortfolio: "Siap portofolio",
+        fieldProjectCourse: "Mata kuliah terkait (opsional)",
+        fieldProjectDesc: "Deskripsi & scope proyek",
+        fieldSelectProject: "Pilih proyek",
+        fieldUpdateDate: "Tanggal progres",
+        fieldUpdateContent: "Catatan progres",
+        fieldCourseName: "Nama mata kuliah",
+        fieldCourseCode: "Kode MK",
+        fieldCourseCredits: "SKS",
+        fieldCourseLecturer: "Dosen pengampu",
+        fieldCourseDay: "Hari",
+        fieldCourseStart: "Jam mulai",
+        fieldCourseEnd: "Jam selesai",
+        fieldCourseRoom: "Ruang",
+        fieldCourseGrade: "Target nilai",
+        fieldCourseStudyHours: "Target belajar (jam/mg)",
+        fieldNoteMeeting: "Pertemuan ke-",
+        fieldNoteDate: "Tanggal catatan",
+        fieldNoteTopic: "Topik pembahasan",
+        fieldNoteConcepts: "Konsep kunci",
+        fieldNoteBody: "Isi catatan",
+        fieldNoteUnclear: "Poin belum jelas",
+        fieldNoteConclusion: "Kesimpulan",
+        fieldReviewDone: "Selesai minggu/bulan ini",
+        fieldReviewPending: "Masih tertunda",
+        fieldReviewUnclear: "Materi masih membingungkan",
+        fieldReviewLearning: "Progres belajar mandiri",
+        fieldReviewProject: "Progres proyek",
+        fieldReviewBlocked: "Kendala proyek",
+        fieldReviewImprove: "Perbaikan berikutnya",
+        fieldReviewProblems: "Kendala utama",
+        fieldReviewNextFocus: "Fokus periode berikutnya",
+        fieldRetroAcademic: "Progres akademik semester",
+        fieldRetroSkills: "Perkembangan keahlian",
+        fieldRetroSelfLearning: "Refleksi belajar mandiri",
+        fieldRetroPortfolio: "Ringkasan portofolio",
+        fieldDpaMeeting: "Sesi DPA ke-",
+        fieldDpaDate: "Tanggal bimbingan",
+        fieldDpaTopic: "Topik bimbingan",
+        fieldDpaNotes: "Catatan hasil bimbingan",
+        fieldDpaCompleted: "Tandai bimbingan selesai",
         fieldWeekStart: "Mulai minggu (Senin)",
         fieldWeeklyPriorities: "Prioritas utama minggu ini",
         fieldWeeklyOpenTasks: "Daftar tugas terbuka",
@@ -2509,6 +2683,37 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         eventSavedToast: "Agenda akademik berhasil disimpan.",
         eventSaveErr: "Gagal menyimpan agenda akademik",
         openReviewBtn: "Buka Rencana & Evaluasi",
+        saveProjectBtn: "Simpan ke Proyek",
+        projectSavedToast: "Proyek baru berhasil dibuat.",
+        projectSaveErr: "Gagal menyimpan proyek",
+        openProjectsBtn: "Buka Proyek",
+        saveProjectUpdateBtn: "Catat Progres Proyek",
+        projectUpdateSavedToast: "Log progres proyek tercatat.",
+        projectUpdateSaveErr: "Gagal mencatat progres proyek",
+        saveCourseBtn: "Tambah ke Mata Kuliah",
+        courseSavedToast: "Mata kuliah berhasil ditambahkan.",
+        courseSaveErr: "Gagal menambah mata kuliah",
+        openAcademicsBtn: "Buka Akademik",
+        saveLectureNoteBtn: "Simpan Catatan Kuliah",
+        lectureNoteSavedToast: "Catatan kuliah berhasil disimpan.",
+        lectureNoteSaveErr: "Gagal menyimpan catatan kuliah",
+        openNotesBtn: "Buka Catatan",
+        saveTaskStatusBtn: "Perbarui Tugas",
+        taskStatusSavedToast: "Status tugas berhasil diperbarui.",
+        taskStatusSaveErr: "Gagal memperbarui status tugas",
+        openTasksBtn: "Buka Tugas",
+        saveWeeklyReviewBtn: "Simpan ke Evaluasi Mingguan",
+        weeklyReviewSavedToast: "Evaluasi mingguan berhasil disimpan.",
+        weeklyReviewSaveErr: "Gagal menyimpan evaluasi mingguan",
+        saveMonthlyReviewBtn: "Simpan ke Evaluasi Bulanan",
+        monthlyReviewSavedToast: "Evaluasi bulanan berhasil disimpan.",
+        monthlyReviewSaveErr: "Gagal menyimpan evaluasi bulanan",
+        saveSemesterReviewBtn: "Simpan ke Evaluasi Semester",
+        semesterReviewSavedToast: "Evaluasi semester berhasil disimpan.",
+        semesterReviewSaveErr: "Gagal menyimpan evaluasi semester",
+        saveDpaBtn: "Simpan Bimbingan DPA",
+        dpaSavedToast: "Catatan bimbingan DPA tersimpan.",
+        dpaSaveErr: "Gagal menyimpan bimbingan DPA",
         attendanceRiskLabel: "Risiko presensi",
         attendanceSafeLabel: "Presensi aman",
         attendanceAlert: (absent, max) => `${absent} absen dari batas ${max}`,
@@ -3735,6 +3940,8 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         starterStudyPlanChip: "Plan a 2-hour self-study sprint",
         starterWeeklyPlanChip: "Plan my weekly targets now",
         starterMonthlyPlanChip: "Draft monthly focus & goals",
+        starterProjectChip: "Create a new project + starter tasks",
+        starterWeeklyReviewChip: "Draft weekly reflection & review",
         askInAiHubBtn: "Ask Flight AI",
         continueInAiHubBtn: "Discuss further in Flight AI",
         aiEvaluateWeekBtn: "AI Insight",
@@ -3746,6 +3953,25 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         aiPlanMonthBtn: "Draft Monthly Plan with AI",
         aiPlanMonthPrompt: (monthStart) =>
           `Help me plan my monthly focus and targets for ${monthStart} based on my active courses, projects, and upcoming events so it is ready to save to Monthly Plan.`,
+        aiDraftProjectBtn: "Design with AI",
+        aiDraftProjectPrompt: (seed) =>
+          seed?.trim()
+            ? `Help me design a new project "${seed.trim()}" with category, description, target date, and 2-3 starter tasks ready to save to Projects.`
+            : "Help me design a new academic or portfolio project grounded in my current courses and semester goals, ready to save with starter tasks.",
+        aiDraftNoteBtn: "Draft Note with AI",
+        aiDraftNotePrompt: (topic) =>
+          topic?.trim()
+            ? `Structure a lecture note about "${topic.trim()}" into topic, key concepts, summary notes, unclear points, and conclusion ready to save.`
+            : "Help me create a structured lecture note (course, topic, key concepts, summary, and conclusion) ready to save.",
+        aiReviewWeekBtn: "Draft Review with AI",
+        aiReviewWeekPrompt: (weekStart) =>
+          `Draft my weekly reflection and review for the week starting ${weekStart} using my task completions, study sessions, and project activity so it is ready to save.`,
+        aiReviewMonthBtn: "Draft Review with AI",
+        aiReviewMonthPrompt: (monthStart) =>
+          `Draft my monthly evaluation for ${monthStart} summarizing academic progress, projects, self-study, and next improvements ready to save.`,
+        aiReviewSemesterBtn: "Draft Retrospective with AI",
+        aiReviewSemesterPrompt: (semesterNumber) =>
+          `Draft my Semester ${semesterNumber} retrospective covering academic progress, skill growth, project portfolio summary, challenges, and next focus ready to save.`,
         byokMissingBanner: "No AI API Key connected yet. Add your BYOK Gemini / OpenAI / Groq key in Settings to start chatting.",
         inputPlaceholder: "Ask Copilot about schedules, tasks, or study strategy...",
         sendBtn: "Send",
@@ -3762,14 +3988,69 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         cardSprintTitle: "Study Sprint",
         cardNoteTitle: "Concept Clarification",
         cardWeeklyPlanTitle: "Weekly Plan Draft",
+        cardWeeklyReviewTitle: "Weekly Review Draft",
         cardMonthlyPlanTitle: "Monthly Plan Draft",
+        cardMonthlyReviewTitle: "Monthly Review Draft",
         cardCompassTitle: "Semester Compass Draft",
+        cardSemesterReviewTitle: "Semester Retrospective Draft",
         cardEventTitle: "Calendar Event Draft",
+        cardDpaTitle: "DPA Guidance Draft",
+        cardProjectTitle: "New Project Draft",
+        cardProjectUpdateTitle: "Project Progress Log",
+        cardCourseTitle: "New Course Draft",
+        cardLectureNoteTitle: "Lecture Note Draft",
+        cardTaskStatusTitle: "Update Task Status",
         fieldTitle: "Task title",
         fieldCourse: "Course",
         fieldPriority: "Priority",
         fieldDueDate: "Deadline (WIB)",
         fieldDescription: "Description",
+        fieldTaskStatus: "Task status",
+        fieldSubmissionState: "Submission state",
+        fieldProjectName: "Project name",
+        fieldProjectCategory: "Category (e.g. Web / Research)",
+        fieldProjectStatus: "Project status",
+        fieldProjectPortfolio: "Portfolio ready",
+        fieldProjectCourse: "Related course (optional)",
+        fieldProjectDesc: "Description & scope",
+        fieldSelectProject: "Select project",
+        fieldUpdateDate: "Update date",
+        fieldUpdateContent: "Progress log",
+        fieldCourseName: "Course name",
+        fieldCourseCode: "Course code",
+        fieldCourseCredits: "Credits (SKS)",
+        fieldCourseLecturer: "Lecturer",
+        fieldCourseDay: "Day",
+        fieldCourseStart: "Start time",
+        fieldCourseEnd: "End time",
+        fieldCourseRoom: "Room",
+        fieldCourseGrade: "Target grade",
+        fieldCourseStudyHours: "Study target (h/wk)",
+        fieldNoteMeeting: "Meeting #",
+        fieldNoteDate: "Note date",
+        fieldNoteTopic: "Topic",
+        fieldNoteConcepts: "Key concepts",
+        fieldNoteBody: "Notes",
+        fieldNoteUnclear: "Unclear points",
+        fieldNoteConclusion: "Conclusion",
+        fieldReviewDone: "Completed this period",
+        fieldReviewPending: "Still pending",
+        fieldReviewUnclear: "Unclear material",
+        fieldReviewLearning: "Self-study progress",
+        fieldReviewProject: "Project progress",
+        fieldReviewBlocked: "Project blockers",
+        fieldReviewImprove: "Next improvements",
+        fieldReviewProblems: "Key challenges",
+        fieldReviewNextFocus: "Next period focus",
+        fieldRetroAcademic: "Semester academic progress",
+        fieldRetroSkills: "Skill growth",
+        fieldRetroSelfLearning: "Self-learning reflection",
+        fieldRetroPortfolio: "Portfolio summary",
+        fieldDpaMeeting: "DPA session #",
+        fieldDpaDate: "Session date",
+        fieldDpaTopic: "Discussion topic",
+        fieldDpaNotes: "Guidance notes",
+        fieldDpaCompleted: "Mark session completed",
         fieldWeekStart: "Week start (Monday)",
         fieldWeeklyPriorities: "Key weekly priorities",
         fieldWeeklyOpenTasks: "Open tasks list",
@@ -3813,6 +4094,37 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         eventSavedToast: "Academic event saved.",
         eventSaveErr: "Failed to save academic event",
         openReviewBtn: "Open Plan & Review",
+        saveProjectBtn: "Save to Projects",
+        projectSavedToast: "New project created.",
+        projectSaveErr: "Failed to save project",
+        openProjectsBtn: "Open Projects",
+        saveProjectUpdateBtn: "Log Project Progress",
+        projectUpdateSavedToast: "Project progress logged.",
+        projectUpdateSaveErr: "Failed to log project progress",
+        saveCourseBtn: "Add to Courses",
+        courseSavedToast: "Course added.",
+        courseSaveErr: "Failed to add course",
+        openAcademicsBtn: "Open Academics",
+        saveLectureNoteBtn: "Save Lecture Note",
+        lectureNoteSavedToast: "Lecture note saved.",
+        lectureNoteSaveErr: "Failed to save lecture note",
+        openNotesBtn: "Open Notes",
+        saveTaskStatusBtn: "Update Task",
+        taskStatusSavedToast: "Task status updated.",
+        taskStatusSaveErr: "Failed to update task",
+        openTasksBtn: "Open Tasks",
+        saveWeeklyReviewBtn: "Save to Weekly Review",
+        weeklyReviewSavedToast: "Weekly review saved.",
+        weeklyReviewSaveErr: "Failed to save weekly review",
+        saveMonthlyReviewBtn: "Save to Monthly Review",
+        monthlyReviewSavedToast: "Monthly review saved.",
+        monthlyReviewSaveErr: "Failed to save monthly review",
+        saveSemesterReviewBtn: "Save to Semester Review",
+        semesterReviewSavedToast: "Semester review saved.",
+        semesterReviewSaveErr: "Failed to save semester review",
+        saveDpaBtn: "Save DPA Session",
+        dpaSavedToast: "DPA guidance saved.",
+        dpaSaveErr: "Failed to save DPA guidance",
         attendanceRiskLabel: "Attendance risk",
         attendanceSafeLabel: "Attendance safe",
         attendanceAlert: (absent, max) => `${absent} absences of ${max} allowed`,

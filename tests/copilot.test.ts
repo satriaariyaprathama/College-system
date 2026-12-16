@@ -152,8 +152,8 @@ test("study sprints clamp duration into 15..240 minutes and default to 60", () =
   }
 });
 
-test("cards are capped at COPILOT_MAX_CARDS (6) and follow-ups at three", () => {
-  const manyCards = Array.from({ length: 9 }, (_, index) => ({
+test("cards are capped at COPILOT_MAX_CARDS (8) and follow-ups at three", () => {
+  const manyCards = Array.from({ length: 12 }, (_, index) => ({
     type: "note_clarify",
     topic: `Topik ${index}`,
     summary: "Ringkasan",
@@ -169,7 +169,7 @@ test("cards are capped at COPILOT_MAX_CARDS (6) and follow-ups at three", () => 
     { validCourseIds, lang: "id" }
   );
 
-  assert.equal(COPILOT_MAX_CARDS, 6);
+  assert.equal(COPILOT_MAX_CARDS, 8);
   assert.equal(result.cards.length, COPILOT_MAX_CARDS);
   assert.deepEqual(result.followUps, ["a", "b", "c"]);
 });
@@ -266,6 +266,156 @@ test("semester_compass_draft and academic_event_draft normalize and guard invali
     assert.equal(ev.eventType, "Midterm (UTS)");
     assert.equal(ev.startDate, "2026-12-21");
     assert.equal(ev.endDate, "");
+  }
+});
+
+test("project_draft, project_update_draft, course_draft, and lecture_note_draft validate allow-lists & bounds", () => {
+  const result = normalizeCopilotTurn(
+    {
+      reply: "Entitas disiapkan.",
+      cards: [
+        {
+          type: "project_draft",
+          name: "Sistem Kasir AI",
+          category: "Web",
+          status: "invalid_status",
+          portfolioStatus: "yes",
+          startDate: "bad-date",
+          targetDate: "2027-01-15",
+          relatedCourse: "Pemrograman Web",
+        },
+        {
+          type: "project_update_draft",
+          projectId: "proj-forged",
+          projectName: "Sistem Kasir AI",
+          updateDate: "2026-12-16",
+          content: "Selesai setup schema",
+        },
+        {
+          type: "course_draft",
+          name: "Kecerdasan Buatan",
+          code: "IF401",
+          credits: 99,
+          dayOfWeek: 9,
+          startTime: "08:30",
+          endTime: "99:99",
+          weeklyStudyTargetHours: 0,
+        },
+        {
+          type: "lecture_note_draft",
+          courseId: "course-1",
+          meetingNumber: 4,
+          topic: "Graf Berarah",
+          keyConcepts: "BFS, DFS",
+        },
+      ],
+    },
+    {
+      validCourseIds,
+      validProjectIds: ["proj-1"],
+      lang: "id",
+      defaultToday: "2026-12-16",
+    }
+  );
+
+  assert.equal(result.cards.length, 4);
+  const [proj, projUpd, course, note] = result.cards;
+  if (proj.type === "project_draft") {
+    assert.equal(proj.status, "planned");
+    assert.equal(proj.portfolioStatus, "yes");
+    assert.equal(proj.startDate, "2026-12-16");
+    assert.equal(proj.targetDate, "2027-01-15");
+  }
+  if (projUpd.type === "project_update_draft") {
+    assert.equal(projUpd.projectId, null);
+    assert.equal(projUpd.content, "Selesai setup schema");
+  }
+  if (course.type === "course_draft") {
+    assert.equal(course.credits, 3);
+    assert.equal(course.dayOfWeek, 1);
+    assert.equal(course.startTime, "08:30");
+    assert.equal(course.endTime, "");
+    assert.equal(course.weeklyStudyTargetHours, 2);
+  }
+  if (note.type === "lecture_note_draft") {
+    assert.equal(note.courseId, "course-1");
+    assert.equal(note.meetingNumber, 4);
+    assert.equal(note.noteDate, "2026-12-16");
+  }
+});
+
+test("task_status_draft requires valid taskId and review/dpa cards sanitize payloads", () => {
+  const result = normalizeCopilotTurn(
+    {
+      reply: "Evaluasi & update disiapkan.",
+      cards: [
+        {
+          type: "task_status_draft",
+          taskId: "forged-task-id",
+          taskTitle: "Palsu",
+          status: "done",
+        },
+        {
+          type: "task_status_draft",
+          taskId: "task-1",
+          taskTitle: "Laporan Praktikum",
+          status: "done",
+          submissionState: "submitted",
+        },
+        {
+          type: "weekly_review_draft",
+          weekStart: "invalid",
+          academicDone: "Semua kuliah hadir",
+        },
+        {
+          type: "monthly_review_draft",
+          monthStart: "2026-12-10",
+          nextFocus: "Fokus UAS",
+        },
+        {
+          type: "semester_review_draft",
+          academicProgress: "IPK stabil 3.8",
+        },
+        {
+          type: "dpa_guidance_draft",
+          meetingNumber: 2,
+          topic: "Evaluasi pra-UAS",
+          notes: "Pertahankan 20 SKS",
+          isCompleted: true,
+        },
+      ],
+    },
+    {
+      validCourseIds,
+      validTaskIds: ["task-1"],
+      lang: "id",
+      defaultWeekStart: "2026-12-14",
+      defaultMonthStart: "2026-12-01",
+      defaultToday: "2026-12-16",
+    }
+  );
+
+  assert.equal(result.cards.length, 5);
+  const [taskUpd, wRev, mRev, sRev, dpa] = result.cards;
+  assert.equal(taskUpd.type, "task_status_draft");
+  if (taskUpd.type === "task_status_draft") {
+    assert.equal(taskUpd.taskId, "task-1");
+    assert.equal(taskUpd.status, "done");
+    assert.equal(taskUpd.submissionState, "submitted");
+  }
+  if (wRev.type === "weekly_review_draft") {
+    assert.equal(wRev.weekStart, "2026-12-14");
+  }
+  if (mRev.type === "monthly_review_draft") {
+    assert.equal(mRev.monthStart, "2026-12-01");
+  }
+  if (sRev.type === "semester_review_draft") {
+    assert.equal(sRev.academicProgress, "IPK stabil 3.8");
+  }
+  if (dpa.type === "dpa_guidance_draft") {
+    assert.equal(dpa.meetingNumber, 2);
+    assert.equal(dpa.guidanceDate, "2026-12-16");
+    assert.equal(dpa.isCompleted, true);
   }
 });
 
