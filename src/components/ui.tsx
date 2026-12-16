@@ -9,10 +9,22 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { splitTactileClasses } from "@/lib/tactile";
+
+const emptySubscribe = () => () => {};
+
+function useIsClientMounted(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
 
 export function Button({
   children,
@@ -400,13 +412,29 @@ export function Modal({
   children: ReactNode;
 }) {
   const { t } = useLanguage();
-  if (!open) return null;
-  return (
+  const mounted = useIsClientMounted();
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open || !mounted) return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4 kh-backdrop-in"
+      className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4 kh-backdrop-in"
       onClick={onClose}
+      role="presentation"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className="kh-modal-in w-full max-w-lg rounded-t-2xl sm:rounded-2xl border-t sm:border border-slate-800 bg-[#0F172A] p-4 sm:p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-5 text-slate-100 shadow-2xl max-h-[90dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -414,6 +442,7 @@ export function Modal({
         <div className="mb-3.5 flex shrink-0 items-center justify-between border-b border-slate-800/80 pb-3">
           <h2 className="text-sm sm:text-base font-bold text-slate-100">{title}</h2>
           <button
+            type="button"
             onClick={onClose}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500/60"
             aria-label={t.common.close}
@@ -421,9 +450,10 @@ export function Modal({
             <X size={16} />
           </button>
         </div>
-        <div className="overflow-y-auto pr-0.5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -445,6 +475,7 @@ export function SlideOver({
   footer?: ReactNode;
 }) {
   const { t } = useLanguage();
+  const mounted = useIsClientMounted();
 
   useEffect(() => {
     if (!open) return;
@@ -455,12 +486,13 @@ export function SlideOver({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/75 backdrop-blur-xs kh-backdrop-in"
+      className="fixed inset-0 z-[75] flex justify-end bg-slate-950/75 backdrop-blur-xs kh-backdrop-in"
       onClick={onClose}
+      role="presentation"
     >
       <div
         role="dialog"
@@ -474,6 +506,7 @@ export function SlideOver({
             {title}
           </h2>
           <button
+            type="button"
             onClick={onClose}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500/60"
             aria-label={t.common.close}
@@ -486,7 +519,8 @@ export function SlideOver({
           <div className="shrink-0 border-t border-slate-800/80 px-4 py-3 sm:px-5">{footer}</div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -618,7 +652,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed bottom-20 right-4 z-[60] flex max-w-sm flex-col gap-2 md:bottom-5"
+          className="fixed bottom-20 right-4 z-[90] flex max-w-sm flex-col gap-2 md:bottom-5"
         >
           {toasts.map((toastItem) => (
             <div

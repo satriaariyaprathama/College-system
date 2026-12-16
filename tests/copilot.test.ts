@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   COPILOT_HISTORY_LIMIT,
+  COPILOT_MAX_CARDS,
   clampCopilotHistory,
   normalizeCopilotTurn,
 } from "../src/lib/copilot.ts";
@@ -151,8 +152,8 @@ test("study sprints clamp duration into 15..240 minutes and default to 60", () =
   }
 });
 
-test("cards are capped at four and follow-ups at three", () => {
-  const manyCards = Array.from({ length: 7 }, (_, index) => ({
+test("cards are capped at COPILOT_MAX_CARDS (6) and follow-ups at three", () => {
+  const manyCards = Array.from({ length: 9 }, (_, index) => ({
     type: "note_clarify",
     topic: `Topik ${index}`,
     summary: "Ringkasan",
@@ -168,8 +169,104 @@ test("cards are capped at four and follow-ups at three", () => {
     { validCourseIds, lang: "id" }
   );
 
-  assert.equal(result.cards.length, 4);
+  assert.equal(COPILOT_MAX_CARDS, 6);
+  assert.equal(result.cards.length, COPILOT_MAX_CARDS);
   assert.deepEqual(result.followUps, ["a", "b", "c"]);
+});
+
+test("weekly_plan_draft and monthly_plan_draft validate calendar dates with fallbacks", () => {
+  const result = normalizeCopilotTurn(
+    {
+      reply: "Rencana siap.",
+      cards: [
+        {
+          type: "weekly_plan_draft",
+          weekStart: "2026-99-99",
+          nextPriorities: "- Selesaikan proyek Basis Data",
+          taskOpen: "Laporan Modul 4",
+          taskNextDeadline: "Jumat 23:59 WIB",
+          learningWhat: "Indexing SQL",
+        },
+        {
+          type: "monthly_plan_draft",
+          monthStart: "2026-12",
+          focus: "Tuntas UTS tanpa remedial",
+          academicGoals: "- IPS >= 3.7",
+          projectGoals: "- MVP College Hub",
+          priorities: "- Konsisten review mingguan",
+        },
+        {
+          type: "weekly_plan_draft",
+          weekStart: "2026-12-14",
+          nextPriorities: "",
+          taskOpen: "",
+          learningWhat: "",
+        },
+      ],
+    },
+    {
+      validCourseIds,
+      lang: "id",
+      defaultWeekStart: "2026-12-14",
+      defaultMonthStart: "2026-12-01",
+    }
+  );
+
+  assert.equal(result.cards.length, 2);
+  const [weekly, monthly] = result.cards;
+  assert.equal(weekly.type, "weekly_plan_draft");
+  if (weekly.type === "weekly_plan_draft") {
+    assert.equal(weekly.weekStart, "2026-12-14");
+    assert.equal(weekly.nextPriorities, "- Selesaikan proyek Basis Data");
+  }
+  assert.equal(monthly.type, "monthly_plan_draft");
+  if (monthly.type === "monthly_plan_draft") {
+    assert.equal(monthly.monthStart, "2026-12-01");
+    assert.equal(monthly.focus, "Tuntas UTS tanpa remedial");
+  }
+});
+
+test("semester_compass_draft and academic_event_draft normalize and guard invalid dates", () => {
+  const result = normalizeCopilotTurn(
+    {
+      reply: "Kompas dan agenda siap.",
+      cards: [
+        {
+          type: "semester_compass_draft",
+          focus: "A".repeat(250),
+          academicGoals: "- Target IPK 3.8",
+        },
+        {
+          type: "academic_event_draft",
+          name: "UTS Semester Ganjil",
+          eventType: "UTS",
+          startDate: "2026-12-21",
+          endDate: "2026-12-10",
+          notes: "Ruang A2",
+        },
+        {
+          type: "academic_event_draft",
+          name: "Event Invalid",
+          startDate: "bukan-tanggal",
+        },
+      ],
+    },
+    { validCourseIds, lang: "id" }
+  );
+
+  assert.equal(result.cards.length, 2);
+  const [compass, ev] = result.cards;
+  assert.equal(compass.type, "semester_compass_draft");
+  if (compass.type === "semester_compass_draft") {
+    assert.equal(compass.focus.length, 200);
+    assert.equal(compass.academicGoals, "- Target IPK 3.8");
+  }
+  assert.equal(ev.type, "academic_event_draft");
+  if (ev.type === "academic_event_draft") {
+    assert.equal(ev.eventType, "Midterm (UTS)");
+    assert.equal(ev.startDate, "2026-12-21");
+    assert.equal(ev.endDate, "");
+  }
 });
 
 test("completely malformed payloads never throw", () => {

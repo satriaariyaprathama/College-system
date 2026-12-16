@@ -753,22 +753,33 @@ export default function WeeklyReviewTab() {
             {t.review.weekly.modalPlanHint}
           </div>
 
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => pullTelemetry("plan")}
-            disabled={telemetryBusy}
-            className="w-full min-h-10 !text-xs sm:min-h-0"
-          >
-            {telemetryBusy ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <DownloadCloud size={14} className="text-blue-300" />
-            )}
-            {telemetryBusy
-              ? t.review.weekly.telemetryBusy
-              : t.review.weekly.pullTelemetryBtn}
-          </Button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => pullTelemetry("plan")}
+              disabled={telemetryBusy}
+              className="w-full min-h-10 !text-xs sm:min-h-0"
+            >
+              {telemetryBusy ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <DownloadCloud size={14} className="text-blue-300" />
+              )}
+              {telemetryBusy
+                ? t.review.weekly.telemetryBusy
+                : t.review.weekly.pullTelemetryBtn}
+            </Button>
+
+            <Link
+              href={`/ai?prompt=${encodeURIComponent(t.ai.copilot.aiPlanWeekPrompt(selectedWeekStart))}&autorun=1`}
+              onClick={() => setPlanModalOpen(false)}
+              className="inline-flex min-h-10 sm:min-h-0 w-full items-center justify-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-950/35 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-900/45 hover:text-white active:scale-[0.97]"
+            >
+              <Sparkles size={13} className="text-cyan-400 shrink-0" />
+              {t.ai.copilot.aiPlanWeekBtn}
+            </Link>
+          </div>
 
           <Field label={t.review.weekly.fieldPriorities}>
             <Textarea

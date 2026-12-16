@@ -1123,11 +1123,17 @@ export interface I18nDictionary {
       starterClarifyChip: string;
       starterReviewChip: string;
       starterStudyPlanChip: string;
+      starterWeeklyPlanChip: string;
+      starterMonthlyPlanChip: string;
       askInAiHubBtn: string;
       continueInAiHubBtn: string;
       aiEvaluateWeekBtn: string;
       aiEvaluateWeekPrompt: string;
       aiEvaluateMonthPrompt: string;
+      aiPlanWeekBtn: string;
+      aiPlanWeekPrompt: (weekStart: string) => string;
+      aiPlanMonthBtn: string;
+      aiPlanMonthPrompt: (monthStart: string) => string;
       byokMissingBanner: string;
       inputPlaceholder: string;
       sendBtn: string;
@@ -1143,11 +1149,36 @@ export interface I18nDictionary {
       cardScheduleTitle: string;
       cardSprintTitle: string;
       cardNoteTitle: string;
+      cardWeeklyPlanTitle: string;
+      cardMonthlyPlanTitle: string;
+      cardCompassTitle: string;
+      cardEventTitle: string;
       fieldTitle: string;
       fieldCourse: string;
       fieldPriority: string;
       fieldDueDate: string;
       fieldDescription: string;
+      fieldWeekStart: string;
+      fieldWeeklyPriorities: string;
+      fieldWeeklyOpenTasks: string;
+      fieldWeeklyDeadlines: string;
+      fieldWeeklyLearning: string;
+      fieldMonthStart: string;
+      fieldMonthlyFocus: string;
+      fieldMonthlyAcademic: string;
+      fieldMonthlyProjects: string;
+      fieldMonthlyPriorities: string;
+      fieldMonthlyNotes: string;
+      fieldCompassFocus: string;
+      fieldCompassAcademic: string;
+      fieldCompassLearning: string;
+      fieldCompassProjects: string;
+      fieldCompassPriorities: string;
+      fieldEventName: string;
+      fieldEventType: string;
+      fieldEventStart: string;
+      fieldEventEnd: string;
+      fieldEventNotes: string;
       noCourseOption: string;
       saveTaskBtn: string;
       savedTaskBadge: string;
@@ -1157,6 +1188,19 @@ export interface I18nDictionary {
       sprintSavedToast: string;
       sprintSaveErr: string;
       sprintOpenLearningBtn: string;
+      saveWeeklyPlanBtn: string;
+      weeklyPlanSavedToast: string;
+      weeklyPlanSaveErr: string;
+      saveMonthlyPlanBtn: string;
+      monthlyPlanSavedToast: string;
+      monthlyPlanSaveErr: string;
+      saveCompassBtn: string;
+      compassSavedToast: string;
+      compassSaveErr: string;
+      saveEventBtn: string;
+      eventSavedToast: string;
+      eventSaveErr: string;
+      openReviewBtn: string;
       attendanceRiskLabel: string;
       attendanceSafeLabel: string;
       attendanceAlert: (absent: number, max: number) => string;
@@ -2385,11 +2429,19 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         starterClarifyChip: "Bantu jelaskan konsep yang belum paham",
         starterReviewChip: "Analisis progres & hambatan minggu ini",
         starterStudyPlanChip: "Susun sprint belajar mandiri 2 jam",
+        starterWeeklyPlanChip: "Rencanakan target mingguan sekarang",
+        starterMonthlyPlanChip: "Susun fokus & target bulanan",
         askInAiHubBtn: "Tanya di Flight AI",
         continueInAiHubBtn: "Bahas lebih lanjut di Flight AI",
         aiEvaluateWeekBtn: "Analisis AI",
         aiEvaluateWeekPrompt: "Analisis target, tugas terbuka, sesi belajar, dan hambatan saya minggu ini lalu beri langkah praktis berikutnya.",
         aiEvaluateMonthPrompt: "Evaluasi fokus bulanan, progres proyek, dan target SKS/IPK saya bulan ini secara objektif.",
+        aiPlanWeekBtn: "Rencanakan Target dengan AI",
+        aiPlanWeekPrompt: (weekStart) =>
+          `Bantu saya merencanakan target mingguan untuk minggu mulai ${weekStart} berdasarkan mata kuliah, jadwal, tugas aktif, proyek, dan target semesterku agar siap disimpan ke Rencana Mingguan.`,
+        aiPlanMonthBtn: "Rencanakan Fokus dengan AI",
+        aiPlanMonthPrompt: (monthStart) =>
+          `Bantu saya merencanakan fokus dan target bulanan untuk bulan ${monthStart} berdasarkan mata kuliah, proyek, dan jadwal terdekat agar siap disimpan ke Rencana Bulanan.`,
         byokMissingBanner: "API Key AI (Gemini / OpenAI / Groq) belum terhubung. Tambahkan key BYOK di Pengaturan untuk mulai mengobrol.",
         inputPlaceholder: "Tanya Copilot soal jadwal, tugas, atau strategi belajar...",
         sendBtn: "Kirim",
@@ -2405,11 +2457,36 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         cardScheduleTitle: "Briefing Jadwal & Presensi",
         cardSprintTitle: "Sprint Belajar",
         cardNoteTitle: "Klarifikasi Konsep",
+        cardWeeklyPlanTitle: "Draf Target Mingguan",
+        cardMonthlyPlanTitle: "Draf Rencana Bulanan",
+        cardCompassTitle: "Draf Kompas Semester",
+        cardEventTitle: "Draf Agenda Kalender",
         fieldTitle: "Judul tugas",
         fieldCourse: "Mata kuliah",
         fieldPriority: "Prioritas",
         fieldDueDate: "Tenggat (WIB)",
         fieldDescription: "Deskripsi",
+        fieldWeekStart: "Mulai minggu (Senin)",
+        fieldWeeklyPriorities: "Prioritas utama minggu ini",
+        fieldWeeklyOpenTasks: "Daftar tugas terbuka",
+        fieldWeeklyDeadlines: "Deadline terdekat",
+        fieldWeeklyLearning: "Fokus belajar / skill",
+        fieldMonthStart: "Bulan mulai",
+        fieldMonthlyFocus: "Fokus utama bulan ini",
+        fieldMonthlyAcademic: "Target akademik",
+        fieldMonthlyProjects: "Target proyek",
+        fieldMonthlyPriorities: "Prioritas bulanan",
+        fieldMonthlyNotes: "Catatan strategi",
+        fieldCompassFocus: "Visi inti semester",
+        fieldCompassAcademic: "Pilar akademik & nilai",
+        fieldCompassLearning: "Pilar keahlian & belajar",
+        fieldCompassProjects: "Pilar proyek & portofolio",
+        fieldCompassPriorities: "Pilar disiplin & DPA",
+        fieldEventName: "Nama agenda",
+        fieldEventType: "Kategori agenda",
+        fieldEventStart: "Tanggal mulai",
+        fieldEventEnd: "Tanggal selesai (opsional)",
+        fieldEventNotes: "Catatan agenda",
         noCourseOption: "Tanpa mata kuliah",
         saveTaskBtn: "Simpan ke Tugas",
         savedTaskBadge: "Tersimpan",
@@ -2419,6 +2496,19 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         sprintSavedToast: "Sesi sprint belajar tercatat.",
         sprintSaveErr: "Gagal mencatat sesi sprint",
         sprintOpenLearningBtn: "Buka Study Deck",
+        saveWeeklyPlanBtn: "Simpan ke Rencana Mingguan",
+        weeklyPlanSavedToast: "Target mingguan berhasil disimpan.",
+        weeklyPlanSaveErr: "Gagal menyimpan rencana mingguan",
+        saveMonthlyPlanBtn: "Simpan ke Rencana Bulanan",
+        monthlyPlanSavedToast: "Rencana bulanan berhasil disimpan.",
+        monthlyPlanSaveErr: "Gagal menyimpan rencana bulanan",
+        saveCompassBtn: "Terapkan ke Kompas Semester",
+        compassSavedToast: "Kompas semester berhasil diperbarui.",
+        compassSaveErr: "Gagal memperbarui kompas semester",
+        saveEventBtn: "Simpan ke Kalender Akademik",
+        eventSavedToast: "Agenda akademik berhasil disimpan.",
+        eventSaveErr: "Gagal menyimpan agenda akademik",
+        openReviewBtn: "Buka Rencana & Evaluasi",
         attendanceRiskLabel: "Risiko presensi",
         attendanceSafeLabel: "Presensi aman",
         attendanceAlert: (absent, max) => `${absent} absen dari batas ${max}`,
@@ -3643,11 +3733,19 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         starterClarifyChip: "Explain a concept I still struggle with",
         starterReviewChip: "Analyze this week's progress & blockers",
         starterStudyPlanChip: "Plan a 2-hour self-study sprint",
+        starterWeeklyPlanChip: "Plan my weekly targets now",
+        starterMonthlyPlanChip: "Draft monthly focus & goals",
         askInAiHubBtn: "Ask Flight AI",
         continueInAiHubBtn: "Discuss further in Flight AI",
         aiEvaluateWeekBtn: "AI Insight",
         aiEvaluateWeekPrompt: "Analyze my targets, open tasks, study sessions, and blockers this week and recommend practical next steps.",
         aiEvaluateMonthPrompt: "Evaluate my monthly focus, project progress, and GPA/SKS trajectory this month objectively.",
+        aiPlanWeekBtn: "Draft Targets with AI",
+        aiPlanWeekPrompt: (weekStart) =>
+          `Help me plan my weekly targets for the week starting ${weekStart} based on my active courses, schedule, open tasks, projects, and semester targets so it is ready to save to Weekly Plan.`,
+        aiPlanMonthBtn: "Draft Monthly Plan with AI",
+        aiPlanMonthPrompt: (monthStart) =>
+          `Help me plan my monthly focus and targets for ${monthStart} based on my active courses, projects, and upcoming events so it is ready to save to Monthly Plan.`,
         byokMissingBanner: "No AI API Key connected yet. Add your BYOK Gemini / OpenAI / Groq key in Settings to start chatting.",
         inputPlaceholder: "Ask Copilot about schedules, tasks, or study strategy...",
         sendBtn: "Send",
@@ -3663,11 +3761,36 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         cardScheduleTitle: "Schedule & Attendance Brief",
         cardSprintTitle: "Study Sprint",
         cardNoteTitle: "Concept Clarification",
+        cardWeeklyPlanTitle: "Weekly Plan Draft",
+        cardMonthlyPlanTitle: "Monthly Plan Draft",
+        cardCompassTitle: "Semester Compass Draft",
+        cardEventTitle: "Calendar Event Draft",
         fieldTitle: "Task title",
         fieldCourse: "Course",
         fieldPriority: "Priority",
         fieldDueDate: "Deadline (WIB)",
         fieldDescription: "Description",
+        fieldWeekStart: "Week start (Monday)",
+        fieldWeeklyPriorities: "Key weekly priorities",
+        fieldWeeklyOpenTasks: "Open tasks list",
+        fieldWeeklyDeadlines: "Upcoming deadlines",
+        fieldWeeklyLearning: "Weekly learning focus",
+        fieldMonthStart: "Month start",
+        fieldMonthlyFocus: "Main monthly focus",
+        fieldMonthlyAcademic: "Academic goals",
+        fieldMonthlyProjects: "Project goals",
+        fieldMonthlyPriorities: "Monthly priorities",
+        fieldMonthlyNotes: "Strategy notes",
+        fieldCompassFocus: "Core semester focus",
+        fieldCompassAcademic: "Academic & grades pillar",
+        fieldCompassLearning: "Skills & study pillar",
+        fieldCompassProjects: "Projects & portfolio pillar",
+        fieldCompassPriorities: "Discipline & DPA pillar",
+        fieldEventName: "Event title",
+        fieldEventType: "Event category",
+        fieldEventStart: "Start date",
+        fieldEventEnd: "End date (optional)",
+        fieldEventNotes: "Event notes",
         noCourseOption: "No course",
         saveTaskBtn: "Save to Tasks",
         savedTaskBadge: "Saved",
@@ -3677,6 +3800,19 @@ export const DICTIONARY: Record<Lang, I18nDictionary> = {
         sprintSavedToast: "Study sprint session logged.",
         sprintSaveErr: "Failed to log the sprint session",
         sprintOpenLearningBtn: "Open Study Deck",
+        saveWeeklyPlanBtn: "Save to Weekly Plan",
+        weeklyPlanSavedToast: "Weekly targets saved.",
+        weeklyPlanSaveErr: "Failed to save weekly plan",
+        saveMonthlyPlanBtn: "Save to Monthly Plan",
+        monthlyPlanSavedToast: "Monthly plan saved.",
+        monthlyPlanSaveErr: "Failed to save monthly plan",
+        saveCompassBtn: "Apply to Semester Compass",
+        compassSavedToast: "Semester compass updated.",
+        compassSaveErr: "Failed to update semester compass",
+        saveEventBtn: "Save to Academic Calendar",
+        eventSavedToast: "Academic event saved.",
+        eventSaveErr: "Failed to save academic event",
+        openReviewBtn: "Open Plan & Review",
         attendanceRiskLabel: "Attendance risk",
         attendanceSafeLabel: "Attendance safe",
         attendanceAlert: (absent, max) => `${absent} absences of ${max} allowed`,

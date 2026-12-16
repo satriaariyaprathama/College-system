@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useLanguage } from "@/context/LanguageContext";
 import { FlightAiWorkspace } from "@/components/FlightAiWorkspace";
+
+const emptySubscribe = () => () => {};
 
 export interface FlightCopilotDrawerProps {
   open: boolean;
@@ -11,6 +14,11 @@ export interface FlightCopilotDrawerProps {
 
 export function FlightCopilotDrawer({ open, onClose }: FlightCopilotDrawerProps) {
   const { t } = useLanguage();
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -21,11 +29,11 @@ export function FlightCopilotDrawer({ open, onClose }: FlightCopilotDrawerProps)
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex justify-end bg-slate-950/70 backdrop-blur-xs kh-backdrop-in"
+      className="fixed inset-0 z-[80] flex justify-end bg-slate-950/70 backdrop-blur-xs kh-backdrop-in"
       onClick={onClose}
       role="presentation"
     >
@@ -38,6 +46,7 @@ export function FlightCopilotDrawer({ open, onClose }: FlightCopilotDrawerProps)
       >
         <FlightAiWorkspace variant="drawer" active={open} onClose={onClose} />
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -51,11 +51,61 @@ export interface CopilotNoteClarifyCard {
   actionTip: string;
 }
 
+export type AcademicEventDraftType =
+  | "Midterm (UTS)"
+  | "Final Exam (UAS)"
+  | "Course Registration (KRS)"
+  | "Tuition Payment"
+  | "Holiday"
+  | "Administrative"
+  | "Other";
+
+export interface CopilotWeeklyPlanDraftCard {
+  type: "weekly_plan_draft";
+  weekStart: string;
+  nextPriorities: string;
+  taskOpen: string;
+  taskNextDeadline: string;
+  learningWhat: string;
+}
+
+export interface CopilotMonthlyPlanDraftCard {
+  type: "monthly_plan_draft";
+  monthStart: string;
+  focus: string;
+  academicGoals: string;
+  projectGoals: string;
+  priorities: string;
+  notes: string;
+}
+
+export interface CopilotSemesterCompassDraftCard {
+  type: "semester_compass_draft";
+  focus: string;
+  academicGoals: string;
+  learningGoals: string;
+  projectGoals: string;
+  priorities: string;
+}
+
+export interface CopilotAcademicEventDraftCard {
+  type: "academic_event_draft";
+  name: string;
+  eventType: AcademicEventDraftType;
+  startDate: string;
+  endDate: string;
+  notes: string;
+}
+
 export type CopilotActionCard =
   | CopilotTaskDraftCard
   | CopilotScheduleBriefCard
   | CopilotStudySprintCard
-  | CopilotNoteClarifyCard;
+  | CopilotNoteClarifyCard
+  | CopilotWeeklyPlanDraftCard
+  | CopilotMonthlyPlanDraftCard
+  | CopilotSemesterCompassDraftCard
+  | CopilotAcademicEventDraftCard;
 
 export interface CopilotContextCourse {
   id: string;
@@ -82,7 +132,37 @@ export interface CopilotContext {
   }>;
   unclearPoints: Array<{ courseName: string; topic: string | null; text: string }>;
   studyQuota?: { loggedHours: number; targetHours: number };
+  projects?: Array<{
+    name: string;
+    status: string;
+    targetDate: string | null;
+  }>;
+  upcomingEvents?: Array<{
+    name: string;
+    type: string;
+    startDate: string;
+    endDate: string | null;
+  }>;
+  weeklyPlan?: {
+    weekStart: string;
+    priorities: string | null;
+    learningWhat: string | null;
+  } | null;
+  monthlyPlan?: {
+    monthStart: string;
+    focus: string | null;
+    priorities: string | null;
+  } | null;
+  semesterCompass?: {
+    focus: string | null;
+    academicGoals: string | null;
+    learningGoals: string | null;
+    projectGoals: string | null;
+    priorities: string | null;
+  } | null;
   todayWib: string;
+  currentMondayWib?: string;
+  currentMonthStartWib?: string;
 }
 
 export interface CopilotTurnResult {
@@ -96,8 +176,40 @@ export interface CopilotTurnResult {
 /** Maximum conversation turns sent to the provider (token budget guard). */
 export const COPILOT_HISTORY_LIMIT = 10;
 
+/** Maximum Generative UI action cards returned per Copilot turn. */
+export const COPILOT_MAX_CARDS = 6;
+
 const TASK_SOURCES: TaskSource[] = ["elearning", "dosen", "personal"];
 const PRIORITIES: Priority[] = ["low", "medium", "high"];
+const ACADEMIC_EVENT_TYPES: AcademicEventDraftType[] = [
+  "Midterm (UTS)",
+  "Final Exam (UAS)",
+  "Course Registration (KRS)",
+  "Tuition Payment",
+  "Holiday",
+  "Administrative",
+  "Other",
+];
+
+function normalizeEventType(raw: unknown): AcademicEventDraftType {
+  const value = asText(raw);
+  if (!value) return "Other";
+  if (ACADEMIC_EVENT_TYPES.includes(value as AcademicEventDraftType)) {
+    return value as AcademicEventDraftType;
+  }
+  const lower = value.toLowerCase();
+  if (lower.includes("uts") || lower.includes("midterm")) return "Midterm (UTS)";
+  if (lower.includes("uas") || lower.includes("final")) return "Final Exam (UAS)";
+  if (lower.includes("krs") || lower.includes("registration")) {
+    return "Course Registration (KRS)";
+  }
+  if (lower.includes("ukt") || lower.includes("pembayaran") || lower.includes("tuition")) {
+    return "Tuition Payment";
+  }
+  if (lower.includes("libur") || lower.includes("holiday")) return "Holiday";
+  if (lower.includes("admin")) return "Administrative";
+  return "Other";
+}
 
 export function clampCopilotHistory(
   messages: CopilotChatMessage[],
@@ -146,6 +258,20 @@ function isValidWibDateTime(value: string): boolean {
   return true;
 }
 
+function isValidDateKey(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && isValidWibDateTime(value);
+}
+
+function normalizeMonthStart(value: string, fallback?: string): string {
+  const clean = value.trim();
+  const ym = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(clean);
+  if (ym) {
+    const candidate = `${ym[1]}-${ym[2]}-01`;
+    if (isValidDateKey(candidate)) return candidate;
+  }
+  return fallback && isValidDateKey(fallback) ? fallback : "";
+}
+
 /**
  * Validates and coerces a raw AI JSON payload into typed Generative UI cards.
  * Unknown shapes are dropped instead of rendered, so the drawer never crashes
@@ -153,7 +279,12 @@ function isValidWibDateTime(value: string): boolean {
  */
 export function normalizeCopilotTurn(
   raw: unknown,
-  opts: { validCourseIds: string[]; lang: Lang }
+  opts: {
+    validCourseIds: string[];
+    lang: Lang;
+    defaultWeekStart?: string;
+    defaultMonthStart?: string;
+  }
 ): Pick<CopilotTurnResult, "reply" | "cards" | "followUps"> {
   const isId = opts.lang === "id";
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -241,6 +372,87 @@ export function normalizeCopilotTurn(
         summary,
         actionTip: asText(card.actionTip),
       });
+      continue;
+    }
+
+    if (type === "weekly_plan_draft") {
+      const nextPriorities = asText(card.nextPriorities).slice(0, 2000);
+      const taskOpen = asText(card.taskOpen).slice(0, 2000);
+      const taskNextDeadline = asText(card.taskNextDeadline).slice(0, 1000);
+      const learningWhat = asText(card.learningWhat).slice(0, 2000);
+      if (!nextPriorities && !taskOpen && !learningWhat) continue;
+      const rawWeek = asText(card.weekStart);
+      const weekStart = isValidDateKey(rawWeek)
+        ? rawWeek
+        : opts.defaultWeekStart && isValidDateKey(opts.defaultWeekStart)
+        ? opts.defaultWeekStart
+        : "";
+      cards.push({
+        type: "weekly_plan_draft",
+        weekStart,
+        nextPriorities,
+        taskOpen,
+        taskNextDeadline,
+        learningWhat,
+      });
+      continue;
+    }
+
+    if (type === "monthly_plan_draft") {
+      const focus = asText(card.focus).slice(0, 500);
+      const academicGoals = asText(card.academicGoals).slice(0, 2000);
+      const projectGoals = asText(card.projectGoals).slice(0, 2000);
+      const priorities = asText(card.priorities).slice(0, 2000);
+      const notes = asText(card.notes).slice(0, 2000);
+      if (!focus && !academicGoals && !projectGoals && !priorities) continue;
+      const monthStart = normalizeMonthStart(asText(card.monthStart), opts.defaultMonthStart);
+      cards.push({
+        type: "monthly_plan_draft",
+        monthStart,
+        focus,
+        academicGoals,
+        projectGoals,
+        priorities,
+        notes,
+      });
+      continue;
+    }
+
+    if (type === "semester_compass_draft") {
+      const focus = asText(card.focus).slice(0, 200);
+      const academicGoals = asText(card.academicGoals).slice(0, 2000);
+      const learningGoals = asText(card.learningGoals).slice(0, 2000);
+      const projectGoals = asText(card.projectGoals).slice(0, 2000);
+      const priorities = asText(card.priorities).slice(0, 2000);
+      if (!focus && !academicGoals && !learningGoals && !projectGoals && !priorities) {
+        continue;
+      }
+      cards.push({
+        type: "semester_compass_draft",
+        focus,
+        academicGoals,
+        learningGoals,
+        projectGoals,
+        priorities,
+      });
+      continue;
+    }
+
+    if (type === "academic_event_draft") {
+      const name = asText(card.name).slice(0, 160);
+      const startDate = asText(card.startDate);
+      if (!name || !isValidDateKey(startDate)) continue;
+      const rawEnd = asText(card.endDate);
+      const endDate =
+        isValidDateKey(rawEnd) && rawEnd >= startDate ? rawEnd : "";
+      cards.push({
+        type: "academic_event_draft",
+        name,
+        eventType: normalizeEventType(card.eventType),
+        startDate,
+        endDate,
+        notes: asText(card.notes).slice(0, 1000),
+      });
     }
   }
 
@@ -249,5 +461,5 @@ export function normalizeCopilotTurn(
     .filter((f) => f.length > 0)
     .slice(0, 3);
 
-  return { reply, cards: cards.slice(0, 4), followUps };
+  return { reply, cards: cards.slice(0, COPILOT_MAX_CARDS), followUps };
 }

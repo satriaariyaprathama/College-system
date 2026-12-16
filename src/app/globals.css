@@ -341,7 +341,7 @@ html, body {
   }
 }
 .kh-tab-enter {
-  animation: kh-tab-enter 190ms var(--kh-ease-out) both;
+  animation: kh-tab-enter 190ms var(--kh-ease-out) backwards;
 }
 
 .kh-nav-item {

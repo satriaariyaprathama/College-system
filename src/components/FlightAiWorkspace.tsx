@@ -7,10 +7,12 @@ import {
   ArrowRight,
   BookOpenCheck,
   CalendarClock,
+  CalendarDays,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Compass,
   Cpu,
   ExternalLink,
   History,
@@ -20,6 +22,7 @@ import {
   Pencil,
   RefreshCw,
   Send,
+  Target,
   Trash2,
   X,
   Zap,
@@ -63,13 +66,18 @@ import {
   getAiConfig,
   runFlightCopilotTurn,
   saveAiConfig,
+  type AcademicEventDraftType,
   type AiProvider,
+  type CopilotAcademicEventDraftCard,
   type CopilotActionCard,
   type CopilotContext,
+  type CopilotMonthlyPlanDraftCard,
   type CopilotNoteClarifyCard,
   type CopilotScheduleBriefCard,
+  type CopilotSemesterCompassDraftCard,
   type CopilotStudySprintCard,
   type CopilotTaskDraftCard,
+  type CopilotWeeklyPlanDraftCard,
   type DiscoveredAiModel,
 } from "@/lib/aiService";
 import type { Course, Priority, TaskSource } from "@/lib/types";
@@ -391,6 +399,10 @@ export function FlightAiWorkspace({
     }
     setStoreLoaded(true);
 
+    const todayWib = getWibDateKey();
+    const mondayWib = getWibMondayKey();
+    const monthStartWib = `${todayWib.slice(0, 7)}-01`;
+
     let courseQuery = supabase
       .from("courses")
       .select("*")
@@ -410,16 +422,67 @@ export function FlightAiWorkspace({
     const sessionQuery = supabase
       .from("course_study_sessions")
       .select("course_id, duration_minutes, study_date")
-      .gte("study_date", getWibMondayKey());
+      .gte("study_date", mondayWib);
+    let projectQuery = supabase
+      .from("projects")
+      .select("name, status, target_date")
+      .in("status", ["idea", "planned", "in_progress"])
+      .order("target_date", { ascending: true, nullsFirst: false })
+      .limit(8);
+    let eventQuery = supabase
+      .from("academic_events")
+      .select("name, type, start_date, end_date")
+      .gte("start_date", todayWib)
+      .order("start_date", { ascending: true })
+      .limit(8);
+    const weeklyPlanQuery = supabase
+      .from("weekly_reviews")
+      .select("week_start, next_priorities, learning_what")
+      .eq("week_start", mondayWib)
+      .maybeSingle();
+    const monthlyPlanQuery = supabase
+      .from("monthly_plans")
+      .select("month_start, focus, priorities")
+      .eq("month_start", monthStartWib)
+      .maybeSingle();
 
     if (currentSemesterId) {
       courseQuery = courseQuery.eq("semester_id", currentSemesterId);
       taskQuery = taskQuery.eq("semester_id", currentSemesterId);
       noteQuery = noteQuery.eq("semester_id", currentSemesterId);
+      projectQuery = projectQuery.eq("semester_id", currentSemesterId);
+      eventQuery = eventQuery.eq("semester_id", currentSemesterId);
     }
 
-    const [{ data: courseRows }, { data: taskRows }, { data: noteRows }, { data: sessionRows }] =
-      await Promise.all([courseQuery, taskQuery, noteQuery, sessionQuery]);
+    const compassQuery = currentSemesterId
+      ? supabase
+          .from("semester_plans")
+          .select("focus, academic_goals, learning_goals, project_goals, priorities")
+          .eq("semester_id", currentSemesterId)
+          .maybeSingle()
+      : Promise.resolve({ data: null });
+
+    const [
+      { data: courseRows },
+      { data: taskRows },
+      { data: noteRows },
+      { data: sessionRows },
+      { data: projectRows },
+      { data: eventRows },
+      { data: weeklyPlanRow },
+      { data: monthlyPlanRow },
+      { data: compassRow },
+    ] = await Promise.all([
+      courseQuery,
+      taskQuery,
+      noteQuery,
+      sessionQuery,
+      projectQuery,
+      eventQuery,
+      weeklyPlanQuery,
+      monthlyPlanQuery,
+      compassQuery,
+    ]);
 
     const courseList = ((courseRows as Course[]) ?? []).filter(Boolean);
     setCourses(courseList);
@@ -445,7 +508,9 @@ export function FlightAiWorkspace({
         : null,
       program: prefs.program || null,
       university: prefs.university || null,
-      todayWib: getWibDateKey(),
+      todayWib,
+      currentMondayWib: mondayWib,
+      currentMonthStartWib: monthStartWib,
       courses: courseList.map((course) => ({
         id: course.id,
         name: course.name,
@@ -490,6 +555,53 @@ export function FlightAiWorkspace({
         loggedHours: Math.round((loggedMinutes / 60) * 10) / 10,
         targetHours: Math.round((targetMinutes / 60) * 10) / 10,
       },
+      projects: (
+        (projectRows ?? []) as Array<{
+          name: string;
+          status: string;
+          target_date: string | null;
+        }>
+      ).map((project) => ({
+        name: project.name,
+        status: project.status,
+        targetDate: project.target_date,
+      })),
+      upcomingEvents: (
+        (eventRows ?? []) as Array<{
+          name: string;
+          type: string;
+          start_date: string;
+          end_date: string | null;
+        }>
+      ).map((ev) => ({
+        name: ev.name,
+        type: ev.type,
+        startDate: ev.start_date,
+        endDate: ev.end_date,
+      })),
+      weeklyPlan: weeklyPlanRow
+        ? {
+            weekStart: (weeklyPlanRow as { week_start: string }).week_start,
+            priorities: (weeklyPlanRow as { next_priorities: string | null }).next_priorities,
+            learningWhat: (weeklyPlanRow as { learning_what: string | null }).learning_what,
+          }
+        : null,
+      monthlyPlan: monthlyPlanRow
+        ? {
+            monthStart: (monthlyPlanRow as { month_start: string }).month_start,
+            focus: (monthlyPlanRow as { focus: string | null }).focus,
+            priorities: (monthlyPlanRow as { priorities: string | null }).priorities,
+          }
+        : null,
+      semesterCompass: compassRow
+        ? {
+            focus: (compassRow as { focus: string | null }).focus,
+            academicGoals: (compassRow as { academic_goals: string | null }).academic_goals,
+            learningGoals: (compassRow as { learning_goals: string | null }).learning_goals,
+            projectGoals: (compassRow as { project_goals: string | null }).project_goals,
+            priorities: (compassRow as { priorities: string | null }).priorities,
+          }
+        : null,
     };
 
     contextRef.current = context;
@@ -776,13 +888,178 @@ export function FlightAiWorkspace({
     return true;
   }
 
+  async function saveWeeklyPlanDraft(edited: CopilotWeeklyPlanDraftCard) {
+    if (!currentSemesterId) {
+      toast.error(t.common.selectActiveSemesterFirst);
+      return false;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      toast.error(t.common.sessionExpired);
+      return false;
+    }
+
+    const weekStart = edited.weekStart.trim() || getWibMondayKey();
+    const { data: existing } = await supabase
+      .from("weekly_reviews")
+      .select(
+        "academic_done, academic_pending, academic_unclear, learning_progress, project_progress, project_blocked, next_improve"
+      )
+      .eq("user_id", user.id)
+      .eq("week_start", weekStart)
+      .maybeSingle();
+
+    const payload = {
+      user_id: user.id,
+      semester_id: currentSemesterId,
+      week_start: weekStart,
+      next_priorities: edited.nextPriorities.trim() || null,
+      task_open: edited.taskOpen.trim() || null,
+      task_next_deadline: edited.taskNextDeadline.trim() || null,
+      learning_what: edited.learningWhat.trim() || null,
+      academic_done: existing?.academic_done ?? null,
+      academic_pending: existing?.academic_pending ?? null,
+      academic_unclear: existing?.academic_unclear ?? null,
+      learning_progress: existing?.learning_progress ?? null,
+      project_progress: existing?.project_progress ?? null,
+      project_blocked: existing?.project_blocked ?? null,
+      next_improve: existing?.next_improve ?? null,
+    };
+
+    const { error: upsertError } = await supabase
+      .from("weekly_reviews")
+      .upsert(payload, { onConflict: "user_id,week_start" });
+
+    if (upsertError) {
+      toast.error(`${copy.weeklyPlanSaveErr}: ${upsertError.message}`);
+      return false;
+    }
+    toast.success(copy.weeklyPlanSavedToast);
+    void buildContext();
+    return true;
+  }
+
+  async function saveMonthlyPlanDraft(edited: CopilotMonthlyPlanDraftCard) {
+    if (!currentSemesterId) {
+      toast.error(t.common.selectActiveSemesterFirst);
+      return false;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      toast.error(t.common.sessionExpired);
+      return false;
+    }
+
+    const fallbackMonthStart = `${getWibDateKey().slice(0, 7)}-01`;
+    const monthStart = edited.monthStart.trim() || fallbackMonthStart;
+    const { error: upsertError } = await supabase.from("monthly_plans").upsert(
+      {
+        user_id: user.id,
+        semester_id: currentSemesterId,
+        month_start: monthStart,
+        focus: edited.focus.trim() || null,
+        academic_goals: edited.academicGoals.trim() || null,
+        project_goals: edited.projectGoals.trim() || null,
+        priorities: edited.priorities.trim() || null,
+        notes: edited.notes.trim() || null,
+      },
+      { onConflict: "user_id,month_start" }
+    );
+
+    if (upsertError) {
+      toast.error(`${copy.monthlyPlanSaveErr}: ${upsertError.message}`);
+      return false;
+    }
+    toast.success(copy.monthlyPlanSavedToast);
+    void buildContext();
+    return true;
+  }
+
+  async function saveSemesterCompassDraft(edited: CopilotSemesterCompassDraftCard) {
+    if (!currentSemesterId) {
+      toast.error(t.common.selectActiveSemesterFirst);
+      return false;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      toast.error(t.common.sessionExpired);
+      return false;
+    }
+
+    const { data: existing } = await supabase
+      .from("semester_plans")
+      .select("notes")
+      .eq("user_id", user.id)
+      .eq("semester_id", currentSemesterId)
+      .maybeSingle();
+
+    const { error: upsertError } = await supabase.from("semester_plans").upsert(
+      {
+        user_id: user.id,
+        semester_id: currentSemesterId,
+        focus: edited.focus.trim() || null,
+        academic_goals: edited.academicGoals.trim() || null,
+        learning_goals: edited.learningGoals.trim() || null,
+        project_goals: edited.projectGoals.trim() || null,
+        priorities: edited.priorities.trim() || null,
+        notes: existing?.notes ?? null,
+      },
+      { onConflict: "user_id,semester_id" }
+    );
+
+    if (upsertError) {
+      toast.error(`${copy.compassSaveErr}: ${upsertError.message}`);
+      return false;
+    }
+    toast.success(copy.compassSavedToast);
+    void buildContext();
+    return true;
+  }
+
+  async function saveAcademicEventDraft(edited: CopilotAcademicEventDraftCard) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      toast.error(t.common.sessionExpired);
+      return false;
+    }
+
+    const { error: insertError } = await supabase.from("academic_events").insert({
+      user_id: user.id,
+      semester_id: currentSemesterId,
+      name: edited.name.trim(),
+      type: edited.eventType,
+      start_date: edited.startDate,
+      end_date: edited.endDate.trim() || null,
+      notes: edited.notes.trim() || null,
+      source_link: null,
+    });
+
+    if (insertError) {
+      toast.error(`${copy.eventSaveErr}: ${insertError.message}`);
+      return false;
+    }
+    toast.success(copy.eventSavedToast);
+    void buildContext();
+    return true;
+  }
+
   const starterChips = [
+    { label: copy.starterWeeklyPlanChip, prompt: copy.starterWeeklyPlanChip },
     { label: copy.starterScheduleChip, prompt: copy.starterScheduleChip },
     { label: copy.starterTaskChip, prompt: copy.starterTaskChip },
     { label: copy.starterPrioritiesChip, prompt: copy.starterPrioritiesChip },
     { label: copy.starterClarifyChip, prompt: copy.starterClarifyChip },
     ...(variant === "page"
       ? [
+          { label: copy.starterMonthlyPlanChip, prompt: copy.starterMonthlyPlanChip },
           { label: copy.starterReviewChip, prompt: copy.starterReviewChip },
           { label: copy.starterStudyPlanChip, prompt: copy.starterStudyPlanChip },
         ]
@@ -881,6 +1158,11 @@ export function FlightAiWorkspace({
                 courses={courses}
                 onSaveTask={saveTaskDraft}
                 onLogSprint={logSprint}
+                onSaveWeeklyPlan={saveWeeklyPlanDraft}
+                onSaveMonthlyPlan={saveMonthlyPlanDraft}
+                onSaveCompass={saveSemesterCompassDraft}
+                onSaveEvent={saveAcademicEventDraft}
+                onNavigate={onClose}
               />
             ))}
 
@@ -1746,11 +2028,21 @@ function CopilotCardView({
   courses,
   onSaveTask,
   onLogSprint,
+  onSaveWeeklyPlan,
+  onSaveMonthlyPlan,
+  onSaveCompass,
+  onSaveEvent,
+  onNavigate,
 }: {
   card: CopilotActionCard;
   courses: Course[];
   onSaveTask: (original: CopilotTaskDraftCard, edited: CopilotTaskDraftCard) => Promise<boolean>;
   onLogSprint: (card: CopilotStudySprintCard) => Promise<boolean>;
+  onSaveWeeklyPlan: (edited: CopilotWeeklyPlanDraftCard) => Promise<boolean>;
+  onSaveMonthlyPlan: (edited: CopilotMonthlyPlanDraftCard) => Promise<boolean>;
+  onSaveCompass: (edited: CopilotSemesterCompassDraftCard) => Promise<boolean>;
+  onSaveEvent: (edited: CopilotAcademicEventDraftCard) => Promise<boolean>;
+  onNavigate?: () => void;
 }) {
   if (card.type === "task_draft") {
     return <TaskDraftCard card={card} courses={courses} onSave={onSaveTask} />;
@@ -1760,6 +2052,26 @@ function CopilotCardView({
   }
   if (card.type === "study_sprint") {
     return <StudySprintCard card={card} onLog={onLogSprint} />;
+  }
+  if (card.type === "weekly_plan_draft") {
+    return (
+      <WeeklyPlanDraftCard card={card} onSave={onSaveWeeklyPlan} onNavigate={onNavigate} />
+    );
+  }
+  if (card.type === "monthly_plan_draft") {
+    return (
+      <MonthlyPlanDraftCard card={card} onSave={onSaveMonthlyPlan} onNavigate={onNavigate} />
+    );
+  }
+  if (card.type === "semester_compass_draft") {
+    return (
+      <SemesterCompassDraftCard card={card} onSave={onSaveCompass} onNavigate={onNavigate} />
+    );
+  }
+  if (card.type === "academic_event_draft") {
+    return (
+      <AcademicEventDraftCard card={card} onSave={onSaveEvent} onNavigate={onNavigate} />
+    );
   }
   return <NoteClarifyCard card={card} />;
 }
@@ -2020,6 +2332,408 @@ function NoteClarifyCard({ card }: { card: CopilotNoteClarifyCard }) {
           {card.actionTip}
         </p>
       )}
+    </CardShell>
+  );
+}
+
+function WeeklyPlanDraftCard({
+  card,
+  onSave,
+  onNavigate,
+}: {
+  card: CopilotWeeklyPlanDraftCard;
+  onSave: (edited: CopilotWeeklyPlanDraftCard) => Promise<boolean>;
+  onNavigate?: () => void;
+}) {
+  const { t } = useLanguage();
+  const copy = t.ai.copilot;
+  const [draft, setDraft] = useState<CopilotWeeklyPlanDraftCard>(() => ({
+    ...card,
+    weekStart: card.weekStart || getWibMondayKey(),
+  }));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function handleSave() {
+    setSaving(true);
+    const ok = await onSave(draft);
+    setSaving(false);
+    if (ok) setSaved(true);
+  }
+
+  return (
+    <CardShell title={copy.cardWeeklyPlanTitle} tone="blue">
+      <Input
+        type="date"
+        value={draft.weekStart}
+        onChange={(e) => setDraft({ ...draft, weekStart: e.target.value })}
+        aria-label={copy.fieldWeekStart}
+        className="!py-1.5 !text-xs font-mono"
+      />
+      <Textarea
+        rows={3}
+        value={draft.nextPriorities}
+        onChange={(e) => setDraft({ ...draft, nextPriorities: e.target.value })}
+        placeholder={copy.fieldWeeklyPriorities}
+        aria-label={copy.fieldWeeklyPriorities}
+        className="!text-xs"
+      />
+      <Textarea
+        rows={2}
+        value={draft.taskOpen}
+        onChange={(e) => setDraft({ ...draft, taskOpen: e.target.value })}
+        placeholder={copy.fieldWeeklyOpenTasks}
+        aria-label={copy.fieldWeeklyOpenTasks}
+        className="!text-xs"
+      />
+      <Input
+        value={draft.taskNextDeadline}
+        onChange={(e) => setDraft({ ...draft, taskNextDeadline: e.target.value })}
+        placeholder={copy.fieldWeeklyDeadlines}
+        aria-label={copy.fieldWeeklyDeadlines}
+        className="!py-1.5 !text-xs"
+      />
+      <Textarea
+        rows={2}
+        value={draft.learningWhat}
+        onChange={(e) => setDraft({ ...draft, learningWhat: e.target.value })}
+        placeholder={copy.fieldWeeklyLearning}
+        aria-label={copy.fieldWeeklyLearning}
+        className="!text-xs"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <Link
+          href="/review?tab=weekly"
+          onClick={() => onNavigate?.()}
+          className="inline-flex items-center gap-1 text-[10px] font-medium text-blue-300 hover:underline"
+        >
+          <Target size={11} /> {copy.openReviewBtn}
+        </Link>
+        {saved ? (
+          <Badge color="emerald" className="kh-save-pulse">
+            <CheckCircle2 size={11} className="mr-1" /> {copy.savedTaskBadge}
+          </Badge>
+        ) : (
+          <Button
+            onClick={handleSave}
+            disabled={
+              saving ||
+              (!draft.nextPriorities.trim() &&
+                !draft.taskOpen.trim() &&
+                !draft.learningWhat.trim())
+            }
+            className="!text-[11px] !py-1"
+          >
+            {saving ? <Loader2 size={12} className="animate-spin" /> : <Target size={12} />}
+            {copy.saveWeeklyPlanBtn}
+          </Button>
+        )}
+      </div>
+    </CardShell>
+  );
+}
+
+function MonthlyPlanDraftCard({
+  card,
+  onSave,
+  onNavigate,
+}: {
+  card: CopilotMonthlyPlanDraftCard;
+  onSave: (edited: CopilotMonthlyPlanDraftCard) => Promise<boolean>;
+  onNavigate?: () => void;
+}) {
+  const { t } = useLanguage();
+  const copy = t.ai.copilot;
+  const [draft, setDraft] = useState<CopilotMonthlyPlanDraftCard>(() => ({
+    ...card,
+    monthStart: card.monthStart || `${getWibDateKey().slice(0, 7)}-01`,
+  }));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function handleSave() {
+    setSaving(true);
+    const ok = await onSave(draft);
+    setSaving(false);
+    if (ok) setSaved(true);
+  }
+
+  return (
+    <CardShell title={copy.cardMonthlyPlanTitle} tone="violet">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        <Input
+          type="date"
+          value={draft.monthStart}
+          onChange={(e) => setDraft({ ...draft, monthStart: e.target.value })}
+          aria-label={copy.fieldMonthStart}
+          className="!py-1.5 !text-xs font-mono"
+        />
+        <Input
+          value={draft.focus}
+          onChange={(e) => setDraft({ ...draft, focus: e.target.value })}
+          placeholder={copy.fieldMonthlyFocus}
+          aria-label={copy.fieldMonthlyFocus}
+          className="!py-1.5 !text-xs"
+        />
+      </div>
+      <Textarea
+        rows={2}
+        value={draft.academicGoals}
+        onChange={(e) => setDraft({ ...draft, academicGoals: e.target.value })}
+        placeholder={copy.fieldMonthlyAcademic}
+        aria-label={copy.fieldMonthlyAcademic}
+        className="!text-xs"
+      />
+      <Textarea
+        rows={2}
+        value={draft.projectGoals}
+        onChange={(e) => setDraft({ ...draft, projectGoals: e.target.value })}
+        placeholder={copy.fieldMonthlyProjects}
+        aria-label={copy.fieldMonthlyProjects}
+        className="!text-xs"
+      />
+      <Textarea
+        rows={2}
+        value={draft.priorities}
+        onChange={(e) => setDraft({ ...draft, priorities: e.target.value })}
+        placeholder={copy.fieldMonthlyPriorities}
+        aria-label={copy.fieldMonthlyPriorities}
+        className="!text-xs"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <Link
+          href="/review?tab=monthly"
+          onClick={() => onNavigate?.()}
+          className="inline-flex items-center gap-1 text-[10px] font-medium text-violet-300 hover:underline"
+        >
+          <CalendarDays size={11} /> {copy.openReviewBtn}
+        </Link>
+        {saved ? (
+          <Badge color="emerald" className="kh-save-pulse">
+            <CheckCircle2 size={11} className="mr-1" /> {copy.savedTaskBadge}
+          </Badge>
+        ) : (
+          <Button
+            onClick={handleSave}
+            disabled={
+              saving ||
+              (!draft.focus.trim() &&
+                !draft.academicGoals.trim() &&
+                !draft.projectGoals.trim() &&
+                !draft.priorities.trim())
+            }
+            className="!text-[11px] !py-1"
+          >
+            {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+            {copy.saveMonthlyPlanBtn}
+          </Button>
+        )}
+      </div>
+    </CardShell>
+  );
+}
+
+function SemesterCompassDraftCard({
+  card,
+  onSave,
+  onNavigate,
+}: {
+  card: CopilotSemesterCompassDraftCard;
+  onSave: (edited: CopilotSemesterCompassDraftCard) => Promise<boolean>;
+  onNavigate?: () => void;
+}) {
+  const { t } = useLanguage();
+  const copy = t.ai.copilot;
+  const [draft, setDraft] = useState<CopilotSemesterCompassDraftCard>(card);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function handleSave() {
+    setSaving(true);
+    const ok = await onSave(draft);
+    setSaving(false);
+    if (ok) setSaved(true);
+  }
+
+  return (
+    <CardShell title={copy.cardCompassTitle} tone="emerald">
+      <Input
+        value={draft.focus}
+        onChange={(e) => setDraft({ ...draft, focus: e.target.value })}
+        placeholder={copy.fieldCompassFocus}
+        aria-label={copy.fieldCompassFocus}
+        className="!py-1.5 !text-xs font-semibold"
+      />
+      <Textarea
+        rows={2}
+        value={draft.academicGoals}
+        onChange={(e) => setDraft({ ...draft, academicGoals: e.target.value })}
+        placeholder={copy.fieldCompassAcademic}
+        aria-label={copy.fieldCompassAcademic}
+        className="!text-xs"
+      />
+      <Textarea
+        rows={2}
+        value={draft.learningGoals}
+        onChange={(e) => setDraft({ ...draft, learningGoals: e.target.value })}
+        placeholder={copy.fieldCompassLearning}
+        aria-label={copy.fieldCompassLearning}
+        className="!text-xs"
+      />
+      <Textarea
+        rows={2}
+        value={draft.projectGoals}
+        onChange={(e) => setDraft({ ...draft, projectGoals: e.target.value })}
+        placeholder={copy.fieldCompassProjects}
+        aria-label={copy.fieldCompassProjects}
+        className="!text-xs"
+      />
+      <Textarea
+        rows={2}
+        value={draft.priorities}
+        onChange={(e) => setDraft({ ...draft, priorities: e.target.value })}
+        placeholder={copy.fieldCompassPriorities}
+        aria-label={copy.fieldCompassPriorities}
+        className="!text-xs"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <Link
+          href="/review?tab=semester"
+          onClick={() => onNavigate?.()}
+          className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300 hover:underline"
+        >
+          <Compass size={11} /> {copy.openReviewBtn}
+        </Link>
+        {saved ? (
+          <Badge color="emerald" className="kh-save-pulse">
+            <CheckCircle2 size={11} className="mr-1" /> {copy.savedTaskBadge}
+          </Badge>
+        ) : (
+          <Button
+            onClick={handleSave}
+            disabled={
+              saving ||
+              (!draft.focus.trim() &&
+                !draft.academicGoals.trim() &&
+                !draft.learningGoals.trim() &&
+                !draft.projectGoals.trim() &&
+                !draft.priorities.trim())
+            }
+            className="!text-[11px] !py-1"
+          >
+            {saving ? <Loader2 size={12} className="animate-spin" /> : <Compass size={12} />}
+            {copy.saveCompassBtn}
+          </Button>
+        )}
+      </div>
+    </CardShell>
+  );
+}
+
+const EVENT_TYPE_OPTIONS: AcademicEventDraftType[] = [
+  "Midterm (UTS)",
+  "Final Exam (UAS)",
+  "Course Registration (KRS)",
+  "Tuition Payment",
+  "Holiday",
+  "Administrative",
+  "Other",
+];
+
+function AcademicEventDraftCard({
+  card,
+  onSave,
+  onNavigate,
+}: {
+  card: CopilotAcademicEventDraftCard;
+  onSave: (edited: CopilotAcademicEventDraftCard) => Promise<boolean>;
+  onNavigate?: () => void;
+}) {
+  const { t } = useLanguage();
+  const copy = t.ai.copilot;
+  const [draft, setDraft] = useState<CopilotAcademicEventDraftCard>(card);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  async function handleSave() {
+    setSaving(true);
+    const ok = await onSave(draft);
+    setSaving(false);
+    if (ok) setSaved(true);
+  }
+
+  return (
+    <CardShell title={copy.cardEventTitle} tone="amber">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        <Input
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          placeholder={copy.fieldEventName}
+          aria-label={copy.fieldEventName}
+          className="!py-1.5 !text-xs"
+        />
+        <Select
+          value={draft.eventType}
+          onChange={(e) =>
+            setDraft({ ...draft, eventType: e.target.value as AcademicEventDraftType })
+          }
+          aria-label={copy.fieldEventType}
+          className="!py-1.5 !text-xs"
+        >
+          {EVENT_TYPE_OPTIONS.map((evType) => (
+            <option key={evType} value={evType}>
+              {t.review.calendar.eventTypes[evType] ?? evType}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        <Input
+          type="date"
+          value={draft.startDate}
+          onChange={(e) => setDraft({ ...draft, startDate: e.target.value })}
+          aria-label={copy.fieldEventStart}
+          className="!py-1.5 !text-xs font-mono"
+        />
+        <Input
+          type="date"
+          value={draft.endDate}
+          onChange={(e) => setDraft({ ...draft, endDate: e.target.value })}
+          aria-label={copy.fieldEventEnd}
+          className="!py-1.5 !text-xs font-mono"
+        />
+      </div>
+      <Textarea
+        rows={2}
+        value={draft.notes}
+        onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+        placeholder={copy.fieldEventNotes}
+        aria-label={copy.fieldEventNotes}
+        className="!text-xs"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <Link
+          href="/review?tab=timeline"
+          onClick={() => onNavigate?.()}
+          className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300 hover:underline"
+        >
+          <CalendarClock size={11} /> {copy.openReviewBtn}
+        </Link>
+        {saved ? (
+          <Badge color="emerald" className="kh-save-pulse">
+            <CheckCircle2 size={11} className="mr-1" /> {copy.savedTaskBadge}
+          </Badge>
+        ) : (
+          <Button
+            onClick={handleSave}
+            disabled={saving || !draft.name.trim() || !draft.startDate}
+            className="!text-[11px] !py-1"
+          >
+            {saving ? <Loader2 size={12} className="animate-spin" /> : <CalendarDays size={12} />}
+            {copy.saveEventBtn}
+          </Button>
+        )}
+      </div>
     </CardShell>
   );
 }

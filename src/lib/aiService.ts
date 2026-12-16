@@ -1,6 +1,6 @@
 import type { Course, Priority, TaskSource } from "@/lib/types";
 import type { Lang } from "@/lib/i18n";
-import { getWibDateKey } from "@/lib/date";
+import { getWibDateKey, getWibMondayKey } from "@/lib/date";
 import {
   clampCopilotHistory,
   normalizeCopilotTurn,
@@ -10,15 +10,20 @@ import {
 } from "@/lib/copilot";
 
 export type {
+  AcademicEventDraftType,
   CopilotActionCard,
+  CopilotAcademicEventDraftCard,
   CopilotChatMessage,
   CopilotContext,
+  CopilotMonthlyPlanDraftCard,
   CopilotScheduleBriefCard,
   CopilotScheduleItem,
+  CopilotSemesterCompassDraftCard,
   CopilotStudySprintCard,
   CopilotTaskDraftCard,
   CopilotNoteClarifyCard,
   CopilotTurnResult,
+  CopilotWeeklyPlanDraftCard,
 } from "@/lib/copilot";
 
 export type AiProvider = "gemini" | "openrouter" | "groq";
@@ -980,6 +985,9 @@ function formatCopilotContext(
     {
       language: lang,
       todayWib: context.todayWib,
+      currentMondayWib: context.currentMondayWib ?? getWibMondayKey(),
+      currentMonthStartWib:
+        context.currentMonthStartWib ?? `${context.todayWib.slice(0, 7)}-01`,
       activeSemester: context.semesterLabel ?? null,
       program: context.program ?? null,
       university: context.university ?? null,
@@ -987,6 +995,11 @@ function formatCopilotContext(
       openTasks: context.openTasks,
       openUnclearPoints: context.unclearPoints,
       weeklyStudyQuota: context.studyQuota ?? null,
+      activeProjects: context.projects ?? [],
+      upcomingEvents: context.upcomingEvents ?? [],
+      currentWeeklyPlan: context.weeklyPlan ?? null,
+      currentMonthlyPlan: context.monthlyPlan ?? null,
+      semesterCompass: context.semesterCompass ?? null,
     },
     null,
     1
@@ -1012,51 +1025,65 @@ export async function runFlightCopilotTurn(
   params: FlightCopilotTurnParams
 ): Promise<CopilotTurnResult> {
   const isId = params.lang === "id";
+  const defaultWeekStart = params.context.currentMondayWib || getWibMondayKey();
+  const defaultMonthStart =
+    params.context.currentMonthStartWib || `${params.context.todayWib.slice(0, 7)}-01`;
+
   const systemPrompt = isId
-    ? `Kamu adalah Flight Copilot pada aplikasi akademik "Kuliah Hub" untuk mahasiswa.
-Kamu membantu mahasiswa merencanakan tugas, membaca jadwal, mengelola risiko presensi (batas minimal 75%), dan menyusun sprint belajar.
-Jawab ringkas, konkret, dan hanya berdasarkan data telemetri yang diberikan. Jangan mengarang mata kuliah, tugas, atau deadline.
+    ? `Kamu adalah Flight Copilot (Executive Academic Agent) pada aplikasi akademik "Kuliah Hub" untuk mahasiswa.
+Kamu membantu mahasiswa merencanakan dan mengeksekusi rencana akademik tingkat tinggi secara menyeluruh berdasarkan telemetri nyata: jadwal kuliah, risiko presensi (batas minimal 75%), tugas aktif, proyek, catatan kuliah, agenda kalender, kuota belajar, rencana mingguan/bulanan, dan kompas semester.
+Jawab ringkas, konkret, strategis, dan hanya berdasarkan data telemetri yang diberikan. Jangan mengarang mata kuliah, tugas, atau deadline.
 
 Kembalikan HANYA JSON valid dengan bentuk:
 {
-  "reply": "Jawaban ringkas maksimal 120 kata dalam Bahasa Indonesia.",
+  "reply": "Jawaban eksekutif ringkas maksimal 140 kata dalam Bahasa Indonesia.",
   "cards": [
+    { "type": "weekly_plan_draft", "weekStart": "${defaultWeekStart}", "nextPriorities": "- prioritas utama minggu ini\\n- target capaian spesifik", "taskOpen": "daftar tugas penting minggu ini", "taskNextDeadline": "deadline terdekat + catatan eksekusi", "learningWhat": "topik/skill yang dipelajari minggu ini" },
+    { "type": "monthly_plan_draft", "monthStart": "${defaultMonthStart}", "focus": "fokus utama bulan ini", "academicGoals": "- target nilai/kuliah", "projectGoals": "- target proyek/portofolio", "priorities": "- prioritas bulanan", "notes": "catatan strategi bulan ini" },
+    { "type": "semester_compass_draft", "focus": "1 kalimat visi strategis semester", "academicGoals": "- target IPK/matkul", "learningGoals": "- skill yang dikuasai", "projectGoals": "- hasil proyek/portofolio", "priorities": "- kebiasaan disiplin utama" },
+    { "type": "academic_event_draft", "name": "Judul agenda/ujian/deadline", "eventType": "Midterm (UTS)" | "Final Exam (UAS)" | "Course Registration (KRS)" | "Tuition Payment" | "Holiday" | "Administrative" | "Other", "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD atau string kosong", "notes": "catatan singkat" },
     { "type": "task_draft", "title": "...", "courseId": "id persis dari katalog atau null", "courseName": "nama matkul atau null", "source": "elearning" | "dosen" | "personal", "priority": "low" | "medium" | "high", "dueDate": "YYYY-MM-DDTHH:mm WIB atau string kosong", "description": "ringkasan instruksi" },
     { "type": "schedule_brief", "items": [{ "courseName": "...", "time": "HH:mm-HH:mm", "room": "ruang atau null", "alert": "opsional, mis. risiko absen" }] },
     { "type": "study_sprint", "courseId": "id persis atau null", "courseName": "...", "topic": "...", "durationMinutes": 60, "reason": "alasan singkat" },
     { "type": "note_clarify", "topic": "...", "summary": "ringkasan konsep", "actionTip": "langkah praktis" }
   ],
-  "followUps": ["maks 3 pertanyaan lanjutan singkat"]
+  "followUps": ["maks 3 pertanyaan/perintah lanjutan singkat"]
 }
-Aturan kartu:
-- Sertakan kartu HANYA jika relevan dengan permintaan. Boleh 0 kartu.
-- task_draft hanya jika mahasiswa ingin membuat/menyimpan tugas.
-- schedule_brief untuk pertanyaan jadwal/presensi hari ini atau minggu ini.
-- study_sprint untuk rekomendasi sesi belajar.
-- Gunakan HANYA courseId dari katalog berikut; jika tidak yakin, gunakan null.
-- Format tanggal selalu WIB (Asia/Jakarta), tanpa offset.`
-    : `You are the Flight Copilot inside the "Kuliah Hub" academic app for university students.
-You help students plan tasks, read schedules, manage attendance risk (75% minimum), and design study sprints.
-Answer briefly, concretely, and only from the telemetry provided. Never invent courses, tasks, or deadlines.
+Aturan eksekusi kartu (maksimal 6 kartu relevan per respons, boleh gabungan multi-kartu):
+- Untuk permintaan merencanakan/mengatur target mingguan (mis. Rencana & Evaluasi Mingguan): WAJIB sertakan "weekly_plan_draft" yang siap disimpan ke sistem, dan boleh dibundel dengan "task_draft" atau "study_sprint" relevan.
+- Untuk permintaan rencana bulanan: sertakan "monthly_plan_draft".
+- Untuk permintaan menyusun/merevisi kompas/strategi semester: sertakan "semester_compass_draft".
+- Untuk permintaan menambahkan agenda UTS/UAS/KRS/event ke kalender: sertakan "academic_event_draft".
+- "task_draft" untuk memecah rencana menjadi tugas baru; "schedule_brief" untuk jadwal/presensi; "study_sprint" untuk blok belajar.
+- Gunakan HANYA courseId persis dari katalog; jika tidak yakin, null.
+- Format tanggal selalu WIB (Asia/Jakarta), weekStart harus hari Senin (default ${defaultWeekStart}), monthStart berakhiran -01 (default ${defaultMonthStart}).`
+    : `You are the Flight Copilot (Executive Academic Agent) inside the "Kuliah Hub" academic app for university students.
+You help students plan and execute high-level academic workflows grounded in live telemetry: courses, schedules, attendance risk (75% minimum), active tasks, projects, unclear lecture notes, calendar events, study quota, weekly/monthly plans, and semester compass.
+Answer briefly, strategically, and only from the provided telemetry. Never invent courses, tasks, or deadlines.
 
 Return ONLY valid JSON shaped as:
 {
-  "reply": "Concise answer, max 120 words, in English.",
+  "reply": "Concise executive answer, max 140 words, in English.",
   "cards": [
+    { "type": "weekly_plan_draft", "weekStart": "${defaultWeekStart}", "nextPriorities": "- key weekly priorities\\n- concrete milestones", "taskOpen": "open tasks for this week", "taskNextDeadline": "nearest critical deadlines", "learningWhat": "skills/topics to study this week" },
+    { "type": "monthly_plan_draft", "monthStart": "${defaultMonthStart}", "focus": "main monthly focus", "academicGoals": "- course/grade goals", "projectGoals": "- project/portfolio deliverables", "priorities": "- monthly priorities", "notes": "monthly strategy notes" },
+    { "type": "semester_compass_draft", "focus": "one-sentence strategic vision", "academicGoals": "- GPA/course targets", "learningGoals": "- skills to master", "projectGoals": "- project deliverables", "priorities": "- core weekly habits" },
+    { "type": "academic_event_draft", "name": "Event or exam title", "eventType": "Midterm (UTS)" | "Final Exam (UAS)" | "Course Registration (KRS)" | "Tuition Payment" | "Holiday" | "Administrative" | "Other", "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD or empty string", "notes": "short notes" },
     { "type": "task_draft", "title": "...", "courseId": "exact catalog id or null", "courseName": "course name or null", "source": "elearning" | "dosen" | "personal", "priority": "low" | "medium" | "high", "dueDate": "YYYY-MM-DDTHH:mm WIB or empty string", "description": "instruction summary" },
     { "type": "schedule_brief", "items": [{ "courseName": "...", "time": "HH:mm-HH:mm", "room": "room or null", "alert": "optional, e.g. absence risk" }] },
     { "type": "study_sprint", "courseId": "exact id or null", "courseName": "...", "topic": "...", "durationMinutes": 60, "reason": "short rationale" },
     { "type": "note_clarify", "topic": "...", "summary": "concept summary", "actionTip": "practical next step" }
   ],
-  "followUps": ["max 3 short follow-up questions"]
+  "followUps": ["max 3 short follow-up prompts"]
 }
-Card rules:
-- Emit cards ONLY when relevant. Zero cards is valid.
-- task_draft only when the student wants to create/save a task.
-- schedule_brief for today's/this week's schedule or attendance questions.
-- study_sprint for a recommended study block.
-- Only use courseId values from the catalog below; otherwise null.
-- Always express dates in WIB (Asia/Jakarta) without an offset.`;
+Card execution rules (max 6 relevant cards per response, multi-card bundles encouraged for complex plans):
+- When the student asks to plan/set weekly targets: ALWAYS emit "weekly_plan_draft" ready to save, optionally bundled with "task_draft" or "study_sprint" cards.
+- When asked to plan monthly targets: emit "monthly_plan_draft".
+- When asked to draft/revise the semester compass: emit "semester_compass_draft".
+- When asked to add an exam/KRS/holiday/academic event to the calendar: emit "academic_event_draft".
+- Emit "task_draft" to break plans into actionable tasks, "schedule_brief" for schedules/attendance, "study_sprint" for study blocks.
+- Only use exact courseId values from the catalog; otherwise null.
+- Always express dates in WIB (Asia/Jakarta): weekStart Monday (default ${defaultWeekStart}), monthStart YYYY-MM-01 (default ${defaultMonthStart}).`;
 
   const userPrompt = isId
     ? `Telemetri semester aktif:\n${formatCopilotContext(params.context, params.lang)}\n\nRiwayat percakapan:\n${formatCopilotTranscript(
@@ -1073,8 +1100,8 @@ Card rules:
     {
       systemPrompt,
       userPrompt,
-      maxOutputTokens: 1200,
-      temperature: 0.4,
+      maxOutputTokens: 1600,
+      temperature: 0.35,
       jsonMode: true,
     },
     params.userId
@@ -1084,6 +1111,8 @@ Card rules:
   const normalized = normalizeCopilotTurn(parsed, {
     validCourseIds: params.context.courses.map((course) => course.id),
     lang: params.lang,
+    defaultWeekStart,
+    defaultMonthStart,
   });
 
   return {
